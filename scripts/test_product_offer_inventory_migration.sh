@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-migration="supabase/migrations/20261128154942_add_product_inventory_and_offer_acceptance.sql"
+migration="scripts/fixtures/add_product_inventory_and_offer_acceptance.sql"
 test -f "$migration"
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
