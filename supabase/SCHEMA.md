@@ -113,6 +113,7 @@ The repository contains these source-controlled migrations for the current phase
 - `20261128221426_add_owner_only_product_pickup_point_rpcs.sql`
 - `20261128221734_seed_initial_delivery_area_placeholders_inactive.sql`
 - `20261128221835_validate_active_service_area_on_product_assignment.sql`
+- `20261129103000_add_road_distance_limits_and_route_input.sql`
 
 The three November 13 migrations were approved and applied to the active Supabase project `mxdcfewkajwvtwtjoeia`. The first four core migration files are a source-controlled reconstruction of the verified deployed schema and policies; before using them to provision another project, replay them against a clean disposable Supabase project and compare the resulting schema, RLS policies, grants, and Storage policies with this contract.
 
@@ -146,3 +147,13 @@ The three November 13 migrations were approved and applied to the active Supabas
 - The owner-only RPCs `set_product_pickup_point`, `get_product_pickup_point`, and `clear_product_pickup_point` validate ownership and coordinate ranges. They run as SECURITY INVOKER.
 - Flutter may capture a precise foreground device location after explicit permission. The exact point is not included in public product or seller responses.
 - Six initial delivery-area names (Maadi, Downtown, Manial, Dokki, Agouza, and Mohandessin) are seeded as inactive placeholders only; no polygons are loaded or activated. The `search_products` RPC does not currently apply service-area or radius filters; this migration adds storage and product tagging only.
+
+
+## Road-distance delivery checks (migration 20261129103000)
+
+- Each service area has an optional `max_road_distance_km` limit (0–100 km); NULL means not configured. The value is per area and can be changed by a Kenza admin through the existing service-area admin RLS policy.
+- Edge Function `check-delivery-distance` accepts a product ID and buyer delivery coordinates, authenticates the caller, retrieves the seller pickup point only through a service-role-only private RPC, and returns the driving-route distance and eligibility. Seller pickup coordinates are never returned to Flutter.
+- Routing uses an OSRM-compatible endpoint configured through the server-only `OSRM_BASE_URL` secret. This avoids Google Maps billing/API keys. No public demo router is hardcoded as a production dependency.
+- The function fails closed with `routing_provider_not_configured` until a trusted OSRM-compatible endpoint is configured. It is source-controlled only and is not deployed.
+- Flutter exposes a transaction-service method to call the function, and the service-area model can read each area's configured limit. The buyer delivery-location UI and order-creation enforcement are not wired yet; do not claim checkout currently blocks out-of-range addresses.
+- Existing service areas remain inactive and their road-distance limits remain NULL. No area is enabled and no customer is currently eligible through this check.
