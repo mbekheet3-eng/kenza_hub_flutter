@@ -893,8 +893,16 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+        throw Exception(_formText('فعّل صلاحية الموقع الدقيق من إعدادات التطبيق ثم أعد المحاولة.', 'Enable precise location in app settings, then try again.', 'Activez la localisation précise dans les paramètres, puis réessayez.'));
+      }
+      if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
         throw Exception(_formText('يلزم السماح لميزة الموقع أثناء استخدام التطبيق.', 'Location permission is required while using the app.', 'L’autorisation de localisation est nécessaire pendant l’utilisation.'));
+      }
+      final accuracy = await Geolocator.getLocationAccuracy();
+      if (accuracy == LocationAccuracyStatus.reduced) {
+        throw Exception(_formText('اختر الموقع الدقيق بدل الموقع التقريبي من إعدادات الهاتف.', 'Choose precise rather than approximate location in your phone settings.', 'Choisissez la localisation précise plutôt qu’approximative dans les paramètres.'));
       }
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
