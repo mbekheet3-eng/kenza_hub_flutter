@@ -4,11 +4,13 @@ import '../widgets/kenza_asset_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../l10n/app_strings.dart';
 
 import '../models/category.dart';
 import '../models/product.dart';
+import '../models/service_area.dart';
 import '../services/marketplace_service.dart';
 import '../services/product_ai_suggestion_service.dart';
 
@@ -46,6 +48,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _loading = false;
   bool _isProSeller = false;
   bool _hasVariants = false;
+  List<ServiceArea> _serviceAreas = [];
+  String? _serviceAreaId;
+  double? _pickupLatitude;
+  double? _pickupLongitude;
+  bool _pickupPointExists = false;
+  bool _pickupPointLoading = false;
   final List<_VariantDraft> _variantDrafts = [];
   bool _saving = false;
   bool _aiLoading = false;
@@ -66,6 +74,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _location.text = product.location ?? '';
       _quantity.text = product.quantity.toString();
       _condition = product.condition;
+      _serviceAreaId = product.serviceAreaId;
       _audience = product.audience;
       _hasVariants = product.hasVariants;
       _variantDrafts.addAll(product.variants.map((v) => _VariantDraft.fromVariant(v)));
@@ -99,6 +108,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final categories = results[0] as List<Category>;
       final gender = results[1] as String?;
       final isProSeller = results[2] as bool;
+      List<ServiceArea> serviceAreas = [];
+      try {
+        serviceAreas = await _service.getActiveServiceAreas();
+      } catch (_) {
+        // Area selection stays optional until the public service-area catalog is available.
+      }
+      Map<String, double>? pickupPoint;
+      if (widget.product != null) {
+        try {
+          pickupPoint = await _service.getProductPickupPoint(widget.product!.id);
+        } catch (_) {
+          // A missing private point is normal for older listings.
+        }
+      }
       final byId = {for (final category in categories) category.id: category};
       final path = <Category>[];
       var current = byId[widget.product?.categoryId];
@@ -114,6 +137,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           ..addAll(path.reversed);
         _gender = gender;
         _isProSeller = isProSeller;
+        _serviceAreas = serviceAreas;
+        _pickupLatitude = pickupPoint?['latitude'];
+        _pickupLongitude = pickupPoint?['longitude'];
+        _pickupPointExists = pickupPoint != null;
         if (gender == null) _error = AppStrings.of(context)!.genderRequiredToPublish;
         if ((gender == 'female' && _audience == 'men_only') ||
             (gender == 'male' && _audience == 'women_only')) {
@@ -854,6 +881,50 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return language == 'ar' ? ar : language == 'fr' ? fr : en;
   }
 
+  Future<void> _capturePickupPoint() async {
+    if (_pickupPointLoading || _saving) return;
+    setState(() => _pickupPointLoading = true);
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        throw Exception(_formText('فعّل خدمة الموقع على جهازك ثم حاول مرة أخرى.', 'Turn on location services and try again.', 'Activez la localisation puis réessayez.'));
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception(_formText('يلزم السماح لميزة الموقع أثناء استخدام التطبيق.', 'Location permission is required while using the app.', 'L’autorisation de localisation est nécessaire pendant l’utilisation.'));
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 25),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _pickupLatitude = position.latitude;
+        _pickupLongitude = position.longitude;
+        _pickupPointExists = true;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _pickupPointLoading = false);
+    }
+  }
+
+  void _removePickupPoint() {
+    setState(() {
+      _pickupLatitude = null;
+      _pickupLongitude = null;
+      _pickupPointExists = false;
+    });
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final categoryId = _selectedLeafCategoryId;
@@ -881,6 +952,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (_hasVariants && variants.isEmpty) {
         throw Exception('أضف تركيبة لون أو مقاس واحدة على الأقل');
       }
+      String productId;
       if (_isEditing) {
         await _service.updateProduct(
           productId: widget.product!.id,
@@ -891,6 +963,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           audience: _audience,
           condition: condition,
           location: _location.text,
+          serviceAreaId: _serviceAreaId,
           quantity: quantity,
           customCategoryName: _isOtherCategory ? _customCategoryName.text.trim() : null,
           images: _images,
@@ -899,8 +972,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           hasVariants: _hasVariants,
           variants: _hasVariants ? variants : const [],
         );
+        productId = widget.product!.id;
       } else {
-        await _service.publishProduct(
+        productId = await _service.publishProduct(
           categoryId: categoryId,
           title: _title.text,
           description: _description.text,
@@ -909,12 +983,22 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           audience: _audience,
           condition: condition,
           location: _location.text,
+          serviceAreaId: _serviceAreaId,
           quantity: quantity,
           customCategoryName: _isOtherCategory ? _customCategoryName.text.trim() : null,
           primaryImageIndex: _primaryImageIndex,
           hasVariants: _hasVariants,
           variants: _hasVariants ? variants : const [],
         );
+      }
+      if (_pickupLatitude != null && _pickupLongitude != null) {
+        await _service.saveProductPickupPoint(
+          productId: productId,
+          latitude: _pickupLatitude!,
+          longitude: _pickupLongitude!,
+        );
+      } else if (_isEditing && !_pickupPointExists) {
+        await _service.removeProductPickupPoint(productId);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -1080,6 +1164,63 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         'المحافظة أو المدينة أو المنطقة فقط، بدون عنوان تفصيلي',
                         'Governorate, city or area only — no street address',
                         'Gouvernorat, ville ou quartier uniquement — sans adresse précise',
+                      ),
+                    ),
+                  ),
+                  if (_serviceAreas.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      initialValue: _serviceAreas.any((area) => area.id == _serviceAreaId)
+                          ? _serviceAreaId
+                          : null,
+                      decoration: InputDecoration(
+                        labelText: _formText('منطقة التوصيل المتاحة (اختياري)', 'Delivery service area (optional)', 'Zone de livraison (facultatif)'),
+                      ),
+                      items: _serviceAreas.map((area) => DropdownMenuItem<String>(
+                        value: area.id,
+                        child: Text(area.labelFor(Localizations.localeOf(context).languageCode)),
+                      )).toList(),
+                      onChanged: _saving ? null : (value) => setState(() => _serviceAreaId = value),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _formText('قائمة مناطق التوصيل قيد التجهيز؛ يمكنك إكمال الإعلان الآن.', 'Delivery areas are being configured; you can publish now.', 'Les zones de livraison sont en cours de configuration ; vous pouvez publier maintenant.'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_formText('نقطة الاستلام الدقيقة (اختياري)', 'Exact pickup point (optional)', 'Point de retrait exact (facultatif)'), style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(height: 6),
+                          Text(
+                            _formText('تُحفظ بشكل خاص ولا تظهر للمشترين أو للزوار. استخدم موقعك وأنت موجود في مكان الاستلام.', 'Stored privately; never shown to buyers or visitors. Set it while you are at the pickup location.', 'Enregistré de façon privée, jamais affiché aux acheteurs. Définissez-le sur place.'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          if (_pickupPointExists && _pickupLatitude != null && _pickupLongitude != null)
+                            Text(_formText('تم تحديد نقطة الاستلام', 'Pickup point saved', 'Point de retrait enregistré')),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            OutlinedButton.icon(
+                              onPressed: _saving || _pickupPointLoading ? null : _capturePickupPoint,
+                              icon: _pickupPointLoading
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.my_location),
+                              label: Text(_formText('استخدام موقعي الحالي', 'Use current location', 'Utiliser ma position actuelle')),
+                            ),
+                            if (_pickupPointExists)
+                              TextButton.icon(
+                                onPressed: _saving || _pickupPointLoading ? null : _removePickupPoint,
+                                icon: const Icon(Icons.delete_outline),
+                                label: Text(_formText('إزالة النقطة', 'Remove point', 'Supprimer le point')),
+                              ),
+                          ]),
+                        ],
                       ),
                     ),
                   ),
