@@ -30,11 +30,11 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const routerBase = (Deno.env.get("OSRM_BASE_URL") ?? "").replace(/\/$/, "");
+  const orsApiKey = Deno.env.get("ORS_API_KEY") ?? "";
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: "Backend is not configured" }, 503);
   }
-  if (!routerBase) {
+  if (!orsApiKey) {
     return json({
       error_code: "routing_provider_not_configured",
       message: "Road-distance checking is not available yet.",
@@ -87,28 +87,43 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Delivery settings are incomplete." }, 503);
     }
 
-    const routeUrl = new URL(
-      `${routerBase}/route/v1/driving/${pickupLon},${pickupLat};${lon},${lat}`,
-    );
-    routeUrl.searchParams.set("overview", "false");
-    routeUrl.searchParams.set("alternatives", "false");
-    routeUrl.searchParams.set("steps", "false");
-
+    const routeUrl = "https://api.heigit.org/openrouteservice/v2/directions/driving-car";
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 9000);
     let routeResponse: Response;
     try {
-      routeResponse = await fetch(routeUrl, { signal: controller.signal });
+      routeResponse = await fetch(routeUrl, {
+        method: "POST",
+        headers: {
+          "Authorization": orsApiKey,
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          coordinates: [
+            [pickupLon, pickupLat],
+            [lon, lat],
+          ],
+          instructions: false,
+          preference: "recommended",
+        }),
+        signal: controller.signal,
+      });
     } finally {
       clearTimeout(timeout);
     }
+    if (routeResponse.status === 429) {
+      console.error("OpenRouteService quota limit reached");
+      return json({ error_code: "routing_quota_exceeded" }, 503);
+    }
     if (!routeResponse.ok) {
-      console.error("Routing provider returned", routeResponse.status);
+      console.error("OpenRouteService returned", routeResponse.status);
       return json({ error_code: "routing_temporarily_unavailable" }, 502);
     }
     const route = await routeResponse.json();
-    const meters = route?.routes?.[0]?.distance;
-    if (route?.code !== "Ok" || typeof meters !== "number" || !Number.isFinite(meters)) {
+    const meters = route?.routes?.[0]?.summary?.distance;
+    if (typeof meters !== "number" || !Number.isFinite(meters)) {
+      console.error("OpenRouteService response did not contain a route distance");
       return json({ error_code: "no_driving_route_found", eligible: false }, 200);
     }
 
