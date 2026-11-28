@@ -92,8 +92,8 @@ The repository contains these source-controlled migrations for the current phase
 - `20261108185839_tighten_core_table_grants.sql`
 - `20261108190009_create_private_product_images_storage.sql`
 - `20261108191509_create_profile_on_signup_and_seed_core_categories.sql`
-- `20261110010000_add_french_category_names.sql`
-- `20261110011000_require_all_category_translations.sql`
+- `20261110200047_add_french_category_names.sql`
+- `20261110200304_require_all_category_translations.sql`
 - `20261110233041_expand_marketplace_category_tree.sql`
 - `20261110233452_fix_category_tree_sort_order.sql`
 - `20261111000854_member_profile_public_fields_and_avatars.sql`
@@ -108,6 +108,9 @@ The repository contains these source-controlled migrations for the current phase
 - `20261113121440_constrain_custom_category_name_length.sql`
 - `20261113164341_add_multilingual_marketplace_search.sql`
 - `20261113164421_fix_guest_search_access_and_synonym_policies.sql`
+- `20261128214715_reconcile_image_moderation_inventory_and_offer_lifecycle.sql`
+- `20261128214759_add_service_area_and_private_pickup_location_support.sql`
+- `20261128221426_add_owner_only_product_pickup_point_rpcs.sql`
 
 The three November 13 migrations were approved and applied to the active Supabase project `mxdcfewkajwvtwtjoeia`. The first four core migration files are a source-controlled reconstruction of the verified deployed schema and policies; before using them to provision another project, replay them against a clean disposable Supabase project and compare the resulting schema, RLS policies, grants, and Storage policies with this contract.
 
@@ -131,3 +134,13 @@ The three November 13 migrations were approved and applied to the active Supabas
 - Flutter sends the returned terms to `public.search_products` using the active Supabase client session. The database remains the only source of product results and enforces audience RLS.
 - The Edge Function keeps `verify_jwt = true`, reads `GEMINI_API_KEY` only from server secrets, limits the encoded image payload, and applies a best-effort per-isolate request throttle. A durable distributed rate limiter remains a pre-launch hardening item.
 - The camera entry on Home now offers camera or gallery selection. Flutter compresses the chosen image and displays database search results through the same search screen and pagination flow.
+
+
+## Service areas and private pickup points
+
+- `public.service_areas` stores optional service-area names and verified MultiPolygon boundaries in EPSG:4326. New rows are inactive by default; activation requires an approved boundary.
+- `public.products.service_area_id` optionally associates a listing with one active service area. The Flutter product form reads active areas only.
+- `public.product_pickup_points` stores exact pickup coordinates as PostGIS Points. It is not exposed to anonymous users; authenticated access is owner-scoped by RLS.
+- The owner-only RPCs `set_product_pickup_point`, `get_product_pickup_point`, and `clear_product_pickup_point` validate ownership and coordinate ranges. They run as SECURITY INVOKER.
+- Flutter may capture a precise foreground device location after explicit permission. The exact point is not included in public product or seller responses.
+- No neighborhood polygons are seeded or activated yet. The `search_products` RPC does not currently apply service-area or radius filters; this migration adds storage and product tagging only.
