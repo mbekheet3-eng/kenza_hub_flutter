@@ -111,6 +111,7 @@ The repository contains these source-controlled migrations for the current phase
 - `20261128214715_reconcile_image_moderation_inventory_and_offer_lifecycle.sql`
 - `20261128214759_add_service_area_and_private_pickup_location_support.sql`
 - `20261128221426_add_owner_only_product_pickup_point_rpcs.sql`
+- `20261128221734_seed_initial_delivery_area_placeholders_inactive.sql`
 
 The three November 13 migrations were approved and applied to the active Supabase project `mxdcfewkajwvtwtjoeia`. The first four core migration files are a source-controlled reconstruction of the verified deployed schema and policies; before using them to provision another project, replay them against a clean disposable Supabase project and compare the resulting schema, RLS policies, grants, and Storage policies with this contract.
 
@@ -143,4 +144,4 @@ The three November 13 migrations were approved and applied to the active Supabas
 - `public.product_pickup_points` stores exact pickup coordinates as PostGIS Points. It is not exposed to anonymous users; authenticated access is owner-scoped by RLS.
 - The owner-only RPCs `set_product_pickup_point`, `get_product_pickup_point`, and `clear_product_pickup_point` validate ownership and coordinate ranges. They run as SECURITY INVOKER.
 - Flutter may capture a precise foreground device location after explicit permission. The exact point is not included in public product or seller responses.
-- No neighborhood polygons are seeded or activated yet. The `search_products` RPC does not currently apply service-area or radius filters; this migration adds storage and product tagging only.
+- Six initial delivery-area names (Maadi, Downtown, Manial, Dokki, Agouza, and Mohandessin) are seeded as inactive placeholders only; no polygons are loaded or activated. The `search_products` RPC does not currently apply service-area or radius filters; this migration adds storage and product tagging only.
