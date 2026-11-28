@@ -60,7 +60,7 @@ class MarketplaceService {
   Future<List<ServiceArea>> getActiveServiceAreas() async {
     final rows = await _client
         .from('service_areas')
-        .select('id,governorate,city,name_ar,name_en,name_fr')
+        .select('id,governorate,city,name_ar,name_en,name_fr,max_road_distance_km')
         .eq('is_active', true)
         .order('governorate')
         .order('city')
