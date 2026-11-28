@@ -999,16 +999,32 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           variants: _hasVariants ? variants : const [],
         );
       }
-      if (_pickupLatitude != null && _pickupLongitude != null) {
-        await _service.saveProductPickupPoint(
-          productId: productId,
-          latitude: _pickupLatitude!,
-          longitude: _pickupLongitude!,
+      String? pickupPointWarning;
+      try {
+        if (_pickupLatitude != null && _pickupLongitude != null) {
+          await _service.saveProductPickupPoint(
+            productId: productId,
+            latitude: _pickupLatitude!,
+            longitude: _pickupLongitude!,
+          );
+        } else if (_isEditing && !_pickupPointExists) {
+          await _service.removeProductPickupPoint(productId);
+        }
+      } catch (_) {
+        pickupPointWarning = _formText(
+          'تم حفظ الإعلان، لكن تعذر حفظ نقطة الاستلام. يمكنك تعديل الإعلان والمحاولة مرة أخرى.',
+          'Your listing was saved, but its pickup point could not be saved. Edit the listing to retry.',
+          'Votre annonce est enregistrée, mais le point de retrait n’a pas été enregistré. Modifiez l’annonce pour réessayer.',
         );
-      } else if (_isEditing && !_pickupPointExists) {
-        await _service.removeProductPickupPoint(productId);
       }
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) {
+        if (pickupPointWarning != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(pickupPointWarning)),
+          );
+        }
+        Navigator.of(context).pop(true);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
