@@ -33,8 +33,8 @@ SQL
 # Supabase applies each migration transactionally. Keep that behavior here because
 # the category expansion uses a temporary translation table with ON COMMIT DROP.
 for migration in \
-  supabase/migrations/20261110010000_add_french_category_names.sql \
-  supabase/migrations/20261110011000_require_all_category_translations.sql \
+  supabase/migrations/20261110200047_add_french_category_names.sql \
+  supabase/migrations/20261110200304_require_all_category_translations.sql \
   supabase/migrations/20261110233041_expand_marketplace_category_tree.sql \
   supabase/migrations/20261110233452_fix_category_tree_sort_order.sql
 do
