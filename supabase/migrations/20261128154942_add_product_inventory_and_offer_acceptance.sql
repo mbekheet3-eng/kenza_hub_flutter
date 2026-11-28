@@ -5,6 +5,11 @@ ALTER TABLE public.products
   ADD COLUMN IF NOT EXISTS location text,
   ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1;
 
+-- The base products table uses column-level UPDATE grants. Explicitly grant
+-- access to the newly introduced fields without reopening table-wide UPDATE.
+GRANT INSERT (condition, location, quantity) ON public.products TO authenticated;
+GRANT UPDATE (condition, location, quantity) ON public.products TO authenticated;
+
 ALTER TABLE public.products
   DROP CONSTRAINT IF EXISTS products_condition_check;
 ALTER TABLE public.products
@@ -15,7 +20,13 @@ ALTER TABLE public.products
   DROP CONSTRAINT IF EXISTS products_location_length_check;
 ALTER TABLE public.products
   ADD CONSTRAINT products_location_length_check
-  CHECK (location IS NULL OR char_length(btrim(location)) <= 80);
+  CHECK (
+    location IS NULL
+    OR (
+      char_length(btrim(location)) <= 80
+      AND location !~* '(street|road|building|apartment|flat|floor|unit|address|شارع|طريق|عمارة|عقار|شقة|الدور|منزل|عنوان)'
+    )
+  );
 
 ALTER TABLE public.products
   DROP CONSTRAINT IF EXISTS products_quantity_positive;
@@ -34,6 +45,12 @@ ALTER TABLE public.product_offers
 ALTER TABLE public.product_offers
   ADD CONSTRAINT product_offers_counter_price_positive
   CHECK (counter_price IS NULL OR counter_price > 0);
+
+ALTER TABLE public.product_offers
+  DROP CONSTRAINT IF EXISTS product_offers_counter_message_length_check;
+ALTER TABLE public.product_offers
+  ADD CONSTRAINT product_offers_counter_message_length_check
+  CHECK (counter_message IS NULL OR char_length(counter_message) <= 500);
 
 ALTER TABLE public.product_orders
   ADD COLUMN IF NOT EXISTS source_offer_id uuid
@@ -139,7 +156,17 @@ BEGIN
     NEW.variant_id := NULL;
     NEW.variant_color := NULL;
     NEW.variant_size := NULL;
-    NEW.agreed_price := COALESCE(v_offer.counter_price, v_offer.offered_price);
+    -- The seller accepts the buyer's original offer; the buyer accepts
+    -- the seller's counter-price. Never substitute the counter-price when
+    -- the seller is the party accepting.
+    IF auth.uid() = v_offer.seller_id THEN
+      NEW.agreed_price := v_offer.offered_price;
+    ELSIF auth.uid() = v_offer.buyer_id AND v_offer.counter_price IS NOT NULL THEN
+      NEW.agreed_price := v_offer.counter_price;
+    ELSE
+      RAISE EXCEPTION 'The accepting party is not authorized for this offer price'
+        USING ERRCODE = '42501';
+    END IF;
     NEW.currency := v_offer.currency;
   ELSIF v_has_variants THEN
     IF NEW.variant_id IS NULL OR NEW.quantity < 1 THEN
@@ -221,7 +248,14 @@ BEGIN
            OR v_offer.buyer_id <> NEW.buyer_id OR v_offer.seller_id <> NEW.seller_id THEN
           RAISE EXCEPTION 'Accepted offer no longer matches this order' USING ERRCODE = '23514';
         END IF;
-        v_expected_price := COALESCE(v_offer.counter_price, v_offer.offered_price);
+        IF auth.uid() = v_offer.seller_id THEN
+          v_expected_price := v_offer.offered_price;
+        ELSIF auth.uid() = v_offer.buyer_id AND v_offer.counter_price IS NOT NULL THEN
+          v_expected_price := v_offer.counter_price;
+        ELSE
+          RAISE EXCEPTION 'The accepting party is not authorized for this offer price'
+            USING ERRCODE = '42501';
+        END IF;
       END IF;
 
       IF v_owner_id IS NULL OR v_product_status <> 'published' OR v_owner_id <> NEW.seller_id
@@ -311,15 +345,37 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
 AS $function$
+DECLARE
+  v_valid_reservation_release boolean := false;
 BEGIN
-  IF OLD.reserved_by_order_id IS NOT NULL
-     AND (NEW.reserved_by_order_id IS DISTINCT FROM OLD.reserved_by_order_id OR
-       NEW.condition IS DISTINCT FROM OLD.condition
-       OR NEW.location IS DISTINCT FROM OLD.location
-       OR NEW.quantity IS DISTINCT FROM OLD.quantity
-     ) THEN
-    RAISE EXCEPTION 'This listing is reserved by an accepted order and cannot be edited until the reservation ends'
-      USING ERRCODE = '23514';
+  IF OLD.reserved_by_order_id IS NOT NULL THEN
+    -- The order-status trigger may restore stock and release this exact
+    -- reservation while cancelling/expiring the accepted order. At this
+    -- point the order row is still accepted (we are in its BEFORE trigger).
+    SELECT EXISTS (
+      SELECT 1
+      FROM public.product_orders o
+      WHERE o.id = OLD.reserved_by_order_id
+        AND o.product_id = OLD.id
+        AND o.seller_id = OLD.owner_id
+        AND o.status = 'accepted'
+    )
+    AND NEW.reserved_by_order_id IS NULL
+    AND NEW.status = 'published'
+    AND NEW.quantity > OLD.quantity
+    AND NEW.condition IS NOT DISTINCT FROM OLD.condition
+    AND NEW.location IS NOT DISTINCT FROM OLD.location
+    INTO v_valid_reservation_release;
+
+    IF (
+      NEW.reserved_by_order_id IS DISTINCT FROM OLD.reserved_by_order_id
+      OR NEW.condition IS DISTINCT FROM OLD.condition
+      OR NEW.location IS DISTINCT FROM OLD.location
+      OR NEW.quantity IS DISTINCT FROM OLD.quantity
+    ) AND NOT v_valid_reservation_release THEN
+      RAISE EXCEPTION 'This listing is reserved by an accepted order and cannot be edited until the reservation ends'
+        USING ERRCODE = '23514';
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -401,6 +457,8 @@ DECLARE
   v_status text;
   v_has_variants boolean;
   v_quantity integer;
+  v_buyer_id uuid;
+  v_product_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -408,6 +466,18 @@ BEGIN
   IF p_counter_price IS NULL OR p_counter_price <= 0 THEN
     RAISE EXCEPTION 'Counteroffer price must be greater than zero' USING ERRCODE = '23514';
   END IF;
+
+  -- Match the order-creation lock order: advisory lock first, then offer,
+  -- then product. This avoids the accept-offer/direct-order deadlock cycle.
+  SELECT buyer_id, product_id INTO v_buyer_id, v_product_id
+  FROM public.product_offers
+  WHERE id = p_offer_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pending offer not found or not accessible' USING ERRCODE = '42501';
+  END IF;
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended(v_product_id::text || ':' || v_buyer_id::text, 0)
+  );
 
   SELECT * INTO v_offer FROM public.product_offers WHERE id = p_offer_id FOR UPDATE;
   IF NOT FOUND OR v_offer.seller_id <> auth.uid() OR v_offer.status <> 'pending' THEN
@@ -427,7 +497,8 @@ BEGIN
   UPDATE public.product_offers
   SET counter_price = p_counter_price,
       counter_message = NULLIF(btrim(p_counter_message), ''),
-      countered_at = now()
+      countered_at = now(),
+      updated_at = now()
   WHERE id = p_offer_id;
 
   PERFORM public.create_user_notification(
@@ -453,13 +524,28 @@ DECLARE
   v_has_variants boolean;
   v_quantity integer;
   v_order_id uuid;
+  v_buyer_id uuid;
+  v_product_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  -- Acquire the same product/buyer advisory lock before locking the offer or
+  -- product row, matching direct order creation and counteroffer handling.
+  SELECT buyer_id, product_id INTO v_buyer_id, v_product_id
+  FROM public.product_offers
+  WHERE id = p_offer_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pending offer not found' USING ERRCODE = '23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended(v_product_id::text || ':' || v_buyer_id::text, 0)
+  );
+
   SELECT * INTO v_offer FROM public.product_offers WHERE id = p_offer_id FOR UPDATE;
-  IF NOT FOUND OR v_offer.status <> 'pending' THEN
+  IF NOT FOUND OR v_offer.status <> 'pending'
+     OR v_offer.buyer_id <> v_buyer_id OR v_offer.product_id <> v_product_id THEN
     RAISE EXCEPTION 'Pending offer not found' USING ERRCODE = '23514';
   END IF;
 
