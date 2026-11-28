@@ -18,6 +18,27 @@ class MarketplaceTransactionService {
     return id;
   }
 
+  /// Checks the driving-road distance through the private OSM-compatible
+  /// routing Edge Function. The seller pickup coordinates never reach the app.
+  Future<Map<String, dynamic>> checkDeliveryDistance({
+    required String productId,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
+  }) async {
+    await _requireUserId();
+    final response = await _client.functions.invoke(
+      'check-delivery-distance',
+      body: {
+        'product_id': productId,
+        'delivery_latitude': deliveryLatitude,
+        'delivery_longitude': deliveryLongitude,
+      },
+    );
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw Exception('Invalid delivery-distance response');
+  }
+
   Future<void> createOrder({
     required String productId,
     required String sellerId,
