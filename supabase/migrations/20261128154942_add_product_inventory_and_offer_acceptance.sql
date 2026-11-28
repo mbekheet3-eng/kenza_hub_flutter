@@ -90,10 +90,11 @@ BEGIN
   END IF;
 
   IF NEW.source_offer_id IS NOT NULL THEN
+    -- Read only to learn the lock key; do not lock the offer before the
+    -- advisory lock or this path can deadlock against accept_product_offer.
     SELECT * INTO v_offer
     FROM public.product_offers
-    WHERE id = NEW.source_offer_id
-    FOR UPDATE;
+    WHERE id = NEW.source_offer_id;
 
     IF NOT FOUND OR v_offer.status <> 'accepted'
        OR auth.uid() NOT IN (v_offer.buyer_id, v_offer.seller_id)
@@ -111,6 +112,22 @@ BEGIN
   PERFORM pg_advisory_xact_lock(
     hashtextextended(NEW.product_id::text || ':' || v_buyer_id::text, 0)
   );
+
+  IF NEW.source_offer_id IS NOT NULL THEN
+    SELECT * INTO v_offer
+    FROM public.product_offers
+    WHERE id = NEW.source_offer_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR v_offer.status <> 'accepted'
+       OR auth.uid() NOT IN (v_offer.buyer_id, v_offer.seller_id)
+       OR v_offer.product_id <> NEW.product_id THEN
+      RAISE EXCEPTION 'Accepted offer not found or not accessible'
+        USING ERRCODE = '42501';
+    END IF;
+    v_buyer_id := v_offer.buyer_id;
+    v_seller_id := v_offer.seller_id;
+  END IF;
 
   IF EXISTS (
     SELECT 1
