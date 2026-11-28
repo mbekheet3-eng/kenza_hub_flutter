@@ -6,6 +6,7 @@ class ServiceArea {
     required this.nameAr,
     this.nameEn,
     this.nameFr,
+    this.maxRoadDistanceKm,
   });
 
   final String id;
@@ -14,6 +15,7 @@ class ServiceArea {
   final String nameAr;
   final String? nameEn;
   final String? nameFr;
+  final double? maxRoadDistanceKm;
 
   factory ServiceArea.fromMap(Map<String, dynamic> map) => ServiceArea(
         id: map['id'] as String,
@@ -22,6 +24,7 @@ class ServiceArea {
         nameAr: map['name_ar'] as String,
         nameEn: map['name_en'] as String?,
         nameFr: map['name_fr'] as String?,
+        maxRoadDistanceKm: (map['max_road_distance_km'] as num?)?.toDouble(),
       );
 
   String labelFor(String languageCode) {
