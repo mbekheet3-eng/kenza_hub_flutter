@@ -1,18 +1,18 @@
 -- KENZA LIVE DATABASE SCHEMA SNAPSHOT
--- Source: Supabase project mxdcfewkajwvtwtjoeia
+-- Supabase project: mxdcfewkajwvtwtjoeia
 -- Captured: 2026-11-28
--- Scope: application objects in public schema, plus RLS policies on public/storage.
--- This is a catalog-derived reference, not a pg_dump/backup and not a restore-ready full cluster dump.
+-- Scope: application objects in public schema; RLS policies in public and storage.
+-- Catalog-derived reference; not a complete pg_dump, backup, or guaranteed restore-ready cluster export.
 
 
--- TABLES / COLUMNS / CONSTRAINTS
+-- TABLES, COLUMNS, DEFAULTS, IDENTITY, CHECKS, PKS, FKS, UNIQUE CONSTRAINTS
 CREATE TABLE IF NOT EXISTS public.account_roles (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   user_id uuid NOT NULL,
   role text NOT NULL,
-  is_active bool DEFAULT true NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
   granted_by uuid,
-  granted_at timestamptz DEFAULT now() NOT NULL,
+  granted_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT account_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT account_roles_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES auth.users(id) ON DELETE SET NULL,
   CONSTRAINT account_roles_pkey PRIMARY KEY (id),
@@ -22,10 +22,10 @@ CREATE TABLE IF NOT EXISTS public.account_roles (
 
 CREATE TABLE IF NOT EXISTS public.admin_accounts (
   user_id uuid NOT NULL,
-  is_active bool DEFAULT true NOT NULL,
-  is_super_admin bool DEFAULT false NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  is_super_admin boolean DEFAULT false NOT NULL,
   granted_by uuid,
-  granted_at timestamptz DEFAULT now() NOT NULL,
+  granted_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT admin_accounts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
   CONSTRAINT admin_accounts_pkey PRIMARY KEY (user_id),
   CONSTRAINT admin_accounts_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES auth.users(id) ON DELETE SET NULL
@@ -33,13 +33,13 @@ CREATE TABLE IF NOT EXISTS public.admin_accounts (
 
 CREATE TABLE IF NOT EXISTS public.ai_model_pricing (
   model text NOT NULL,
-  input_cost_per_million_usd numeric,
-  output_cost_per_million_usd numeric,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  input_cost_per_million_usd numeric(14,8),
+  output_cost_per_million_usd numeric(14,8),
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_by uuid,
-  scheduled_input_cost_per_million_usd numeric,
-  scheduled_output_cost_per_million_usd numeric,
-  scheduled_effective_at timestamptz,
+  scheduled_input_cost_per_million_usd numeric(14,8),
+  scheduled_output_cost_per_million_usd numeric(14,8),
+  scheduled_effective_at timestamp with time zone,
   CONSTRAINT ai_model_pricing_pkey PRIMARY KEY (model),
   CONSTRAINT ai_model_pricing_scheduled_nonnegative CHECK ((scheduled_input_cost_per_million_usd IS NULL OR scheduled_input_cost_per_million_usd >= 0::numeric) AND (scheduled_output_cost_per_million_usd IS NULL OR scheduled_output_cost_per_million_usd >= 0::numeric)),
   CONSTRAINT ai_model_pricing_nonnegative CHECK ((input_cost_per_million_usd IS NULL OR input_cost_per_million_usd >= 0::numeric) AND (output_cost_per_million_usd IS NULL OR output_cost_per_million_usd >= 0::numeric)),
@@ -47,20 +47,20 @@ CREATE TABLE IF NOT EXISTS public.ai_model_pricing (
 );
 
 CREATE TABLE IF NOT EXISTS public.ai_usage_events (
-  id int8 GENERATED ALWAYS AS IDENTITY NOT NULL,
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   user_id uuid NOT NULL,
   service_key text NOT NULL,
   request_id uuid NOT NULL,
-  attempt_no int2 NOT NULL,
+  attempt_no smallint NOT NULL,
   model text NOT NULL,
   tier text NOT NULL,
-  consumed_at timestamptz DEFAULT now() NOT NULL,
-  finished_at timestamptz,
-  provider_http_status int4,
-  succeeded bool,
-  input_tokens int8,
-  output_tokens int8,
-  estimated_cost_usd numeric,
+  consumed_at timestamp with time zone DEFAULT now() NOT NULL,
+  finished_at timestamp with time zone,
+  provider_http_status integer,
+  succeeded boolean,
+  input_tokens bigint,
+  output_tokens bigint,
+  estimated_cost_usd numeric(14,8),
   CONSTRAINT ai_usage_events_tokens_nonnegative CHECK ((input_tokens IS NULL OR input_tokens >= 0) AND (output_tokens IS NULL OR output_tokens >= 0)),
   CONSTRAINT ai_usage_events_model_check CHECK (model = ANY (ARRAY['gemini-3.8-flash'::text, 'gemini-3.5-flash-lite'::text])),
   CONSTRAINT ai_usage_events_user_id_service_key_request_id_attempt_no_key UNIQUE (user_id, service_key, request_id, attempt_no),
@@ -73,10 +73,10 @@ CREATE TABLE IF NOT EXISTS public.ai_usage_events (
 
 CREATE TABLE IF NOT EXISTS public.ai_usage_limits (
   service_key text NOT NULL,
-  individual_daily_limit int4 DEFAULT 25 NOT NULL,
-  pro_seller_daily_limit int4 DEFAULT 50 NOT NULL,
-  requests_per_minute int4 DEFAULT 3 NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  individual_daily_limit integer DEFAULT 25 NOT NULL,
+  pro_seller_daily_limit integer DEFAULT 50 NOT NULL,
+  requests_per_minute integer DEFAULT 3 NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_by uuid,
   CONSTRAINT ai_usage_limits_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL,
   CONSTRAINT ai_usage_limits_individual_daily_limit_check CHECK (individual_daily_limit >= 1 AND individual_daily_limit <= 10000),
@@ -87,9 +87,9 @@ CREATE TABLE IF NOT EXISTS public.ai_usage_limits (
 );
 
 CREATE TABLE IF NOT EXISTS public.ai_usage_settings (
-  id int2 DEFAULT 1 NOT NULL,
-  monthly_budget_usd numeric,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  id smallint DEFAULT 1 NOT NULL,
+  monthly_budget_usd numeric(12,2),
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_by uuid,
   CONSTRAINT ai_usage_settings_id_check CHECK (id = 1),
   CONSTRAINT ai_usage_settings_budget_nonnegative CHECK (monthly_budget_usd IS NULL OR monthly_budget_usd >= 0::numeric),
@@ -103,9 +103,9 @@ CREATE TABLE IF NOT EXISTS public.categories (
   name_ar text NOT NULL,
   name_en text NOT NULL,
   slug text NOT NULL,
-  sort_order int4 DEFAULT 0 NOT NULL,
-  is_active bool DEFAULT true NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  sort_order integer DEFAULT 0 NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   name_fr text NOT NULL,
   search_name_ar_normalized text GENERATED ALWAYS AS (normalize_search_text(name_ar)) STORED,
   search_name_en_normalized text GENERATED ALWAYS AS (normalize_search_text(name_en)) STORED,
@@ -125,8 +125,8 @@ CREATE TABLE IF NOT EXISTS public.conversations (
   product_id uuid NOT NULL,
   buyer_id uuid NOT NULL,
   seller_id uuid NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  last_message_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  last_message_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT conversations_distinct_parties CHECK (buyer_id <> seller_id),
   CONSTRAINT conversations_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
   CONSTRAINT conversations_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
@@ -140,10 +140,10 @@ CREATE TABLE IF NOT EXISTS public.device_tokens (
   user_id uuid NOT NULL,
   token text NOT NULL,
   platform text NOT NULL,
-  is_active bool DEFAULT true NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
-  last_seen_at timestamptz DEFAULT now() NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT device_tokens_pkey PRIMARY KEY (id),
   CONSTRAINT device_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT device_tokens_token_key UNIQUE (token),
@@ -154,7 +154,7 @@ CREATE TABLE IF NOT EXISTS public.favorites (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   user_id uuid NOT NULL,
   product_id uuid NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT favorites_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   CONSTRAINT favorites_user_product_unique UNIQUE (user_id, product_id),
   CONSTRAINT favorites_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -169,9 +169,9 @@ CREATE TABLE IF NOT EXISTS public.gender_change_requests (
   reason text,
   status text DEFAULT 'pending'::text NOT NULL,
   reviewed_by uuid,
-  reviewed_at timestamptz,
+  reviewed_at timestamp with time zone,
   admin_note text,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT gender_change_requests_pkey PRIMARY KEY (id),
   CONSTRAINT gender_change_requests_member_id_fkey FOREIGN KEY (member_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT gender_change_requests_current_gender_check CHECK (current_gender = ANY (ARRAY['male'::text, 'female'::text])),
@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS public.member_public_profiles (
   id uuid NOT NULL,
   first_name text DEFAULT 'عضو كنزة هب'::text NOT NULL,
   avatar_url text,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT member_public_profiles_id_fkey FOREIGN KEY (id) REFERENCES profiles(id) ON DELETE CASCADE,
   CONSTRAINT member_public_profiles_pkey PRIMARY KEY (id)
 );
@@ -195,8 +195,8 @@ CREATE TABLE IF NOT EXISTS public.messages (
   conversation_id uuid NOT NULL,
   sender_id uuid NOT NULL,
   body text NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  read_at timestamptz,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  read_at timestamp with time zone,
   CONSTRAINT messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE RESTRICT,
   CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
   CONSTRAINT messages_pkey PRIMARY KEY (id),
@@ -211,9 +211,9 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   body text NOT NULL,
   data jsonb DEFAULT '{}'::jsonb NOT NULL,
   event_key text NOT NULL,
-  is_read bool DEFAULT false NOT NULL,
-  read_at timestamptz,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  is_read boolean DEFAULT false NOT NULL,
+  read_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT notifications_type_check CHECK (type = ANY (ARRAY['new_message'::text, 'new_offer'::text, 'offer_accepted'::text, 'offer_rejected'::text, 'new_order'::text, 'order_accepted'::text, 'order_rejected'::text, 'order_updated'::text, 'order_reminder'::text, 'order_expired'::text, 'order_delivered'::text, 'order_completed'::text])),
   CONSTRAINT notifications_pkey PRIMARY KEY (id),
@@ -229,9 +229,9 @@ CREATE TABLE IF NOT EXISTS public.pro_seller_requests (
   status text DEFAULT 'pending'::text NOT NULL,
   admin_note text,
   reviewed_by uuid,
-  reviewed_at timestamptz,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  reviewed_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT pro_seller_requests_store_description_check CHECK (store_description IS NULL OR char_length(btrim(store_description)) <= 1000),
   CONSTRAINT pro_seller_request_review_consistency CHECK (status = 'pending'::text AND reviewed_by IS NULL AND reviewed_at IS NULL OR status <> 'pending'::text AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL),
   CONSTRAINT pro_seller_requests_admin_note_check CHECK (admin_note IS NULL OR char_length(btrim(admin_note)) <= 1000),
@@ -248,8 +248,8 @@ CREATE TABLE IF NOT EXISTS public.product_images (
   product_id uuid NOT NULL,
   storage_path text NOT NULL,
   alt_text text,
-  sort_order int4 DEFAULT 0 NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  sort_order integer DEFAULT 0 NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT product_images_storage_path_not_blank CHECK (length(TRIM(BOTH FROM storage_path)) > 0),
   CONSTRAINT product_images_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   CONSTRAINT product_images_storage_path_key UNIQUE (storage_path),
@@ -262,9 +262,9 @@ CREATE TABLE IF NOT EXISTS public.product_moderation (
   owner_id uuid NOT NULL,
   status text DEFAULT 'pending'::text NOT NULL,
   result jsonb,
-  reviewed_at timestamptz,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  reviewed_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT product_moderation_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
   CONSTRAINT product_moderation_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT product_moderation_pkey PRIMARY KEY (id),
@@ -277,12 +277,12 @@ CREATE TABLE IF NOT EXISTS public.product_offers (
   product_id uuid NOT NULL,
   buyer_id uuid NOT NULL,
   seller_id uuid NOT NULL,
-  offered_price numeric NOT NULL,
+  offered_price numeric(12,2) NOT NULL,
   currency text DEFAULT 'EGP'::text NOT NULL,
   status text DEFAULT 'pending'::text NOT NULL,
   message text,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT product_offers_currency_check CHECK (currency ~ '^[A-Z]{3}$'::text),
   CONSTRAINT product_offers_distinct_parties CHECK (buyer_id <> seller_id),
   CONSTRAINT product_offers_offered_price_check CHECK (offered_price > 0::numeric),
@@ -298,23 +298,23 @@ CREATE TABLE IF NOT EXISTS public.product_orders (
   product_id uuid NOT NULL,
   buyer_id uuid NOT NULL,
   seller_id uuid NOT NULL,
-  agreed_price numeric NOT NULL,
+  agreed_price numeric(12,2) NOT NULL,
   currency text DEFAULT 'EGP'::text NOT NULL,
   status text DEFAULT 'pending'::text NOT NULL,
   buyer_note text,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
-  expires_at timestamptz,
-  reminder_sent_at timestamptz,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone,
+  reminder_sent_at timestamp with time zone,
   variant_id uuid,
-  quantity int4 DEFAULT 1 NOT NULL,
+  quantity integer DEFAULT 1 NOT NULL,
   variant_color text,
   variant_size text,
-  hold_expires_at timestamptz,
-  postponement_requested_at timestamptz,
-  postponement_requested_until timestamptz,
-  postponement_extension_count int4 DEFAULT 0 NOT NULL,
-  stock_restored_at timestamptz,
+  hold_expires_at timestamp with time zone,
+  postponement_requested_at timestamp with time zone,
+  postponement_requested_until timestamp with time zone,
+  postponement_extension_count integer DEFAULT 0 NOT NULL,
+  stock_restored_at timestamp with time zone,
   cancellation_reason text,
   cancellation_note text,
   CONSTRAINT product_orders_buyer_id_fkey FOREIGN KEY (buyer_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
@@ -334,8 +334,8 @@ CREATE TABLE IF NOT EXISTS public.product_variants (
   product_id uuid NOT NULL,
   color text,
   size text,
-  quantity int4 NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  quantity integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT product_variants_color_or_size CHECK (color IS NOT NULL OR size IS NOT NULL),
   CONSTRAINT product_variants_quantity_check CHECK (quantity >= 0),
   CONSTRAINT product_variants_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
@@ -349,16 +349,16 @@ CREATE TABLE IF NOT EXISTS public.products (
   category_id uuid,
   title text NOT NULL,
   description text,
-  price numeric NOT NULL,
+  price numeric(12,2) NOT NULL,
   currency text DEFAULT 'EGP'::text NOT NULL,
   status text DEFAULT 'draft'::text NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   audience text DEFAULT 'all'::text NOT NULL,
   custom_category_name text,
   search_title_normalized text GENERATED ALWAYS AS (normalize_search_text(title)) STORED,
   search_description_normalized text GENERATED ALWAYS AS (normalize_search_text(COALESCE(description, ''::text))) STORED,
   search_custom_category_normalized text GENERATED ALWAYS AS (normalize_search_text(COALESCE(custom_category_name, ''::text))) STORED,
-  has_variants bool DEFAULT false NOT NULL,
+  has_variants boolean DEFAULT false NOT NULL,
   reserved_by_order_id uuid,
   CONSTRAINT products_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT products_audience_check CHECK (audience = ANY (ARRAY['all'::text, 'men_only'::text, 'women_only'::text])),
@@ -375,7 +375,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   id uuid NOT NULL,
   display_name text,
   avatar_url text,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   gender text,
   CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT profiles_gender_check CHECK (gender = ANY (ARRAY['male'::text, 'female'::text])),
@@ -386,9 +386,9 @@ CREATE TABLE IF NOT EXISTS public.push_notification_deliveries (
   notification_id uuid NOT NULL,
   device_token_id uuid NOT NULL,
   status text DEFAULT 'processing'::text NOT NULL,
-  attempts int4 DEFAULT 1 NOT NULL,
-  claimed_at timestamptz DEFAULT now() NOT NULL,
-  sent_at timestamptz,
+  attempts integer DEFAULT 1 NOT NULL,
+  claimed_at timestamp with time zone DEFAULT now() NOT NULL,
+  sent_at timestamp with time zone,
   last_error text,
   CONSTRAINT push_notification_deliveries_attempts_check CHECK (attempts > 0),
   CONSTRAINT push_notification_deliveries_status_check CHECK (status = ANY (ARRAY['processing'::text, 'sent'::text, 'failed'::text])),
@@ -403,8 +403,8 @@ CREATE TABLE IF NOT EXISTS public.search_synonyms (
   alias_term text NOT NULL,
   language_code text NOT NULL,
   category_id uuid,
-  is_active bool DEFAULT true NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   normalized_canonical text GENERATED ALWAYS AS (normalize_search_text(canonical_term)) STORED,
   normalized_alias text GENERATED ALWAYS AS (normalize_search_text(alias_term)) STORED,
   CONSTRAINT search_synonyms_alias_length CHECK (char_length(btrim(alias_term)) >= 2 AND char_length(btrim(alias_term)) <= 100),
@@ -417,7 +417,7 @@ CREATE TABLE IF NOT EXISTS public.search_synonyms (
 
 CREATE TABLE IF NOT EXISTS public.seller_phone_badge_status (
   seller_id uuid NOT NULL,
-  verified_at timestamptz NOT NULL,
+  verified_at timestamp with time zone NOT NULL,
   CONSTRAINT seller_phone_badge_status_pkey PRIMARY KEY (seller_id),
   CONSTRAINT seller_phone_badge_status_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auth.users(id) ON DELETE CASCADE
 );
@@ -427,8 +427,8 @@ CREATE TABLE IF NOT EXISTS public.seller_public_locations (
   governorate text NOT NULL,
   city text NOT NULL,
   area text,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT seller_public_locations_governorate_check CHECK (char_length(btrim(governorate)) >= 2 AND char_length(btrim(governorate)) <= 80),
   CONSTRAINT seller_public_locations_pkey PRIMARY KEY (seller_id),
   CONSTRAINT seller_public_locations_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -441,10 +441,10 @@ CREATE TABLE IF NOT EXISTS public.seller_reviews (
   order_id uuid NOT NULL,
   buyer_id uuid NOT NULL,
   seller_id uuid NOT NULL,
-  rating int2 NOT NULL,
+  rating smallint NOT NULL,
   comment text,
   status text DEFAULT 'published'::text NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT seller_reviews_distinct_parties CHECK (buyer_id <> seller_id),
   CONSTRAINT seller_reviews_order_id_fkey FOREIGN KEY (order_id) REFERENCES product_orders(id) ON DELETE RESTRICT,
   CONSTRAINT seller_reviews_order_id_key UNIQUE (order_id),
@@ -461,10 +461,10 @@ CREATE TABLE IF NOT EXISTS public.seller_verifications (
   seller_id uuid NOT NULL,
   verification_type text NOT NULL,
   status text DEFAULT 'pending'::text NOT NULL,
-  submitted_at timestamptz DEFAULT now() NOT NULL,
-  reviewed_at timestamptz,
+  submitted_at timestamp with time zone DEFAULT now() NOT NULL,
+  reviewed_at timestamp with time zone,
   reviewed_by uuid,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT seller_verifications_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES auth.users(id) ON DELETE SET NULL,
   CONSTRAINT seller_verifications_review_metadata_check CHECK (status = 'pending'::text AND reviewed_at IS NULL AND reviewed_by IS NULL OR status <> 'pending'::text AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL),
   CONSTRAINT seller_verifications_pkey PRIMARY KEY (id),
@@ -482,8 +482,8 @@ CREATE TABLE IF NOT EXISTS public.stores (
   logo_url text,
   banner_url text,
   status text DEFAULT 'active'::text NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  updated_at timestamptz DEFAULT now() NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT stores_owner_id_key UNIQUE (owner_id),
   CONSTRAINT stores_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
   CONSTRAINT stores_status_check CHECK (status = ANY (ARRAY['active'::text, 'suspended'::text])),
@@ -547,7 +547,7 @@ CREATE INDEX seller_reviews_seller_created_idx ON public.seller_reviews USING bt
 CREATE UNIQUE INDEX seller_verifications_one_pending_idx ON public.seller_verifications USING btree (seller_id, verification_type) WHERE (status = 'pending'::text);
 CREATE INDEX seller_verifications_verified_idx ON public.seller_verifications USING btree (seller_id, verification_type) WHERE (status = 'verified'::text);
 
--- RLS POLICIES (PUBLIC + STORAGE)
+-- RLS POLICIES: PUBLIC AND STORAGE
 CREATE POLICY "Users can read their own account roles or admins can read all" ON public.account_roles AS permissive FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR is_kenza_admin()));
 CREATE POLICY "Admins can read admin registry" ON public.admin_accounts AS permissive FOR SELECT TO authenticated USING (is_kenza_admin());
 CREATE POLICY "Kenza admins read AI model pricing" ON public.ai_model_pricing AS permissive FOR SELECT TO authenticated USING (( SELECT is_kenza_admin() AS is_kenza_admin));
@@ -741,6 +741,768 @@ ALTER TABLE public.seller_public_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.seller_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.seller_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
+
+-- TABLE GRANTS: PUBLIC AND STORAGE
+GRANT SELECT ON TABLE public.account_roles TO authenticated;
+GRANT DELETE ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.account_roles TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.account_roles TO service_role;
+GRANT INSERT ON TABLE public.account_roles TO service_role;
+GRANT REFERENCES ON TABLE public.account_roles TO service_role;
+GRANT SELECT ON TABLE public.account_roles TO service_role;
+GRANT TRIGGER ON TABLE public.account_roles TO service_role;
+GRANT TRUNCATE ON TABLE public.account_roles TO service_role;
+GRANT UPDATE ON TABLE public.account_roles TO service_role;
+GRANT SELECT ON TABLE public.admin_accounts TO authenticated;
+GRANT DELETE ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.admin_accounts TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.admin_accounts TO service_role;
+GRANT INSERT ON TABLE public.admin_accounts TO service_role;
+GRANT REFERENCES ON TABLE public.admin_accounts TO service_role;
+GRANT SELECT ON TABLE public.admin_accounts TO service_role;
+GRANT TRIGGER ON TABLE public.admin_accounts TO service_role;
+GRANT TRUNCATE ON TABLE public.admin_accounts TO service_role;
+GRANT UPDATE ON TABLE public.admin_accounts TO service_role;
+GRANT SELECT ON TABLE public.ai_model_pricing TO authenticated;
+GRANT UPDATE ON TABLE public.ai_model_pricing TO authenticated;
+GRANT DELETE ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_model_pricing TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_model_pricing TO service_role;
+GRANT INSERT ON TABLE public.ai_model_pricing TO service_role;
+GRANT REFERENCES ON TABLE public.ai_model_pricing TO service_role;
+GRANT SELECT ON TABLE public.ai_model_pricing TO service_role;
+GRANT TRIGGER ON TABLE public.ai_model_pricing TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_model_pricing TO service_role;
+GRANT UPDATE ON TABLE public.ai_model_pricing TO service_role;
+GRANT DELETE ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT INSERT ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT REFERENCES ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT SELECT ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT TRIGGER ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT TRUNCATE ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT UPDATE ON TABLE public.ai_usage_daily_summary TO anon;
+GRANT DELETE ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT INSERT ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT REFERENCES ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT SELECT ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT TRIGGER ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT TRUNCATE ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT UPDATE ON TABLE public.ai_usage_daily_summary TO authenticated;
+GRANT DELETE ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_usage_daily_summary TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT INSERT ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT REFERENCES ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT TRIGGER ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT UPDATE ON TABLE public.ai_usage_daily_summary TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_events TO authenticated;
+GRANT DELETE ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_usage_events TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_usage_events TO service_role;
+GRANT INSERT ON TABLE public.ai_usage_events TO service_role;
+GRANT REFERENCES ON TABLE public.ai_usage_events TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_events TO service_role;
+GRANT TRIGGER ON TABLE public.ai_usage_events TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_usage_events TO service_role;
+GRANT UPDATE ON TABLE public.ai_usage_events TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_limits TO authenticated;
+GRANT UPDATE ON TABLE public.ai_usage_limits TO authenticated;
+GRANT DELETE ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_usage_limits TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_usage_limits TO service_role;
+GRANT INSERT ON TABLE public.ai_usage_limits TO service_role;
+GRANT REFERENCES ON TABLE public.ai_usage_limits TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_limits TO service_role;
+GRANT TRIGGER ON TABLE public.ai_usage_limits TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_usage_limits TO service_role;
+GRANT UPDATE ON TABLE public.ai_usage_limits TO service_role;
+GRANT DELETE ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT INSERT ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT REFERENCES ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT SELECT ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT TRIGGER ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT TRUNCATE ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT UPDATE ON TABLE public.ai_usage_monthly_overview TO anon;
+GRANT DELETE ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT INSERT ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT REFERENCES ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT SELECT ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT TRIGGER ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT TRUNCATE ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT UPDATE ON TABLE public.ai_usage_monthly_overview TO authenticated;
+GRANT DELETE ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_usage_monthly_overview TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT INSERT ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT REFERENCES ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT TRIGGER ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT UPDATE ON TABLE public.ai_usage_monthly_overview TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_settings TO authenticated;
+GRANT UPDATE ON TABLE public.ai_usage_settings TO authenticated;
+GRANT DELETE ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.ai_usage_settings TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.ai_usage_settings TO service_role;
+GRANT INSERT ON TABLE public.ai_usage_settings TO service_role;
+GRANT REFERENCES ON TABLE public.ai_usage_settings TO service_role;
+GRANT SELECT ON TABLE public.ai_usage_settings TO service_role;
+GRANT TRIGGER ON TABLE public.ai_usage_settings TO service_role;
+GRANT TRUNCATE ON TABLE public.ai_usage_settings TO service_role;
+GRANT UPDATE ON TABLE public.ai_usage_settings TO service_role;
+GRANT SELECT ON TABLE public.categories TO anon;
+GRANT SELECT ON TABLE public.categories TO authenticated;
+GRANT DELETE ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.categories TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.categories TO service_role;
+GRANT INSERT ON TABLE public.categories TO service_role;
+GRANT REFERENCES ON TABLE public.categories TO service_role;
+GRANT SELECT ON TABLE public.categories TO service_role;
+GRANT TRIGGER ON TABLE public.categories TO service_role;
+GRANT TRUNCATE ON TABLE public.categories TO service_role;
+GRANT UPDATE ON TABLE public.categories TO service_role;
+GRANT DELETE ON TABLE public.conversations TO authenticated;
+GRANT INSERT ON TABLE public.conversations TO authenticated;
+GRANT REFERENCES ON TABLE public.conversations TO authenticated;
+GRANT SELECT ON TABLE public.conversations TO authenticated;
+GRANT TRIGGER ON TABLE public.conversations TO authenticated;
+GRANT TRUNCATE ON TABLE public.conversations TO authenticated;
+GRANT UPDATE ON TABLE public.conversations TO authenticated;
+GRANT DELETE ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.conversations TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.conversations TO service_role;
+GRANT INSERT ON TABLE public.conversations TO service_role;
+GRANT REFERENCES ON TABLE public.conversations TO service_role;
+GRANT SELECT ON TABLE public.conversations TO service_role;
+GRANT TRIGGER ON TABLE public.conversations TO service_role;
+GRANT TRUNCATE ON TABLE public.conversations TO service_role;
+GRANT UPDATE ON TABLE public.conversations TO service_role;
+GRANT DELETE ON TABLE public.device_tokens TO authenticated;
+GRANT INSERT ON TABLE public.device_tokens TO authenticated;
+GRANT SELECT ON TABLE public.device_tokens TO authenticated;
+GRANT UPDATE ON TABLE public.device_tokens TO authenticated;
+GRANT DELETE ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.device_tokens TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.device_tokens TO service_role;
+GRANT INSERT ON TABLE public.device_tokens TO service_role;
+GRANT REFERENCES ON TABLE public.device_tokens TO service_role;
+GRANT SELECT ON TABLE public.device_tokens TO service_role;
+GRANT TRIGGER ON TABLE public.device_tokens TO service_role;
+GRANT TRUNCATE ON TABLE public.device_tokens TO service_role;
+GRANT UPDATE ON TABLE public.device_tokens TO service_role;
+GRANT DELETE ON TABLE public.favorites TO authenticated;
+GRANT INSERT ON TABLE public.favorites TO authenticated;
+GRANT REFERENCES ON TABLE public.favorites TO authenticated;
+GRANT SELECT ON TABLE public.favorites TO authenticated;
+GRANT TRIGGER ON TABLE public.favorites TO authenticated;
+GRANT TRUNCATE ON TABLE public.favorites TO authenticated;
+GRANT UPDATE ON TABLE public.favorites TO authenticated;
+GRANT DELETE ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.favorites TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.favorites TO service_role;
+GRANT INSERT ON TABLE public.favorites TO service_role;
+GRANT REFERENCES ON TABLE public.favorites TO service_role;
+GRANT SELECT ON TABLE public.favorites TO service_role;
+GRANT TRIGGER ON TABLE public.favorites TO service_role;
+GRANT TRUNCATE ON TABLE public.favorites TO service_role;
+GRANT UPDATE ON TABLE public.favorites TO service_role;
+GRANT DELETE ON TABLE public.gender_change_requests TO anon;
+GRANT INSERT ON TABLE public.gender_change_requests TO anon;
+GRANT REFERENCES ON TABLE public.gender_change_requests TO anon;
+GRANT SELECT ON TABLE public.gender_change_requests TO anon;
+GRANT TRIGGER ON TABLE public.gender_change_requests TO anon;
+GRANT TRUNCATE ON TABLE public.gender_change_requests TO anon;
+GRANT UPDATE ON TABLE public.gender_change_requests TO anon;
+GRANT DELETE ON TABLE public.gender_change_requests TO authenticated;
+GRANT INSERT ON TABLE public.gender_change_requests TO authenticated;
+GRANT REFERENCES ON TABLE public.gender_change_requests TO authenticated;
+GRANT SELECT ON TABLE public.gender_change_requests TO authenticated;
+GRANT TRIGGER ON TABLE public.gender_change_requests TO authenticated;
+GRANT TRUNCATE ON TABLE public.gender_change_requests TO authenticated;
+GRANT UPDATE ON TABLE public.gender_change_requests TO authenticated;
+GRANT DELETE ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.gender_change_requests TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.gender_change_requests TO service_role;
+GRANT INSERT ON TABLE public.gender_change_requests TO service_role;
+GRANT REFERENCES ON TABLE public.gender_change_requests TO service_role;
+GRANT SELECT ON TABLE public.gender_change_requests TO service_role;
+GRANT TRIGGER ON TABLE public.gender_change_requests TO service_role;
+GRANT TRUNCATE ON TABLE public.gender_change_requests TO service_role;
+GRANT UPDATE ON TABLE public.gender_change_requests TO service_role;
+GRANT SELECT ON TABLE public.member_public_profiles TO anon;
+GRANT SELECT ON TABLE public.member_public_profiles TO authenticated;
+GRANT DELETE ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.member_public_profiles TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.member_public_profiles TO service_role;
+GRANT INSERT ON TABLE public.member_public_profiles TO service_role;
+GRANT REFERENCES ON TABLE public.member_public_profiles TO service_role;
+GRANT SELECT ON TABLE public.member_public_profiles TO service_role;
+GRANT TRIGGER ON TABLE public.member_public_profiles TO service_role;
+GRANT TRUNCATE ON TABLE public.member_public_profiles TO service_role;
+GRANT UPDATE ON TABLE public.member_public_profiles TO service_role;
+GRANT DELETE ON TABLE public.messages TO authenticated;
+GRANT INSERT ON TABLE public.messages TO authenticated;
+GRANT REFERENCES ON TABLE public.messages TO authenticated;
+GRANT SELECT ON TABLE public.messages TO authenticated;
+GRANT TRIGGER ON TABLE public.messages TO authenticated;
+GRANT TRUNCATE ON TABLE public.messages TO authenticated;
+GRANT UPDATE ON TABLE public.messages TO authenticated;
+GRANT DELETE ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.messages TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.messages TO service_role;
+GRANT INSERT ON TABLE public.messages TO service_role;
+GRANT REFERENCES ON TABLE public.messages TO service_role;
+GRANT SELECT ON TABLE public.messages TO service_role;
+GRANT TRIGGER ON TABLE public.messages TO service_role;
+GRANT TRUNCATE ON TABLE public.messages TO service_role;
+GRANT UPDATE ON TABLE public.messages TO service_role;
+GRANT DELETE ON TABLE public.notifications TO authenticated;
+GRANT INSERT ON TABLE public.notifications TO authenticated;
+GRANT REFERENCES ON TABLE public.notifications TO authenticated;
+GRANT SELECT ON TABLE public.notifications TO authenticated;
+GRANT TRIGGER ON TABLE public.notifications TO authenticated;
+GRANT TRUNCATE ON TABLE public.notifications TO authenticated;
+GRANT UPDATE ON TABLE public.notifications TO authenticated;
+GRANT DELETE ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.notifications TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.notifications TO service_role;
+GRANT INSERT ON TABLE public.notifications TO service_role;
+GRANT REFERENCES ON TABLE public.notifications TO service_role;
+GRANT SELECT ON TABLE public.notifications TO service_role;
+GRANT TRIGGER ON TABLE public.notifications TO service_role;
+GRANT TRUNCATE ON TABLE public.notifications TO service_role;
+GRANT UPDATE ON TABLE public.notifications TO service_role;
+GRANT SELECT ON TABLE public.pro_seller_requests TO authenticated;
+GRANT DELETE ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.pro_seller_requests TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.pro_seller_requests TO service_role;
+GRANT INSERT ON TABLE public.pro_seller_requests TO service_role;
+GRANT REFERENCES ON TABLE public.pro_seller_requests TO service_role;
+GRANT SELECT ON TABLE public.pro_seller_requests TO service_role;
+GRANT TRIGGER ON TABLE public.pro_seller_requests TO service_role;
+GRANT TRUNCATE ON TABLE public.pro_seller_requests TO service_role;
+GRANT UPDATE ON TABLE public.pro_seller_requests TO service_role;
+GRANT SELECT ON TABLE public.product_images TO anon;
+GRANT DELETE ON TABLE public.product_images TO authenticated;
+GRANT INSERT ON TABLE public.product_images TO authenticated;
+GRANT SELECT ON TABLE public.product_images TO authenticated;
+GRANT UPDATE ON TABLE public.product_images TO authenticated;
+GRANT DELETE ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.product_images TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.product_images TO service_role;
+GRANT INSERT ON TABLE public.product_images TO service_role;
+GRANT REFERENCES ON TABLE public.product_images TO service_role;
+GRANT SELECT ON TABLE public.product_images TO service_role;
+GRANT TRIGGER ON TABLE public.product_images TO service_role;
+GRANT TRUNCATE ON TABLE public.product_images TO service_role;
+GRANT UPDATE ON TABLE public.product_images TO service_role;
+GRANT DELETE ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.product_moderation TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.product_moderation TO service_role;
+GRANT INSERT ON TABLE public.product_moderation TO service_role;
+GRANT REFERENCES ON TABLE public.product_moderation TO service_role;
+GRANT SELECT ON TABLE public.product_moderation TO service_role;
+GRANT TRIGGER ON TABLE public.product_moderation TO service_role;
+GRANT TRUNCATE ON TABLE public.product_moderation TO service_role;
+GRANT UPDATE ON TABLE public.product_moderation TO service_role;
+GRANT INSERT ON TABLE public.product_offers TO authenticated;
+GRANT REFERENCES ON TABLE public.product_offers TO authenticated;
+GRANT SELECT ON TABLE public.product_offers TO authenticated;
+GRANT TRIGGER ON TABLE public.product_offers TO authenticated;
+GRANT DELETE ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.product_offers TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.product_offers TO service_role;
+GRANT INSERT ON TABLE public.product_offers TO service_role;
+GRANT REFERENCES ON TABLE public.product_offers TO service_role;
+GRANT SELECT ON TABLE public.product_offers TO service_role;
+GRANT TRIGGER ON TABLE public.product_offers TO service_role;
+GRANT TRUNCATE ON TABLE public.product_offers TO service_role;
+GRANT UPDATE ON TABLE public.product_offers TO service_role;
+GRANT INSERT ON TABLE public.product_orders TO authenticated;
+GRANT REFERENCES ON TABLE public.product_orders TO authenticated;
+GRANT SELECT ON TABLE public.product_orders TO authenticated;
+GRANT TRIGGER ON TABLE public.product_orders TO authenticated;
+GRANT DELETE ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.product_orders TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.product_orders TO service_role;
+GRANT INSERT ON TABLE public.product_orders TO service_role;
+GRANT REFERENCES ON TABLE public.product_orders TO service_role;
+GRANT SELECT ON TABLE public.product_orders TO service_role;
+GRANT TRIGGER ON TABLE public.product_orders TO service_role;
+GRANT TRUNCATE ON TABLE public.product_orders TO service_role;
+GRANT UPDATE ON TABLE public.product_orders TO service_role;
+GRANT REFERENCES ON TABLE public.product_variants TO anon;
+GRANT SELECT ON TABLE public.product_variants TO anon;
+GRANT TRIGGER ON TABLE public.product_variants TO anon;
+GRANT DELETE ON TABLE public.product_variants TO authenticated;
+GRANT INSERT ON TABLE public.product_variants TO authenticated;
+GRANT REFERENCES ON TABLE public.product_variants TO authenticated;
+GRANT SELECT ON TABLE public.product_variants TO authenticated;
+GRANT TRIGGER ON TABLE public.product_variants TO authenticated;
+GRANT UPDATE ON TABLE public.product_variants TO authenticated;
+GRANT DELETE ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.product_variants TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.product_variants TO service_role;
+GRANT INSERT ON TABLE public.product_variants TO service_role;
+GRANT REFERENCES ON TABLE public.product_variants TO service_role;
+GRANT SELECT ON TABLE public.product_variants TO service_role;
+GRANT TRIGGER ON TABLE public.product_variants TO service_role;
+GRANT TRUNCATE ON TABLE public.product_variants TO service_role;
+GRANT UPDATE ON TABLE public.product_variants TO service_role;
+GRANT SELECT ON TABLE public.products TO anon;
+GRANT DELETE ON TABLE public.products TO authenticated;
+GRANT INSERT ON TABLE public.products TO authenticated;
+GRANT SELECT ON TABLE public.products TO authenticated;
+GRANT DELETE ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.products TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.products TO service_role;
+GRANT INSERT ON TABLE public.products TO service_role;
+GRANT REFERENCES ON TABLE public.products TO service_role;
+GRANT SELECT ON TABLE public.products TO service_role;
+GRANT TRIGGER ON TABLE public.products TO service_role;
+GRANT TRUNCATE ON TABLE public.products TO service_role;
+GRANT UPDATE ON TABLE public.products TO service_role;
+GRANT SELECT ON TABLE public.profiles TO anon;
+GRANT INSERT ON TABLE public.profiles TO authenticated;
+GRANT SELECT ON TABLE public.profiles TO authenticated;
+GRANT UPDATE ON TABLE public.profiles TO authenticated;
+GRANT DELETE ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.profiles TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.profiles TO service_role;
+GRANT INSERT ON TABLE public.profiles TO service_role;
+GRANT REFERENCES ON TABLE public.profiles TO service_role;
+GRANT SELECT ON TABLE public.profiles TO service_role;
+GRANT TRIGGER ON TABLE public.profiles TO service_role;
+GRANT TRUNCATE ON TABLE public.profiles TO service_role;
+GRANT UPDATE ON TABLE public.profiles TO service_role;
+GRANT DELETE ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.push_notification_deliveries TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.push_notification_deliveries TO service_role;
+GRANT INSERT ON TABLE public.push_notification_deliveries TO service_role;
+GRANT REFERENCES ON TABLE public.push_notification_deliveries TO service_role;
+GRANT SELECT ON TABLE public.push_notification_deliveries TO service_role;
+GRANT TRIGGER ON TABLE public.push_notification_deliveries TO service_role;
+GRANT TRUNCATE ON TABLE public.push_notification_deliveries TO service_role;
+GRANT UPDATE ON TABLE public.push_notification_deliveries TO service_role;
+GRANT DELETE ON TABLE public.search_synonyms TO anon;
+GRANT INSERT ON TABLE public.search_synonyms TO anon;
+GRANT REFERENCES ON TABLE public.search_synonyms TO anon;
+GRANT SELECT ON TABLE public.search_synonyms TO anon;
+GRANT TRIGGER ON TABLE public.search_synonyms TO anon;
+GRANT TRUNCATE ON TABLE public.search_synonyms TO anon;
+GRANT UPDATE ON TABLE public.search_synonyms TO anon;
+GRANT DELETE ON TABLE public.search_synonyms TO authenticated;
+GRANT INSERT ON TABLE public.search_synonyms TO authenticated;
+GRANT REFERENCES ON TABLE public.search_synonyms TO authenticated;
+GRANT SELECT ON TABLE public.search_synonyms TO authenticated;
+GRANT TRIGGER ON TABLE public.search_synonyms TO authenticated;
+GRANT TRUNCATE ON TABLE public.search_synonyms TO authenticated;
+GRANT UPDATE ON TABLE public.search_synonyms TO authenticated;
+GRANT DELETE ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.search_synonyms TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.search_synonyms TO service_role;
+GRANT INSERT ON TABLE public.search_synonyms TO service_role;
+GRANT REFERENCES ON TABLE public.search_synonyms TO service_role;
+GRANT SELECT ON TABLE public.search_synonyms TO service_role;
+GRANT TRIGGER ON TABLE public.search_synonyms TO service_role;
+GRANT TRUNCATE ON TABLE public.search_synonyms TO service_role;
+GRANT UPDATE ON TABLE public.search_synonyms TO service_role;
+GRANT SELECT ON TABLE public.seller_phone_badge_status TO anon;
+GRANT SELECT ON TABLE public.seller_phone_badge_status TO authenticated;
+GRANT DELETE ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_phone_badge_status TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT INSERT ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT REFERENCES ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT SELECT ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT TRIGGER ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT UPDATE ON TABLE public.seller_phone_badge_status TO service_role;
+GRANT DELETE ON TABLE public.seller_public_badges TO anon;
+GRANT INSERT ON TABLE public.seller_public_badges TO anon;
+GRANT REFERENCES ON TABLE public.seller_public_badges TO anon;
+GRANT SELECT ON TABLE public.seller_public_badges TO anon;
+GRANT TRIGGER ON TABLE public.seller_public_badges TO anon;
+GRANT TRUNCATE ON TABLE public.seller_public_badges TO anon;
+GRANT UPDATE ON TABLE public.seller_public_badges TO anon;
+GRANT DELETE ON TABLE public.seller_public_badges TO authenticated;
+GRANT INSERT ON TABLE public.seller_public_badges TO authenticated;
+GRANT REFERENCES ON TABLE public.seller_public_badges TO authenticated;
+GRANT SELECT ON TABLE public.seller_public_badges TO authenticated;
+GRANT TRIGGER ON TABLE public.seller_public_badges TO authenticated;
+GRANT TRUNCATE ON TABLE public.seller_public_badges TO authenticated;
+GRANT UPDATE ON TABLE public.seller_public_badges TO authenticated;
+GRANT DELETE ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_public_badges TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_public_badges TO service_role;
+GRANT INSERT ON TABLE public.seller_public_badges TO service_role;
+GRANT REFERENCES ON TABLE public.seller_public_badges TO service_role;
+GRANT SELECT ON TABLE public.seller_public_badges TO service_role;
+GRANT TRIGGER ON TABLE public.seller_public_badges TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_public_badges TO service_role;
+GRANT UPDATE ON TABLE public.seller_public_badges TO service_role;
+GRANT SELECT ON TABLE public.seller_public_locations TO anon;
+GRANT DELETE ON TABLE public.seller_public_locations TO authenticated;
+GRANT INSERT ON TABLE public.seller_public_locations TO authenticated;
+GRANT SELECT ON TABLE public.seller_public_locations TO authenticated;
+GRANT UPDATE ON TABLE public.seller_public_locations TO authenticated;
+GRANT DELETE ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_public_locations TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_public_locations TO service_role;
+GRANT INSERT ON TABLE public.seller_public_locations TO service_role;
+GRANT REFERENCES ON TABLE public.seller_public_locations TO service_role;
+GRANT SELECT ON TABLE public.seller_public_locations TO service_role;
+GRANT TRIGGER ON TABLE public.seller_public_locations TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_public_locations TO service_role;
+GRANT UPDATE ON TABLE public.seller_public_locations TO service_role;
+GRANT DELETE ON TABLE public.seller_public_reviews TO anon;
+GRANT INSERT ON TABLE public.seller_public_reviews TO anon;
+GRANT REFERENCES ON TABLE public.seller_public_reviews TO anon;
+GRANT SELECT ON TABLE public.seller_public_reviews TO anon;
+GRANT TRIGGER ON TABLE public.seller_public_reviews TO anon;
+GRANT TRUNCATE ON TABLE public.seller_public_reviews TO anon;
+GRANT UPDATE ON TABLE public.seller_public_reviews TO anon;
+GRANT DELETE ON TABLE public.seller_public_reviews TO authenticated;
+GRANT INSERT ON TABLE public.seller_public_reviews TO authenticated;
+GRANT REFERENCES ON TABLE public.seller_public_reviews TO authenticated;
+GRANT SELECT ON TABLE public.seller_public_reviews TO authenticated;
+GRANT TRIGGER ON TABLE public.seller_public_reviews TO authenticated;
+GRANT TRUNCATE ON TABLE public.seller_public_reviews TO authenticated;
+GRANT UPDATE ON TABLE public.seller_public_reviews TO authenticated;
+GRANT DELETE ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_public_reviews TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_public_reviews TO service_role;
+GRANT INSERT ON TABLE public.seller_public_reviews TO service_role;
+GRANT REFERENCES ON TABLE public.seller_public_reviews TO service_role;
+GRANT SELECT ON TABLE public.seller_public_reviews TO service_role;
+GRANT TRIGGER ON TABLE public.seller_public_reviews TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_public_reviews TO service_role;
+GRANT UPDATE ON TABLE public.seller_public_reviews TO service_role;
+GRANT DELETE ON TABLE public.seller_review_summaries TO anon;
+GRANT INSERT ON TABLE public.seller_review_summaries TO anon;
+GRANT REFERENCES ON TABLE public.seller_review_summaries TO anon;
+GRANT SELECT ON TABLE public.seller_review_summaries TO anon;
+GRANT TRIGGER ON TABLE public.seller_review_summaries TO anon;
+GRANT TRUNCATE ON TABLE public.seller_review_summaries TO anon;
+GRANT UPDATE ON TABLE public.seller_review_summaries TO anon;
+GRANT DELETE ON TABLE public.seller_review_summaries TO authenticated;
+GRANT INSERT ON TABLE public.seller_review_summaries TO authenticated;
+GRANT REFERENCES ON TABLE public.seller_review_summaries TO authenticated;
+GRANT SELECT ON TABLE public.seller_review_summaries TO authenticated;
+GRANT TRIGGER ON TABLE public.seller_review_summaries TO authenticated;
+GRANT TRUNCATE ON TABLE public.seller_review_summaries TO authenticated;
+GRANT UPDATE ON TABLE public.seller_review_summaries TO authenticated;
+GRANT DELETE ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_review_summaries TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_review_summaries TO service_role;
+GRANT INSERT ON TABLE public.seller_review_summaries TO service_role;
+GRANT REFERENCES ON TABLE public.seller_review_summaries TO service_role;
+GRANT SELECT ON TABLE public.seller_review_summaries TO service_role;
+GRANT TRIGGER ON TABLE public.seller_review_summaries TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_review_summaries TO service_role;
+GRANT UPDATE ON TABLE public.seller_review_summaries TO service_role;
+GRANT DELETE ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_reviews TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_reviews TO service_role;
+GRANT INSERT ON TABLE public.seller_reviews TO service_role;
+GRANT REFERENCES ON TABLE public.seller_reviews TO service_role;
+GRANT SELECT ON TABLE public.seller_reviews TO service_role;
+GRANT TRIGGER ON TABLE public.seller_reviews TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_reviews TO service_role;
+GRANT UPDATE ON TABLE public.seller_reviews TO service_role;
+GRANT DELETE ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.seller_verifications TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.seller_verifications TO service_role;
+GRANT INSERT ON TABLE public.seller_verifications TO service_role;
+GRANT REFERENCES ON TABLE public.seller_verifications TO service_role;
+GRANT SELECT ON TABLE public.seller_verifications TO service_role;
+GRANT TRIGGER ON TABLE public.seller_verifications TO service_role;
+GRANT TRUNCATE ON TABLE public.seller_verifications TO service_role;
+GRANT UPDATE ON TABLE public.seller_verifications TO service_role;
+GRANT SELECT ON TABLE public.stores TO anon;
+GRANT SELECT ON TABLE public.stores TO authenticated;
+GRANT DELETE ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE public.stores TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE public.stores TO service_role;
+GRANT INSERT ON TABLE public.stores TO service_role;
+GRANT REFERENCES ON TABLE public.stores TO service_role;
+GRANT SELECT ON TABLE public.stores TO service_role;
+GRANT TRIGGER ON TABLE public.stores TO service_role;
+GRANT TRUNCATE ON TABLE public.stores TO service_role;
+GRANT UPDATE ON TABLE public.stores TO service_role;
+GRANT SELECT ON TABLE storage.bucket_lifecycle_states TO postgres;
+GRANT DELETE ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT INSERT ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT REFERENCES ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT SELECT ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT TRIGGER ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT TRUNCATE ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT UPDATE ON TABLE storage.bucket_lifecycle_states TO service_role;
+GRANT DELETE ON TABLE storage.buckets TO anon;
+GRANT INSERT ON TABLE storage.buckets TO anon;
+GRANT SELECT ON TABLE storage.buckets TO anon;
+GRANT SELECT ON TABLE storage.buckets TO anon;
+GRANT UPDATE ON TABLE storage.buckets TO anon;
+GRANT DELETE ON TABLE storage.buckets TO authenticated;
+GRANT INSERT ON TABLE storage.buckets TO authenticated;
+GRANT SELECT ON TABLE storage.buckets TO authenticated;
+GRANT UPDATE ON TABLE storage.buckets TO authenticated;
+GRANT DELETE ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE storage.buckets TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE storage.buckets TO service_role;
+GRANT INSERT ON TABLE storage.buckets TO service_role;
+GRANT REFERENCES ON TABLE storage.buckets TO service_role;
+GRANT SELECT ON TABLE storage.buckets TO service_role;
+GRANT TRIGGER ON TABLE storage.buckets TO service_role;
+GRANT TRUNCATE ON TABLE storage.buckets TO service_role;
+GRANT UPDATE ON TABLE storage.buckets TO service_role;
+GRANT DELETE ON TABLE storage.buckets_analytics TO anon;
+GRANT INSERT ON TABLE storage.buckets_analytics TO anon;
+GRANT SELECT ON TABLE storage.buckets_analytics TO anon;
+GRANT UPDATE ON TABLE storage.buckets_analytics TO anon;
+GRANT DELETE ON TABLE storage.buckets_analytics TO authenticated;
+GRANT INSERT ON TABLE storage.buckets_analytics TO authenticated;
+GRANT SELECT ON TABLE storage.buckets_analytics TO authenticated;
+GRANT UPDATE ON TABLE storage.buckets_analytics TO authenticated;
+GRANT DELETE ON TABLE storage.buckets_analytics TO service_role;
+GRANT INSERT ON TABLE storage.buckets_analytics TO service_role;
+GRANT REFERENCES ON TABLE storage.buckets_analytics TO service_role;
+GRANT SELECT ON TABLE storage.buckets_analytics TO service_role;
+GRANT TRIGGER ON TABLE storage.buckets_analytics TO service_role;
+GRANT TRUNCATE ON TABLE storage.buckets_analytics TO service_role;
+GRANT UPDATE ON TABLE storage.buckets_analytics TO service_role;
+GRANT SELECT ON TABLE storage.buckets_vectors TO anon;
+GRANT SELECT ON TABLE storage.buckets_vectors TO authenticated;
+GRANT SELECT ON TABLE storage.buckets_vectors TO service_role;
+GRANT SELECT ON TABLE storage.lifecycle_abandoned_artifacts TO postgres;
+GRANT DELETE ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT INSERT ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT REFERENCES ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT SELECT ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT TRIGGER ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT TRUNCATE ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT UPDATE ON TABLE storage.lifecycle_abandoned_artifacts TO service_role;
+GRANT DELETE ON TABLE storage.objects TO anon;
+GRANT INSERT ON TABLE storage.objects TO anon;
+GRANT SELECT ON TABLE storage.objects TO anon;
+GRANT SELECT ON TABLE storage.objects TO anon;
+GRANT UPDATE ON TABLE storage.objects TO anon;
+GRANT DELETE ON TABLE storage.objects TO authenticated;
+GRANT INSERT ON TABLE storage.objects TO authenticated;
+GRANT SELECT ON TABLE storage.objects TO authenticated;
+GRANT UPDATE ON TABLE storage.objects TO authenticated;
+GRANT DELETE ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT INSERT ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT REFERENCES ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT SELECT ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT TRIGGER ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT TRUNCATE ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT UPDATE ON TABLE storage.objects TO postgres WITH GRANT OPTION;
+GRANT DELETE ON TABLE storage.objects TO service_role;
+GRANT INSERT ON TABLE storage.objects TO service_role;
+GRANT REFERENCES ON TABLE storage.objects TO service_role;
+GRANT SELECT ON TABLE storage.objects TO service_role;
+GRANT TRIGGER ON TABLE storage.objects TO service_role;
+GRANT TRUNCATE ON TABLE storage.objects TO service_role;
+GRANT UPDATE ON TABLE storage.objects TO service_role;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads TO anon;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads TO authenticated;
+GRANT DELETE ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT INSERT ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT REFERENCES ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT TRIGGER ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT TRUNCATE ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT UPDATE ON TABLE storage.s3_multipart_uploads TO service_role;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads_parts TO anon;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads_parts TO authenticated;
+GRANT DELETE ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT INSERT ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT REFERENCES ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT SELECT ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT TRIGGER ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT TRUNCATE ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT UPDATE ON TABLE storage.s3_multipart_uploads_parts TO service_role;
+GRANT SELECT ON TABLE storage.vector_indexes TO anon;
+GRANT SELECT ON TABLE storage.vector_indexes TO authenticated;
+GRANT SELECT ON TABLE storage.vector_indexes TO service_role;
 
 -- PUBLIC FUNCTIONS / PROCEDURES
 CREATE OR REPLACE FUNCTION public.apply_gender_change_request()
