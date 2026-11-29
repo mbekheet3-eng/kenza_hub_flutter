@@ -3,18 +3,35 @@ import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/notification_service.dart';
 import 'conversation_screen.dart';
+import 'notifications_screen.dart';
 
-/// Messages only. Orders and offers moved to OrdersOffersScreen.
+/// Messages and notifications in one place: two tabs under the bottom-nav
+/// الرسائل destination. Tab 0 is the conversation list (the default);
+/// tab 1 is the notifications list. Orders and offers live in
+/// OrdersOffersScreen.
 class MessagesInboxScreen extends StatefulWidget {
-  const MessagesInboxScreen({super.key});
+  const MessagesInboxScreen({super.key, this.initialTab = 0});
+
+  /// Which tab to show first: 0 = الرسائل, 1 = الإشعارات.
+  final int initialTab;
+
+  /// Switch the tab of the mounted inbox, if one is mounted. Used by the
+  /// shell when a push notification is tapped.
+  static void showTab(int index) => _showTabHandler?.call(index);
+
+  static void Function(int index)? _showTabHandler;
 
   @override
   State<MessagesInboxScreen> createState() => _MessagesInboxScreenState();
 }
 
-class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
+class _MessagesInboxScreenState extends State<MessagesInboxScreen>
+    with SingleTickerProviderStateMixin {
   final _client = Supabase.instance.client;
+  final _notificationService = NotificationService();
+  late final TabController _tabs;
   late Future<List<Map<String, dynamic>>> _conversations;
 
   String get _userId => _client.auth.currentUser!.id;
@@ -22,7 +39,22 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 1),
+    );
+    MessagesInboxScreen._showTabHandler = (index) {
+      if (mounted) _tabs.animateTo(index.clamp(0, 1));
+    };
     _reload();
+  }
+
+  @override
+  void dispose() {
+    MessagesInboxScreen._showTabHandler = null;
+    _tabs.dispose();
+    super.dispose();
   }
 
   void _reload() {
@@ -96,6 +128,33 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
+  Future<void> _markAllNotificationsRead() async {
+    try {
+      await _notificationService.markAllAsRead();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.notificationsUpdateError)),
+      );
+    }
+  }
+
+  /// A notification row tapped inside the الإشعارات tab: switch to the
+  /// conversation list and, when the notification carries a conversation,
+  /// open it there.
+  void _openNotificationFromTab(Map<String, dynamic> row) {
+    final rawData = row['data'];
+    final data = rawData is Map
+        ? Map<String, dynamic>.from(rawData)
+        : <String, dynamic>{};
+    final conversationId = data['conversation_id']?.toString();
+    _tabs.animateTo(0);
+    if (conversationId == null || conversationId.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: conversationId)),
+    ).then((_) => _refresh());
+  }
+
   Widget _empty(String message) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -157,14 +216,47 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context)!;
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: Text(AppStrings.of(context)!.messagesTab),
+        title: AnimatedBuilder(
+          animation: _tabs,
+          builder: (context, _) => Text(
+            _tabs.index == 1 ? strings.notificationsTitle : strings.messagesTab,
+          ),
+        ),
+        actions: [
+          AnimatedBuilder(
+            animation: _tabs,
+            builder: (context, _) => _tabs.index == 1
+                ? TextButton(
+                    onPressed: _markAllNotificationsRead,
+                    child: Text(strings.readAll),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabs,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 12),
+          tabs: [
+            Tab(text: strings.messagesTab),
+            Tab(text: strings.notificationsTitle),
+          ],
+        ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: _loadList(_conversations, _conversationList),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: _loadList(_conversations, _conversationList),
+          ),
+          NotificationsList(onNotificationSelected: _openNotificationFromTab),
+        ],
       ),
     );
   }

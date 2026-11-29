@@ -5,14 +5,21 @@ import '../l10n/app_strings.dart';
 import '../services/notification_service.dart';
 import 'main_navigation_screen.dart';
 
-class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+/// The notifications list, shared by the standalone [NotificationsScreen]
+/// route and the الإشعارات tab of the Messages screen.
+///
+/// Mark-as-read happens here. What happens after a tap is the caller's job:
+/// [onNotificationSelected] receives the tapped row.
+class NotificationsList extends StatefulWidget {
+  const NotificationsList({super.key, required this.onNotificationSelected});
+
+  final void Function(Map<String, dynamic> row) onNotificationSelected;
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
+  State<NotificationsList> createState() => _NotificationsListState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsListState extends State<NotificationsList> {
   final _service = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notifications;
 
@@ -22,40 +29,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _notifications = _service.watchNotifications();
   }
 
-  Future<void> _markAllRead() async {
-    try {
-      await _service.markAllAsRead();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)!.notificationsUpdateError)),
-      );
-    }
-  }
-
   Future<void> _openNotification(Map<String, dynamic> row) async {
     try {
       if (row['is_read'] != true) {
         await _service.markAsRead(row['id'] as String);
       }
-      if (!mounted) return;
-      final rawData = row['data'];
-      final data = rawData is Map
-          ? Map<String, dynamic>.from(rawData)
-          : <String, dynamic>{};
-      final conversationId = data['conversation_id']?.toString();
-      // Close the app-level notifications route, then let the shell route
-      // the user through the existing Messages tab navigator.
-      Navigator.of(context).pop();
-      await MainNavigationScreen.openMessagesFromNotification(
-        conversationId: conversationId,
-      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppStrings.of(context)!.notificationOpenError)),
       );
+      return;
     }
+    if (!mounted) return;
+    widget.onNotificationSelected(row);
   }
 
   Widget _icon(String? type) {
@@ -111,6 +98,126 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _notifications,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(AppStrings.of(context)!.notificationsLoadError),
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, size: 56),
+                  const SizedBox(height: 12),
+                  Text(AppStrings.of(context)!.emptyNotifications),
+                ],
+              ),
+            ),
+          );
+        }
+        return ListView.separated(
+          itemCount: rows.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final row = rows[index];
+            final unread = row['is_read'] != true;
+            return ListTile(
+              onTap: () => _openNotification(row),
+              leading: CircleAvatar(
+                backgroundColor: unread
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: _icon(row['type']?.toString()),
+              ),
+              title: Text(
+                _notificationTitle(row),
+                style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
+              ),
+              subtitle: Text(
+                "${row['body'] ?? ''}\n${_date(row['created_at'])}",
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              isThreeLine: true,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (unread)
+                    Icon(Icons.circle, size: 10, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Standalone notifications route. Push taps no longer open it — they open
+/// the Messages tab on its الإشعارات tab instead — but the route is kept
+/// so any existing deep link to it keeps working.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final _service = NotificationService();
+
+  Future<void> _markAllRead() async {
+    try {
+      await _service.markAllAsRead();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.notificationsUpdateError)),
+      );
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> row) async {
+    try {
+      if (!mounted) return;
+      final rawData = row['data'];
+      final data = rawData is Map
+          ? Map<String, dynamic>.from(rawData)
+          : <String, dynamic>{};
+      final conversationId = data['conversation_id']?.toString();
+      // Close the app-level notifications route, then let the shell route
+      // the user through the existing Messages tab navigator.
+      Navigator.of(context, rootNavigator: true).pop();
+      await MainNavigationScreen.openMessagesFromNotification(
+        conversationId: conversationId,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.notificationOpenError)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(AppStrings.of(context)!.notificationsTitle),
@@ -121,75 +228,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _notifications,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(AppStrings.of(context)!.notificationsLoadError),
-              ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.notifications_none_rounded, size: 56),
-                    const SizedBox(height: 12),
-                    Text(AppStrings.of(context)!.emptyNotifications),
-                  ],
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              final unread = row['is_read'] != true;
-              return ListTile(
-                onTap: () => _openNotification(row),
-                leading: CircleAvatar(
-                  backgroundColor: unread
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: _icon(row['type']?.toString()),
-                ),
-                title: Text(
-                  _notificationTitle(row),
-                  style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
-                ),
-                subtitle: Text(
-                  "${row['body'] ?? ''}\n${_date(row['created_at'])}",
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                isThreeLine: true,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (unread)
-                      Icon(Icons.circle, size: 10, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-              );
-            },
-          );
-        },
-      ),
+      body: NotificationsList(onNotificationSelected: _openNotification),
     );
   }
 }
