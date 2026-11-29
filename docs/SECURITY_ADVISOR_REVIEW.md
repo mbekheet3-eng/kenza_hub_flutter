@@ -52,11 +52,24 @@ Supabase Auth currently reports this setting disabled. Enabling it improves pass
 
 **Owner action:** enable Leaked Password Protection in Supabase Dashboard → Authentication → Security / Password Security, then test sign-up and password-change flows. Do not claim this is enabled until verified in the dashboard/advisor.
 
+## Finding D — Multiple permissive RLS policies (7 advisor findings)
+
+The policy definitions were inspected directly. Most overlap is intentional because separate policies represent separate actors or public-vs-owner/admin visibility:
+
+- `product_offers` UPDATE: buyer withdrawal and seller response are different actor/status transitions; keep separate.
+- `product_orders` UPDATE: buyer cancel, buyer completion, and seller response are different transitions; keep separate.
+- `seller_reviews` SELECT: public reads published reviews; participants/admins can read their own records including non-public states; keep separate.
+- `seller_verifications` SELECT: seller/admin request visibility and public verified-badge visibility have different scopes; keep separate.
+- `service_areas` SELECT: public reads active areas while admins read all areas; keep separate.
+- `stores` SELECT: **three policies overlap**. The broad policy already permits active stores publicly and owner/admin access; the additional owner/admin policy and public-active policy appear semantically redundant. This is a safe candidate for a cleanup migration after confirming no policy-specific behavior is relied on.
+
+No policy was changed in Live. The stores cleanup requires a new migration and post-change role tests.
+
 ## Performance advisor items — separate from security
 
-- Eight foreign keys are reported without covering indexes. Review query patterns and current indexes before adding any index; create a new migration for approved changes.
+- Eight foreign keys are reported without covering indexes. Review exact FK columns and existing indexes before adding any index; create a new migration for approved changes.
 - Twenty-one indexes are reported unused. Low traffic and recently created indexes can explain this; do not drop them based only on the advisor snapshot.
-- Seven multiple-permissive-policy findings require table/action-specific review. Do not combine policies without proving identical semantics, including audience, ownership, and admin behavior.
+- Do not combine policies merely to reduce advisor counts; preserve actor, ownership, audience, and admin semantics.
 
 ## Safe remediation rule
 
