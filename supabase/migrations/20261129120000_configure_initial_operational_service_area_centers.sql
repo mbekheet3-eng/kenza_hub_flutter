@@ -1,5 +1,8 @@
 -- Configure initial operational delivery areas around approved public landmarks.
 ALTER TABLE public.service_areas ADD COLUMN center extensions.geometry(Point, 4326);
+ALTER TABLE public.service_areas DROP CONSTRAINT service_areas_active_requires_boundary;
+ALTER TABLE public.service_areas ADD CONSTRAINT service_areas_active_has_coverage_check
+  CHECK (NOT is_active OR boundary IS NOT NULL OR (center IS NOT NULL AND max_road_distance_km IS NOT NULL));
 ALTER TABLE public.service_areas ADD CONSTRAINT service_areas_center_valid_check
   CHECK (center IS NULL OR (extensions.ST_SRID(center)=4326 AND extensions.GeometryType(center)='POINT' AND extensions.ST_IsValid(center)));
 COMMENT ON COLUMN public.service_areas.center IS 'Approximate public operational center used as the ORS routing origin; not a seller or buyer location.';
