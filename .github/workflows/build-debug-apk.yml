@@ -1,6 +1,9 @@
 name: Build Debug APK
 
 on:
+  push:
+    branches:
+      - phase-1/prelaunch-critical-fixes
   workflow_dispatch:
 
 permissions:
