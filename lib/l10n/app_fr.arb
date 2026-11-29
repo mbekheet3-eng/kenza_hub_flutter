@@ -706,6 +706,16 @@
   "aboutKenzaTitle": "À propos de Kenza",
   "policiesAndTerms": "Conditions et politiques",
   "myProductsSubtitle": "Voir et gérer les produits que vous avez publiés",
+  "viewMyProducts": "Voir mes produits",
+  "myBadgesTitle": "Mes badges",
+  "badgesEarnedOf": "{earned} sur {total}",
+  "@badgesEarnedOf": {
+    "placeholders": {
+      "earned": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "noBadgesYet": "Aucun badge pour le moment",
   "myProductsLoadError": "Impossible de charger vos produits",
   "noProductsYet": "Vous n’avez encore ajouté aucun produit",
   "genderRequiredToPublish": "Vous devez sélectionner votre genre avant de publier des produits.",

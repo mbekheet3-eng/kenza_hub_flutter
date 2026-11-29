@@ -181,6 +181,16 @@ class MarketplaceService {
     };
   }
 
+  /// Badges earned by a seller, from the public `seller_public_badges` view.
+  /// Same source the seller profile screen reads via [getSellerPublicDetails].
+  Future<List<Map<String, dynamic>>> getMySellerBadges(String sellerId) async {
+    final rows = await _client
+        .from('seller_public_badges')
+        .select('badge_type,verified_at')
+        .eq('seller_id', sellerId);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
   Future<void> saveSellerPublicLocation({
     required String governorate,
     required String city,

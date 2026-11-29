@@ -6,20 +6,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
-import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../services/account_access_service.dart';
 import '../services/marketplace_service.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/kenza_asset_icon.dart';
-import '../widgets/product_card.dart';
-import 'product_detail_screen.dart';
 import 'about_kenza_screen.dart';
 import 'policies_screen.dart';
 import 'password_recovery_screen.dart';
 import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
+import 'my_products_screen.dart';
 import 'gender_change_request_screen.dart';
 import 'admin_gender_requests_screen.dart';
 import 'admin_pro_seller_requests_screen.dart';
@@ -43,7 +41,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _accountAccess = AccountAccessService();
   final _imagePicker = ImagePicker();
   Map<String, dynamic>? _profile;
-  List<Product> _products = [];
+  // Badges from the public seller_public_badges view (same source the
+  // seller profile screen uses). Null means the query failed/unavailable,
+  // so the badges card is hidden instead of showing invented numbers.
+  List<Map<String, dynamic>>? _badges;
   bool _loading = true;
   bool _savingAvatar = false;
   String? _error;
@@ -73,12 +74,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .select('display_name,avatar_url')
           .eq('id', user.id)
           .maybeSingle();
-      final products = await _service.getMyProducts();
       final accountAccess = await _accountAccess.loadCurrentAccount();
+      List<Map<String, dynamic>>? badges;
+      try {
+        badges = await _service.getMySellerBadges(user.id);
+      } catch (_) {
+        // Badges are a nice-to-have card; a failed query hides it
+        // instead of breaking the whole account screen.
+        badges = null;
+      }
       if (!mounted) return;
       setState(() {
         _profile = profile;
-        _products = products;
+        _badges = badges;
         _accountRole = accountAccess['role'] as String;
         _isKenzaAdmin = accountAccess['isAdmin'] as bool;
         _latestProSellerRequest = accountAccess['request'] as Map<String, dynamic>?;
@@ -286,6 +294,122 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  /// The badge types the app knows about — the same three the seller
+  /// profile screen renders labels for (phone / identity / store).
+  static const _knownBadgeTypes = ['phone', 'identity', 'store'];
+
+  Widget _badgeChip(String type, AppStrings strings) {
+    final label = switch (type) {
+      'phone' => strings.verifiedPhoneBadge,
+      'identity' => strings.verifiedIdentityBadge,
+      'store' => strings.verifiedStoreBadge,
+      _ => type,
+    };
+    return Chip(
+      avatar: const Icon(Icons.verified, size: 18, color: Colors.green),
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  /// "شاراتي" card: earned badges out of the known total, with a progress
+  /// bar. Returns an empty widget when the badges query failed, so the
+  /// card never shows invented numbers.
+  Widget _badgesCard(AppStrings strings) {
+    final badges = _badges;
+    if (badges == null) return const SizedBox.shrink();
+    final earnedTypes = badges
+        .map((b) => b['badge_type'] as String?)
+        .whereType<String>()
+        .where(_knownBadgeTypes.contains)
+        .toSet();
+    final earned = earnedTypes.length;
+    final total = _knownBadgeTypes.length;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const KenzaAssetIcon('assets/protection.png', size: 24, scale: 1.25),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    strings.myBadgesTitle,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  strings.badgesEarnedOf(earned, total),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : earned / total,
+                minHeight: 8,
+              ),
+            ),
+            if (earnedTypes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: earnedTypes.map((t) => _badgeChip(t, strings)).toList(),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              Text(strings.noBadgesYet),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortcutCard({
+    required String asset,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+            child: Column(
+              children: [
+                KenzaAssetIcon(asset, size: 40, scale: 1.25),
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _signOut() async {
     await PushNotificationService.instance.deactivateCurrentDevice();
     await _auth.signOut();
@@ -410,6 +534,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.bodySmall,
                                   ),
+                                  const SizedBox(height: 6),
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => SellerProfileScreen(sellerId: user.id),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      AppStrings.of(context)!.viewMyProducts,
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -425,6 +564,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(
                         AppStrings.of(context)!.profileNamePrivacy,
                         style: const TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 16),
+                      _badgesCard(AppStrings.of(context)!),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _shortcutCard(
+                            asset: 'assets/orders.png',
+                            title: AppStrings.of(context)!.ordersAndOffersTitle,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _shortcutCard(
+                            asset: 'assets/favorite.png',
+                            title: AppStrings.of(context)!.favoritesTitle,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                            ),
+                          ),
+                        ],
                       ),
                       const Divider(height: 28),
                       Builder(
@@ -491,17 +652,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                       ),
                       ListTile(
-                        leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
-                        title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
-                        subtitle: Text(
-                          AppStrings.of(context)!.ordersAndOffersSubtitle,
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
-                        ),
-                      ),
-                      ListTile(
                         leading: KenzaAssetIcon('assets/seller.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.sellerPublicProfile),
                         subtitle: Text(AppStrings.of(context)!.sellerLocationPrivacy),
@@ -509,6 +659,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => SellerProfileScreen(sellerId: user.id),
+                          ),
+                        ),
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.myProductsTitle),
+                        subtitle: Text(AppStrings.of(context)!.myProductsSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MyProductsScreen(),
                           ),
                         ),
                       ),
@@ -527,14 +688,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const SellerPickupAddressScreen()),
-                        ),
-                      ),
-                      ListTile(
-                        leading: KenzaAssetIcon('assets/favorite.png', size: 28, scale: 1.25),
-                        title: Text(AppStrings.of(context)!.favoritesTitle),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const FavoritesScreen()),
                         ),
                       ),
                       const Divider(height: 28),
@@ -625,122 +778,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
                           ),
                         ),
-                        ListTile(
-                          leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
-                          title: Text(AppStrings.of(context)!.aboutKenzaTitle),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
-                          ),
-                        ),
-                        ListTile(
-                          leading: KenzaAssetIcon('assets/document.png', size: 28, scale: 1.25),
-                          title: Text(AppStrings.of(context)!.policiesAndTerms),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const PoliciesScreen()),
-                          ),
-                        ),
-  
                         ],
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.aboutKenzaTitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
+                        ),
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/document.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.policiesAndTerms),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PoliciesScreen()),
+                        ),
                       ),
                       const Divider(height: 28),
                       ListTile(
-                        leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
-                        title: Text('${AppStrings.of(context)!.myProductsTitle} (${_products.length})'),
-                        subtitle: Text(AppStrings.of(context)!.myProductsSubtitle),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MyProductsScreen(initialProducts: _products),
+                        leading: Transform.scale(
+                          scaleX: Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0,
+                          child: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+                        ),
+                        title: Text(
+                          AppStrings.of(context)!.logout,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ).then((_) => _load()),
+                        ),
+                        onTap: _signOut,
                       ),
                     ],
                   ),
                 ),
-    );
-  }
-}
-
-
-class MyProductsScreen extends StatefulWidget {
-  const MyProductsScreen({super.key, required this.initialProducts});
-  final List<Product> initialProducts;
-
-  @override
-  State<MyProductsScreen> createState() => _MyProductsScreenState();
-}
-
-class _MyProductsScreenState extends State<MyProductsScreen> {
-  final _service = MarketplaceService();
-  late List<Product> _products;
-  bool _loading = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _products = List<Product>.from(widget.initialProducts);
-  }
-
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final products = await _service.getMyProducts();
-      if (!mounted) return;
-      setState(() => _products = products);
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.of(context)!.myProductsTitle)),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(AppStrings.of(context)!.myProductsLoadError),
-                    const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton(onPressed: _load, child: Text(AppStrings.of(context)!.retryAction)),
-                  ]),
-                ))
-              : _products.isEmpty
-                  ? Center(child: Text(AppStrings.of(context)!.noProductsYet))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _products.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 0.55,
-                        ),
-                        itemBuilder: (context, index) {
-                          final product = _products[index];
-                          return ProductCard(
-                            product: product,
-                            onTap: () async {
-                              await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => ProductDetailScreen(productId: product.id),
-                              ));
-                              if (mounted) await _load();
-                            },
-                          );
-                        },
-                      ),
-                    ),
     );
   }
 }

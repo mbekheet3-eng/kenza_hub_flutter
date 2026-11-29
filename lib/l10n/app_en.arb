@@ -706,6 +706,16 @@
   "aboutKenzaTitle": "About Kenza",
   "policiesAndTerms": "Terms and policies",
   "myProductsSubtitle": "View and manage the products you listed",
+  "viewMyProducts": "View my products",
+  "myBadgesTitle": "My badges",
+  "badgesEarnedOf": "{earned} of {total}",
+  "@badgesEarnedOf": {
+    "placeholders": {
+      "earned": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "noBadgesYet": "No badges yet",
   "myProductsLoadError": "Could not load your products",
   "noProductsYet": "You have not added any products yet",
   "genderRequiredToPublish": "You must select your gender before listing products.",
