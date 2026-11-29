@@ -213,6 +213,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         productId: product.id,
         sellerId: product.ownerId,
         price: product.price,
+        serviceAreaId: delivery['service_area_id'] as String,
+        deliveryAddress: delivery['address'] as String,
+        deliveryLandmark: delivery['landmark'] as String?,
+        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
         variantId: variantId,
         quantity: quantity,
       );
