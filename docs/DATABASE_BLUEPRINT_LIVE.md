@@ -243,6 +243,11 @@
 - Leaked-password protection is reported disabled.
 - Performance advisor reports 8 foreign keys without covering indexes and multiple permissive RLS policies on selected tables. Review before changing indexes/policies; do not blindly apply advisor suggestions.
 
+## Related audit documents
+
+- [Flutter ↔ Supabase data contract](./FLUTTER_DATA_CONTRACT.md)
+- [Security and performance advisor review](./SECURITY_ADVISOR_REVIEW.md)
+
 ## What remains before calling this the developer handoff baseline
 
 1. Content-level comparison of every applied migration against its original GitHub source and the live schema; current numerical filename alignment is insufficient.
