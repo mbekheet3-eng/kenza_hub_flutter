@@ -149,11 +149,11 @@ The three November 13 migrations were approved and applied to the active Supabas
 - Six initial delivery-area names (Maadi, Downtown, Manial, Dokki, Agouza, and Mohandessin) are seeded as inactive placeholders only; no polygons are loaded or activated. The `search_products` RPC does not currently apply service-area or radius filters; this migration adds storage and product tagging only.
 
 
-## Road-distance delivery checks (migration 20261129103000)
+## Operational service areas and road-distance delivery checks
 
-- Each service area has an optional `max_road_distance_km` limit (0–100 km); NULL means not configured. The value is per area and can be changed by a Kenza admin through the existing service-area admin RLS policy.
-- Edge Function `check-delivery-distance` accepts a product ID and buyer delivery coordinates, authenticates the caller, retrieves the seller pickup point only through a service-role-only private RPC, and returns the driving-route distance and eligibility. Seller pickup coordinates are never returned to Flutter.
-- Routing uses OpenRouteService (ORS) Directions with the `driving-car` profile at `https://api.heigit.org/openrouteservice/v2/directions/driving-car`. The API key is read only from the server-side `ORS_API_KEY` Supabase secret and is never sent to Flutter. Requests use POST with `[longitude, latitude]` coordinate pairs; the backend reads the returned route distance in meters and compares it with the area's kilometer limit. HTTP 429 is treated as a quota-limit condition and fails closed. This avoids any Google Maps dependency.
-- The function fails closed with `routing_provider_not_configured` until `ORS_API_KEY` is configured as a Supabase Edge Function secret. It is source-controlled only and is not deployed. Register an ORS account and create the key before setting this secret; never commit the key to GitHub or include it in Flutter.
-- Flutter exposes a transaction-service method to call the function, and the service-area model can read each area's configured limit. The buyer delivery-location UI and order-creation enforcement are not wired yet; do not claim checkout currently blocks out-of-range addresses.
-- Existing service areas remain inactive and their road-distance limits remain NULL. No area is enabled and no customer is currently eligible through this check.
+- `service_areas.center` stores an approximate public operational landmark as a PostGIS Point (EPSG:4326), not a seller pickup point or buyer home location.
+- `max_road_distance_km` is the maximum driving-route distance from the area center to the buyer delivery point. The first configured limits are 5 km for Maadi (Maadi Metro Station) and Zahraa Al Maadi (Al Kuwaiti Mosque).
+- Edge Function `check-delivery-distance` accepts a service-area ID and buyer delivery coordinates, authenticates the caller, resolves the center and limit through the service-role-only `get_service_area_route_input` RPC, and returns route distance and eligibility.
+- Routing uses OpenRouteService (ORS) Directions with the `driving-car` profile. The server-only `ORS_API_KEY` secret is never sent to Flutter. HTTP 429 and routing failures fail closed.
+- Flutter's transaction-service method now supplies a service-area ID rather than a product ID. The buyer delivery-location UI and order-creation enforcement are not wired yet; checkout does not yet block out-of-range addresses.
+- Downtown, Manial, Dokki, Agouza, and Mohandessin remain inactive until their operational centers and limits are approved.
