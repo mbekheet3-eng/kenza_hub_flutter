@@ -43,62 +43,38 @@ class MarketplaceTransactionService {
     required String productId,
     required String sellerId,
     required double price,
+    required String serviceAreaId,
+    required String deliveryAddress,
+    String? deliveryLandmark,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
     String? variantId,
     int quantity = 1,
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
     if (userId == sellerId) throw Exception(strings.ownProductCannotBuy);
-    final activeOffer = await _client
-        .from('product_offers')
-        .select('id')
-        .eq('product_id', productId)
-        .eq('buyer_id', userId)
-        .eq('status', 'pending')
-        .maybeSingle();
-    if (activeOffer != null) {
-      final language = AppLocale.notifier.value.languageCode;
-      final message = language == 'ar'
-          ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض من صفحة الرسائل قبل إرسال طلب شراء جديد.'
-          : language == 'fr'
-              ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut dans les messages avant de passer une commande.'
-              : 'You already have a pending offer for this product. Check its status in Messages before sending a purchase request.';
-      throw Exception(message);
-    }
-    final existingPending = await _client
-        .from('product_orders')
-        .select('id')
-        .eq('product_id', productId)
-        .eq('buyer_id', userId)
-        .inFilter('status', ['pending', 'accepted', 'delivered'])
-        .maybeSingle();
-    if (existingPending != null) {
-      throw Exception(strings.pendingPurchaseRequestExists);
-    }
-    try {
-      // The database trigger derives buyer, seller, price, currency and
-      // expiry from the authenticated session and the current published product.
-      // Keep the client-supplied price only as an early UI validation.
-      if (price <= 0) throw Exception(strings.priceMustBePositive);
-      await _client.from('product_orders').insert({
-        'product_id': productId,
-        if (variantId != null) 'variant_id': variantId,
-        'quantity': quantity,
-      });
-    } on PostgrestException catch (error) {
-      if (error.code == '23505') {
-        throw Exception(strings.pendingPurchaseRequestExists);
-      }
-      if (error.code == '23514') {
-        final language = AppLocale.notifier.value.languageCode;
-        final message = language == 'ar'
-            ? 'لا يمكن إرسال طلب الشراء حاليًا. قد يكون المنتج غير متاح أو توجد حالة شراء قائمة. حدّث الصفحة وحاول مرة أخرى.'
-            : language == 'fr'
-                ? 'Impossible d’envoyer la demande pour le moment. Le produit peut être indisponible ou une demande est déjà en cours. Actualisez la page et réessayez.'
-                : 'The purchase request cannot be sent right now. The product may be unavailable or another purchase request may be active. Refresh and try again.';
-        throw Exception(message);
-      }
-      rethrow;
+    final activeOffer = await _client.from('product_offers').select('id')
+        .eq('product_id', productId).eq('buyer_id', userId).eq('status', 'pending').maybeSingle();
+    if (activeOffer != null) throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+        ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
+        : 'You already have a pending offer for this product.');
+    if (price <= 0) throw Exception(strings.priceMustBePositive);
+    final response = await _client.functions.invoke('create-delivery-order', body: {
+      'product_id': productId, 'variant_id': variantId, 'quantity': quantity,
+      'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
+      'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
+      'delivery_longitude': deliveryLongitude,
+    });
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 || data is! Map || data['success'] != true) {
+      final code = data is Map ? data['error_code']?.toString() : null;
+      if (code == 'outside_delivery_coverage') throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.' : 'This address is outside Kenza pilot delivery coverage.');
+      if (code == 'routing_temporarily_unavailable' || code == 'routing_quota_exceeded' || code == 'delivery_not_configured')
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
+      throw Exception(data is Map ? (data['error'] ?? data['error_code'] ?? 'Order could not be created').toString() : 'Invalid delivery-order response');
     }
   }
 
