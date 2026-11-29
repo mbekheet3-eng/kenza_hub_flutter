@@ -706,16 +706,6 @@
   "aboutKenzaTitle": "عن كنزا",
   "policiesAndTerms": "الشروط والسياسات",
   "myProductsSubtitle": "عرض وإدارة المنتجات التي أضفتها",
-  "viewMyProducts": "عرض منتجاتي",
-  "myBadgesTitle": "شاراتي",
-  "badgesEarnedOf": "{earned} من {total}",
-  "@badgesEarnedOf": {
-    "placeholders": {
-      "earned": {"type": "int"},
-      "total": {"type": "int"}
-    }
-  },
-  "noBadgesYet": "لا توجد شارات بعد",
   "myProductsLoadError": "تعذر تحميل منتجاتك",
   "noProductsYet": "لم تضف أي منتجات بعد",
   "genderRequiredToPublish": "يجب تحديد النوع قبل نشر المنتجات.",

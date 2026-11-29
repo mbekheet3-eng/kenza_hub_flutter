@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app.dart';
-import '../screens/main_navigation_screen.dart';
+import '../screens/notifications_screen.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -228,11 +228,13 @@ class PushNotificationService {
   }
 
   void _openNotifications() {
-    // Route through the shell: open the Messages tab on its الإشعارات tab.
-    // The push payload carries no conversation context, so no conversation
-    // is opened; the user picks a notification from the list.
-    unawaited(
-      MainNavigationScreen.openMessagesFromNotification(showNotifications: true),
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return;
+
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const NotificationsScreen(),
+      ),
     );
   }
 }
