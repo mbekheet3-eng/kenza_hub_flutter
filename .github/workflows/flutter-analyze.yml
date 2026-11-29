@@ -5,6 +5,7 @@ on:
     branches:
       - phase-1/implementation
       - phase-1/prelaunch-critical-fixes
+      - dev/supabase-test-environment
     paths:
       - 'lib/**'
       - 'test/**'
