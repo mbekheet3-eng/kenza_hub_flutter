@@ -284,13 +284,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ),
     );
     if (result == true) {
-      try {
-        await _transactionService.createOffer(
-          productId: product.id,
-          sellerId: product.ownerId,
-          offeredPrice: double.parse(priceController.text.trim()),
-          message: noteController.text,
-        );
+      final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+        MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+      );
+      if (delivery != null && mounted) {
+        try {
+          await _transactionService.createOffer(
+            productId: product.id,
+            sellerId: product.ownerId,
+            offeredPrice: double.parse(priceController.text.trim()),
+            serviceAreaId: delivery['service_area_id'] as String,
+            deliveryAddress: delivery['address'] as String,
+            deliveryLandmark: delivery['landmark'] as String?,
+            deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+            deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+            message: noteController.text,
+          );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(_l10n.offerSent)),
@@ -301,6 +310,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('${_l10n.offerSendFailed}: $error')),
           );
+        }
         }
       }
     }
