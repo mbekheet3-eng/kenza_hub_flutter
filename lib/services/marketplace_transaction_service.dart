@@ -18,10 +18,10 @@ class MarketplaceTransactionService {
     return id;
   }
 
-  /// Checks the driving-road distance through the private OSM-compatible
-  /// routing Edge Function. The seller pickup coordinates never reach the app.
+  /// Checks driving-road distance from an operational area center to the
+  /// buyer's delivery point. The center is resolved server-side.
   Future<Map<String, dynamic>> checkDeliveryDistance({
-    required String productId,
+    required String serviceAreaId,
     required double deliveryLatitude,
     required double deliveryLongitude,
   }) async {
@@ -29,7 +29,7 @@ class MarketplaceTransactionService {
     final response = await _client.functions.invoke(
       'check-delivery-distance',
       body: {
-        'product_id': productId,
+        'service_area_id': serviceAreaId,
         'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
       },
