@@ -749,7 +749,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               const SizedBox(height: 8),
               Text(
                 '${label("النطاق السعري الاسترشادي", "Indicative price range", "Fourchette de prix indicative")}: '
-                '${formatPrice((minPrice as num).toDouble())} - ${formatPrice((maxPrice as num).toDouble())}',
+                '${formatPrice(minPrice.toDouble())} - ${formatPrice(maxPrice.toDouble())}',
               ),
               if (recommendedPrice is num)
                 Text(
