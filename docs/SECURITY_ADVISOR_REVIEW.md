@@ -1,0 +1,63 @@
+# Kenza — Supabase Security Advisor Review (2026-11-29)
+
+> Read-only review of the live project. No database, Auth, RLS, grant, or function settings were changed.
+
+## Summary
+
+The current Supabase Security Advisor reports three categories:
+
+1. Two RLS-enabled tables with no policies.
+2. Fourteen SECURITY DEFINER functions executable by `authenticated`.
+3. Leaked Password Protection disabled.
+
+These are not fourteen confirmed vulnerabilities. Each callable SECURITY DEFINER function must be assessed by its body, grants, and intended client/server call path.
+
+## Finding A — RLS enabled, no policies (2 tables)
+
+| Table | anon privileges | authenticated privileges | service_role |
+|---|---|---|---|
+| `product_moderation` | No SELECT/INSERT | No SELECT/INSERT/UPDATE | SELECT/INSERT/UPDATE allowed |
+| `push_notification_deliveries` | No SELECT/INSERT | No SELECT/INSERT/UPDATE | SELECT/INSERT/UPDATE allowed |
+
+**Assessment:** These appear intentionally server-only. With RLS enabled, no policies, and no anon/authenticated table privileges, client access is blocked. Do not add client policies just to silence the advisor. Revisit only if a documented client workflow needs access.
+
+## Finding B — SECURITY DEFINER functions executable by authenticated (14)
+
+The advisor confirms all fourteen are callable by `authenticated` and not by `anon`. Live function bodies were inspected for caller identity/ownership/admin checks.
+
+| Function | Observed guard / purpose | Initial assessment |
+|---|---|---|
+| `cancel_accepted_order` | Requires auth.uid() to be buyer or seller on the specified order; validates role-specific reason and accepted state | Intended authenticated action; keep guarded |
+| `consume_ai_usage_attempt` | Requires auth.uid(); validates service/model/request fields; usage is scoped to auth.uid() | Intended per-user quota operation; verify Edge Function call path and rate-limit behavior |
+| `counter_product_offer` | Requires auth.uid() and verifies caller is seller on the pending offer | Intended seller action |
+| `deactivate_device_token` | Requires auth.uid(); updates only matching user_id + token | Intended owner action |
+| `finish_ai_usage_attempt` | Requires auth.uid(); updates only the caller's matching usage event | Intended per-user completion operation; verify Edge Function call path |
+| `grant_kenza_admin` | Requires caller to be authenticated super-admin | Sensitive admin operation; keep restricted by internal check and test negative cases |
+| `is_kenza_admin` | Returns whether auth.uid() is an active admin | Caller-scoped helper used by admin checks/policies; authenticated execution is expected |
+| `is_kenza_super_admin` | Returns whether auth.uid() is active super-admin | Caller-scoped helper; authenticated execution is expected |
+| `register_device_token` | Requires auth.uid(); token validated and associated with caller | Intended owner action |
+| `request_order_postponement` | Requires auth.uid() to be order buyer; validates hold state and limits | Intended buyer action |
+| `respond_order_postponement` | Requires auth.uid() to be order seller; validates active request | Intended seller action |
+| `review_pro_seller_request` | Requires auth.uid() and is_kenza_admin(); validates pending request and decision | Intended admin action; keep restricted and test non-admin denial |
+| `revoke_kenza_admin` | Requires auth.uid() and is_kenza_super_admin(); prevents self-revocation | Sensitive admin operation; keep restricted and test negative cases |
+| `submit_pro_seller_request` | Requires auth.uid(); creates request only for caller and validates fields | Intended authenticated action |
+
+**Assessment:** No function in this sample was found callable by `anon`. The inspected bodies contain caller/ownership/admin checks appropriate to their intended workflows. The advisor is a useful warning because SECURITY DEFINER bypasses RLS; it is not sufficient reason to revoke all fourteen. Revoking them blindly would break app operations and admin policy checks.
+
+**Follow-up tests required:** authenticated user A must not access user B's order/token/AI usage; non-admin must not grant/revoke admins or review Pro Seller requests; buyer/seller role restrictions must be tested for order and offer operations. Also verify the two AI RPCs are only called from the intended Edge Functions and cannot be abused for unmetered work.
+
+## Finding C — Leaked Password Protection disabled
+
+Supabase Auth currently reports this setting disabled. Enabling it improves password hygiene but changes Auth behavior by rejecting passwords known to be compromised. The available connected Supabase actions do not expose this Auth setting, so it was not changed here.
+
+**Owner action:** enable Leaked Password Protection in Supabase Dashboard → Authentication → Security / Password Security, then test sign-up and password-change flows. Do not claim this is enabled until verified in the dashboard/advisor.
+
+## Performance advisor items — separate from security
+
+- Eight foreign keys are reported without covering indexes. Review query patterns and current indexes before adding any index; create a new migration for approved changes.
+- Twenty-one indexes are reported unused. Low traffic and recently created indexes can explain this; do not drop them based only on the advisor snapshot.
+- Seven multiple-permissive-policy findings require table/action-specific review. Do not combine policies without proving identical semantics, including audience, ownership, and admin behavior.
+
+## Safe remediation rule
+
+No production grants, RLS policies, function privileges/bodies, Auth settings, or indexes were changed in this review. Any approved production change must first have a new migration or documented Auth-setting change, be reviewed, applied only with owner approval, and then verified with positive and negative role tests plus fresh Supabase Advisors.
