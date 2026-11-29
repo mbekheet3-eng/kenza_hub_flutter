@@ -1,9 +1,6 @@
-name: Build Debug APK
+name: Build Debug APK (Test Backend)
 
 on:
-  push:
-    branches:
-      - phase-1/prelaunch-critical-fixes
   workflow_dispatch:
 
 permissions:
@@ -14,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out implementation branch
+      - name: Check out test-environment branch
         uses: actions/checkout@v4
         with:
-          ref: phase-1/prelaunch-critical-fixes
+          ref: dev/supabase-test-environment
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -40,7 +37,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
@@ -74,8 +70,7 @@ jobs:
           if not gradle_files:
               raise SystemExit("Android app Gradle file was not generated.")
           gradle = gradle_files[0]
-          gtext = gradle.read_text()
-          lines = gtext.splitlines()
+          lines = gradle.read_text().splitlines()
           app_count = namespace_count = 0
           for index, line in enumerate(lines):
               stripped = line.strip()
@@ -93,16 +88,16 @@ jobs:
           gradle.write_text("\n".join(lines) + "\n")
           PY
 
-      - name: Build internal testing APK
+      - name: Build internal testing APK (test backend only)
         run: >
           flutter build apk --debug
-          --dart-define=SUPABASE_URL=https://mxdcfewkajwvtwtjoeia.supabase.co
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_lQr0NWJLqKP6lPx44ZCxAw_CtGsmpE-
+          --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: kenza-hub-debug-apk
+          name: kenza-hub-test-backend-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
