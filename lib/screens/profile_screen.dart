@@ -26,6 +26,7 @@ import 'admin_pro_seller_requests_screen.dart';
 import 'pro_seller_request_screen.dart';
 import 'seller_profile_screen.dart';
 import 'store_management_screen.dart';
+import 'seller_pickup_address_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -510,6 +511,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           MaterialPageRoute(
                             builder: (_) => SellerProfileScreen(sellerId: user.id),
                           ),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.local_shipping_outlined),
+                        title: Text(Localizations.localeOf(context).languageCode == 'ar'
+                            ? 'عناوين الاستلام'
+                            : Localizations.localeOf(context).languageCode == 'fr'
+                                ? 'Adresse de collecte'
+                                : 'Pickup address'),
+                        subtitle: Text(Localizations.localeOf(context).languageCode == 'ar'
+                            ? 'العنوان الخاص باستلام مندوب الشحن لمنتجاتك'
+                            : Localizations.localeOf(context).languageCode == 'fr'
+                                ? 'Adresse privée pour le retrait de vos articles'
+                                : 'Private address for courier collection of your items'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const SellerPickupAddressScreen()),
                         ),
                       ),
                       ListTile(
