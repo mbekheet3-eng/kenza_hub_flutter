@@ -89,6 +89,9 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
               TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.kenza.hub'),
               if(_lat!=null&&_lon!=null)
                 MarkerLayer(markers:[Marker(point:LatLng(_lat!,_lon!),width:44,height:44,child:const Icon(Icons.location_pin,size:42,color:Colors.red))]),
+              RichAttributionWidget(
+                attributions:[TextSourceAttribution('© OpenStreetMap contributors')],
+              ),
             ],
           ),
         ),
