@@ -18,7 +18,7 @@ import 'product_detail_screen.dart';
 import 'about_kenza_screen.dart';
 import 'policies_screen.dart';
 import 'password_recovery_screen.dart';
-import 'messages_inbox_screen.dart';
+import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
 import 'gender_change_request_screen.dart';
 import 'admin_gender_requests_screen.dart';
@@ -492,14 +492,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
-                        title: Text(AppStrings.of(context)!.messagesOffersOrdersTitle),
+                        title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
                         subtitle: Text(
-                          '${AppStrings.of(context)!.messagesOffersOrdersSubtitle} · '
-                          '${AppStrings.of(context)!.notificationsTitle}',
+                          AppStrings.of(context)!.ordersAndOffersSubtitle,
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MessagesInboxScreen()),
+                          MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
                         ),
                       ),
                       ListTile(

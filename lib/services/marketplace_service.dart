@@ -500,6 +500,12 @@ class MarketplaceService {
   static const int _maxCachedSignedImageUrls = 500;
   static final Map<String, _CachedSignedImageUrl> _signedImageUrlCache = {};
 
+  /// Resolve Storage paths in the product-images bucket to signed URLs,
+  /// reusing the cached batch signer. Used for list thumbnails that do not
+  /// go through the full product mapper.
+  Future<Map<String, String>> signedImageUrls(List<String> paths) =>
+      _getSignedImageUrls(paths);
+
   Future<Map<String, String>> _getSignedImageUrls(List<String> paths) async {
     final uniquePaths = paths.toSet().toList();
     if (uniquePaths.isEmpty) return {};
