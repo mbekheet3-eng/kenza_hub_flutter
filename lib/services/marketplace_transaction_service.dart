@@ -82,26 +82,65 @@ class MarketplaceTransactionService {
     required String productId,
     required String sellerId,
     required double offeredPrice,
+    required String serviceAreaId,
+    required String deliveryAddress,
+    String? deliveryLandmark,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
     String? message,
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
     if (userId == sellerId) throw Exception(strings.cannotOfferOwnProduct);
     if (offeredPrice <= 0) throw Exception(strings.priceMustBePositive);
-    // The database derives buyer, seller, currency and initial status.
+    final coverage = await checkDeliveryDistance(
+      serviceAreaId: serviceAreaId,
+      deliveryLatitude: deliveryLatitude,
+      deliveryLongitude: deliveryLongitude,
+    );
+    if (coverage['eligible'] != true) {
+      throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.'
+          : 'This address is outside Kenza pilot delivery coverage.');
+    }
+    final roadKm = (coverage['road_distance_km'] as num).toDouble();
     await _client.from('product_offers').insert({
       'product_id': productId,
       'offered_price': offeredPrice,
+      'delivery_service_area_id': serviceAreaId,
+      'delivery_address': deliveryAddress,
+      'delivery_landmark': deliveryLandmark,
+      'delivery_latitude': deliveryLatitude,
+      'delivery_longitude': deliveryLongitude,
+      'delivery_road_distance_km': roadKm,
       if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
     });
   }
 
-
   Future<void> acceptOffer(String offerId) async {
     await _requireUserId();
-    await _client.rpc('accept_product_offer', params: {
-      'p_offer_id': offerId,
-    });
+    final response = await _client.functions.invoke(
+      'accept-delivery-offer',
+      body: {'offer_id': offerId},
+    );
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 ||
+        data is! Map || data['success'] != true) {
+      final code = data is Map ? data['error_code']?.toString() : null;
+      if (code == 'offer_requires_delivery_address') {
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'العرض قديم ولا يحتوي على عنوان توصيل. اطلب من المشتري إرسال عرض جديد مع العنوان.'
+            : 'This offer has no delivery address. Ask the buyer to submit a new offer with delivery details.');
+      }
+      if (code == 'outside_delivery_coverage') {
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'عنوان المشتري خارج نطاق التوصيل التجريبي.'
+            : 'The buyer address is outside pilot delivery coverage.');
+      }
+      throw Exception(data is Map
+          ? (data['error'] ?? data['error_code'] ?? 'Offer could not be accepted').toString()
+          : 'Invalid offer-acceptance response');
+    }
   }
 
   Future<void> counterOffer({
