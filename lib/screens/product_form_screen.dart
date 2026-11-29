@@ -1338,6 +1338,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   if (_serviceAreas.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _serviceAreas.any((area) => area.id == _serviceAreaId)
                           ? _serviceAreaId
                           : null,
