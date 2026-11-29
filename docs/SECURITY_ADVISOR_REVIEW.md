@@ -156,3 +156,14 @@ The AI usage views read underlying tables whose RLS policies restrict rows to Ke
 - `seller_pickup_addresses` stores the private courier pickup address and coordinates; its row policies are owner-only. The excessive authenticated TRUNCATE/REFERENCES/TRIGGER grants are separately recorded in Finding E.
 
 **Assessment:** The inspected database structures do not expose exact seller pickup coordinates through these public location tables. Continue checking Flutter UI and API responses to ensure no private pickup fields are accidentally serialized into public product/seller payloads.
+
+
+### PostgreSQL 17 MAINTAIN privilege — confirmed extension of Finding E
+
+The live database is PostgreSQL 17.11. A follow-up `has_table_privilege(..., 'MAINTAIN')` check confirmed this additional non-row-level privilege:
+- `authenticated`: 10 public tables.
+- `anon`: `gender_change_requests`, `product_variants`, and `search_synonyms`.
+
+The first remediation plan therefore includes revoking `MAINTAIN` alongside `TRUNCATE`, `REFERENCES`, and `TRIGGER`, both from existing public tables and from the default table ACLs for `postgres` and `supabase_admin`.
+
+The exact proposed SQL and validation plan are recorded in [ACL_HARDENING_REMEDIATION_PLAN.md](ACL_HARDENING_REMEDIATION_PLAN.md). This remains documentation only; no Live ACL/default-privilege changes were applied.
