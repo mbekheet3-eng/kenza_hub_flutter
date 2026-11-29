@@ -74,3 +74,53 @@ No policy was changed in Live. The stores cleanup requires a new migration and p
 ## Safe remediation rule
 
 No production grants, RLS policies, function privileges/bodies, Auth settings, or indexes were changed in this review. Any approved production change must first have a new migration or documented Auth-setting change, be reviewed, applied only with owner approval, and then verified with positive and negative role tests plus fresh Supabase Advisors.
+
+
+## Finding E — Excess table grants and unsafe default privileges (new live ACL audit)
+
+A direct PostgreSQL privilege audit found broader table privileges than the migration intent suggests. RLS is enabled on the listed tables, but **TRUNCATE is not governed by RLS**. This is a real database-role privilege and should not be left granted to app roles, even though PostgREST does not expose a normal table endpoint for TRUNCATE.
+
+### Confirmed current grants
+
+| Table | anon | authenticated | RLS |
+|---|---|---|---|
+| `conversations` | No table privileges | TRUNCATE, REFERENCES, TRIGGER in addition to row-level CRUD grants | Enabled |
+| `favorites` | No table privileges | TRUNCATE, REFERENCES, TRIGGER in addition to row-level CRUD grants | Enabled |
+| `gender_change_requests` | All table privileges including TRUNCATE | All table privileges including TRUNCATE | Enabled |
+| `messages` | No table privileges | TRUNCATE, REFERENCES, TRIGGER in addition to row-level SELECT/INSERT grants | Enabled |
+| `notifications` | No table privileges | TRUNCATE, REFERENCES, TRIGGER in addition to row-level SELECT/UPDATE grants | Enabled |
+| `product_offers` | No table privileges | REFERENCES, TRIGGER (no TRUNCATE) | Enabled |
+| `product_orders` | No table privileges | REFERENCES, TRIGGER (no TRUNCATE) | Enabled |
+| `product_variants` | SELECT, REFERENCES, TRIGGER | REFERENCES, TRIGGER in addition to intended row-level grants | Enabled |
+| `search_synonyms` | All table privileges including TRUNCATE | All table privileges including TRUNCATE | Enabled |
+| `seller_pickup_addresses` | No table privileges | All table privileges including TRUNCATE | Enabled |
+
+The RLS policy review shows that `anon` has no row policies on `gender_change_requests`, and only an active-row SELECT policy on `search_synonyms`; the admin write policies on the latter target `authenticated`. Thus the broad table grants do not automatically bypass those row policies for ordinary SELECT/INSERT/UPDATE/DELETE, but TRUNCATE is outside RLS.
+
+### Root cause
+
+Live `pg_default_acl` contains default table ACLs granting `arwdDxtm` (ALL TABLE PRIVILEGES) to both `anon` and `authenticated` for objects created by both `postgres` and `supabase_admin` in `public`. The seller pickup-address migration's explicit GRANT of only SELECT/INSERT/UPDATE/DELETE did not remove the pre-existing default grants for `authenticated`; the live ACL still contains `arwdDxtm`.
+
+### Required remediation proposal — NOT APPLIED
+
+1. Generate a new migration using the Supabase CLI (do not hand-invent the migration filename).
+2. Revoke `TRUNCATE`, `REFERENCES`, and `TRIGGER` from `anon` and `authenticated` on all existing tables in `public`.
+3. Revoke those same privileges from the default table ACLs for future tables created by both `postgres` and `supabase_admin` in `public`.
+4. Preserve the existing SELECT/INSERT/UPDATE/DELETE grants and all RLS policies until each app workflow has been mapped; do not use a blanket revoke that could break Data API access.
+5. Re-query `has_table_privilege` for every public table and test intended anon/authenticated app flows after applying.
+
+Example SQL shape for review only (not run):
+```sql
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public
+  FROM anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated;
+```
+
+**Severity:** High-priority hardening. This finding is not a claim that the normal PostgREST interface exposes a direct TRUNCATE operation; it records unnecessary and dangerous database privileges that must be removed before treating the ACL posture as clean.
+
+No production ACL or default-privilege changes were made during this audit.
