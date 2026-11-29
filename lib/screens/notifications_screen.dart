@@ -46,7 +46,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final conversationId = data['conversation_id']?.toString();
       // Close the app-level notifications route, then let the shell route
       // the user through the existing Messages tab navigator.
-      Navigator.of(context, rootNavigator: true).pop();
+      Navigator.of(context).pop();
       await MainNavigationScreen.openMessagesFromNotification(
         conversationId: conversationId,
       );
