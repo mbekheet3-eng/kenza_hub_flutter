@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
+import '../utils/price_format.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({super.key});
@@ -416,12 +417,12 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
       );
       final title = _productTitle(row);
       final price = row['agreed_price'];
-      final currency = row['currency'] ?? 'EGP';
+      final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
       final language = Localizations.localeOf(context).languageCode;
       final message = switch (language) {
-        'fr' => 'Bonjour, je souhaite finaliser l’achat de « $title » au prix de $price $currency.',
-        'en' => 'Hello, I would like to complete the purchase of "$title" at $price $currency.',
-        _ => 'مرحبًا، أرغب في استكمال طلب شراء "$title" بسعر $price $currency.',
+        'fr' => 'Bonjour, je souhaite finaliser l’achat de « $title » au prix de $priceText.',
+        'en' => 'Hello, I would like to complete the purchase of "$title" at $priceText.',
+        _ => 'مرحبًا، أرغب في استكمال طلب شراء "$title" بسعر $priceText.',
       };
 
       final existingMessages = await service.getMessages(conversationId);
@@ -522,7 +523,10 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         final isSeller = row['seller_id'] == _userId;
         final pending = row['status'] == 'pending';
         final price = row[isOffer ? 'offered_price' : 'agreed_price'];
-        final currency = row['currency'] ?? 'EGP';
+        final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
+        final counterPrice = row['counter_price'];
+        final counterPriceText =
+            counterPrice is num ? formatPrice(counterPrice.toDouble()) : '$counterPrice';
         final variantColor = row['variant_color'] as String?;
         final variantSize = row['variant_size'] as String?;
         final quantity = (row['quantity'] as num?)?.toInt() ?? 1;
@@ -655,9 +659,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $price $currency'),
+              Text('${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $priceText'),
               if (isOffer && row['counter_price'] != null)
-                Text('${language == 'ar' ? 'عرض البائع المضاد' : language == 'fr' ? 'Contre-offre du vendeur' : 'Seller counteroffer'}: ${row['counter_price']} $currency'),
+                Text('${language == 'ar' ? 'عرض البائع المضاد' : language == 'fr' ? 'Contre-offre du vendeur' : 'Seller counteroffer'}: $counterPriceText'),
               if (isOffer && row['counter_message'] is String && (row['counter_message'] as String).isNotEmpty)
                 Text(row['counter_message'] as String),
               const SizedBox(height: 4),
@@ -696,22 +700,26 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         title: Text(AppStrings.of(context)!.messagesOrdersTitle),
         bottom: TabBar(
           controller: _tabs,
-          isScrollable: true,
+          // All four tabs must fit on screen; a scrollable bar cut the
+          // fourth tab off at the edge.
+          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 12),
           tabs: [
             Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220040859-removebg-preview.png', size: 28, scale: 1.3),
+              icon: KenzaAssetIcon('assets/icons/1795220040859-removebg-preview.png', size: 24, scale: 1.3),
               text: AppStrings.of(context)!.messagesTab,
             ),
             Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220047615-removebg-preview.png', size: 28, scale: 1.3),
+              icon: KenzaAssetIcon('assets/icons/1795220047615-removebg-preview.png', size: 24, scale: 1.3),
               text: AppStrings.of(context)!.offersTab,
             ),
             Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 28, scale: 1.3),
+              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 24, scale: 1.3),
               text: AppStrings.of(context)!.sentPurchaseOrdersTab,
             ),
             Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 28, scale: 1.3),
+              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 24, scale: 1.3),
               text: AppStrings.of(context)!.receivedPurchaseOrdersTab,
             ),
           ],

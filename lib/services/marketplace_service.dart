@@ -254,7 +254,7 @@ class MarketplaceService {
     var request = _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('status', 'published');
 
@@ -409,7 +409,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('owner_id', user.id)
         .order('created_at', ascending: false);
@@ -449,7 +449,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('owner_id', sellerId)
         .eq('status', 'published')
@@ -475,7 +475,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .inFilter('id', productIds)
         .eq('status', 'published')
@@ -488,7 +488,7 @@ class MarketplaceService {
     final row = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('id', productId)
         .single();
@@ -630,6 +630,10 @@ class MarketplaceService {
     required String condition,
     String? location,
     String? serviceAreaId,
+    String? size,
+    String? brand,
+    String? material,
+    String? defects,
     int quantity = 1,
     String? customCategoryName,
     int primaryImageIndex = 0,
@@ -664,6 +668,10 @@ class MarketplaceService {
           'condition': condition,
           'location': location?.trim().isEmpty == true ? null : location?.trim(),
           'service_area_id': serviceAreaId,
+          'size': size?.trim().isEmpty == true ? null : size?.trim(),
+          'brand': brand?.trim().isEmpty == true ? null : brand?.trim(),
+          'material': material?.trim().isEmpty == true ? null : material?.trim(),
+          'defects': defects?.trim().isEmpty == true ? null : defects?.trim(),
           'quantity': hasVariants ? 1 : quantity,
           'has_variants': hasVariants,
         })
@@ -794,6 +802,10 @@ class MarketplaceService {
     required String condition,
     String? location,
     String? serviceAreaId,
+    String? size,
+    String? brand,
+    String? material,
+    String? defects,
     int quantity = 1,
     String? customCategoryName,
     List<File> images = const [],
@@ -810,7 +822,7 @@ class MarketplaceService {
     final previous = await _client
         .from('products')
         .select(
-          'title,description,category_id,status,price,audience,custom_category_name,has_variants,condition,location,quantity,service_area_id',
+          'title,description,category_id,status,price,audience,custom_category_name,has_variants,condition,location,quantity,size,brand,material,defects,service_area_id',
         )
         .eq('id', productId)
         .eq('owner_id', user.id)
@@ -922,6 +934,10 @@ class MarketplaceService {
             'condition': condition,
             'location': location?.trim().isEmpty == true ? null : location?.trim(),
             'service_area_id': serviceAreaId,
+            'size': size?.trim().isEmpty == true ? null : size?.trim(),
+            'brand': brand?.trim().isEmpty == true ? null : brand?.trim(),
+            'material': material?.trim().isEmpty == true ? null : material?.trim(),
+            'defects': defects?.trim().isEmpty == true ? null : defects?.trim(),
             'quantity': hasVariants ? 1 : quantity,
             'has_variants': hasVariants,
             // Hide changed content until the image review approves it.
@@ -996,6 +1012,10 @@ class MarketplaceService {
                 'condition': previous['condition'],
                 'location': previous['location'],
                 'service_area_id': previous['service_area_id'],
+                'size': previous['size'],
+                'brand': previous['brand'],
+                'material': previous['material'],
+                'defects': previous['defects'],
                 'quantity': previous['quantity'],
               })
               .eq('id', productId)

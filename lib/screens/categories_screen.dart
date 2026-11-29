@@ -37,7 +37,11 @@ String _categoryImageForSlug(String slug) {
     case 'home-supplies':
       return 'assets/icons/home_supplies.png';
     case 'miscellaneous':
-      return 'assets/icons/miscellaneous.jpg';
+      // The old miscellaneous.jpg was a tiny low-resolution photo with the
+      // word "متفرقات" baked into the image, so it rendered pixelated next
+      // to the 3D category icons. No suitable spare 3D asset exists, so
+      // return empty and let the card fall back to a clean Material icon.
+      return '';
     default:
       return 'assets/icons/clothing.png';
   }
@@ -242,7 +246,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 onTap: () => _openCategory(category),
                               );
                             },
-                            childCount: discoverCategories.length,
+                            // With an odd number of categories the last tile
+                            // would sit alone in its row next to an empty
+                            // cell, so it is rendered full width below.
+                            childCount: discoverCategories.length -
+                                (discoverCategories.length.isOdd ? 1 : 0),
                           ),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
@@ -253,6 +261,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           ),
                         ),
                       ),
+                      if (discoverCategories.length.isOdd)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final cellHeight =
+                                    (constraints.maxWidth - 10) / 2 / 1.05;
+                                return SizedBox(
+                                  height: cellHeight,
+                                  child: _DiscoverCategoryCard(
+                                    category: discoverCategories.last,
+                                    languageCode: languageCode,
+                                    imageAsset: _categoryImageForSlug(
+                                        discoverCategories.last.slug),
+                                    onTap: () =>
+                                        _openCategory(discoverCategories.last),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                         sliver: SliverGrid(

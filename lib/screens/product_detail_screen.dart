@@ -11,6 +11,7 @@ import '../models/product.dart';
 import '../models/category.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
+import '../utils/price_format.dart';
 import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
@@ -104,7 +105,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareProduct(Product product) async {
-    final text = '${product.title}\n${product.price.toStringAsFixed(0)} ${_l10n.currency}\nKenza';
+    final text = '${product.title}\n${formatPrice(product.price)}\nKenza';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
@@ -340,6 +341,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: TextStyle(color: Theme.of(context).colorScheme.secondary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -441,7 +467,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ],
                     const SizedBox(height: 10),
                     Text(
-                      '${product.price.toStringAsFixed(2)} ${_l10n.currency}',
+                      formatPrice(product.price),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold,
@@ -484,6 +510,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ],
                       ),
                     ],
+                    // Structured listing details. Rows with no value are
+                    // hidden; defects always shows, as "لا يوجد" when empty.
+                    const SizedBox(height: 14),
+                    if (product.condition != null)
+                      _detailRow(
+                        _l10n.productConditionLabel,
+                        product.condition == 'new'
+                            ? (Localizations.localeOf(context).languageCode == 'ar' ? 'جديد' : Localizations.localeOf(context).languageCode == 'fr' ? 'Neuf' : 'New')
+                            : (Localizations.localeOf(context).languageCode == 'ar' ? 'مستعمل' : Localizations.localeOf(context).languageCode == 'fr' ? 'Occasion' : 'Used'),
+                      ),
+                    if (product.size?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productSizeLabel, product.size!.trim()),
+                    if (product.brand?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productBrandLabel, product.brand!.trim()),
+                    if (product.material?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productMaterialLabel, product.material!.trim()),
+                    _detailRow(
+                      _l10n.productDefectsLabel,
+                      product.defects?.trim().isNotEmpty == true
+                          ? product.defects!.trim()
+                          : _l10n.productNoDefects,
+                    ),
                     if (product.hasVariants) ...[
                       const SizedBox(height: 14),
                       if (product.variants.isEmpty || product.availableQuantity == 0)
@@ -521,7 +569,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         Text('${Localizations.localeOf(context).languageCode == 'ar' ? 'المتاح' : Localizations.localeOf(context).languageCode == 'fr' ? 'Disponible' : 'Available'}: ${selectedVariant?.quantity ?? 0}'),
                         const SizedBox(height: 6),
                         Text(
-                          '${Localizations.localeOf(context).languageCode == 'ar' ? 'الإجمالي' : Localizations.localeOf(context).languageCode == 'fr' ? 'Total' : 'Total'}: ${(product.price * selectedQuantity).toStringAsFixed(2)} ${_l10n.currency}',
+                          '${Localizations.localeOf(context).languageCode == 'ar' ? 'الإجمالي' : Localizations.localeOf(context).languageCode == 'fr' ? 'Total' : 'Total'}: ${formatPrice(product.price * selectedQuantity)}',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ],

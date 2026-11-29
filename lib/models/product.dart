@@ -36,6 +36,7 @@ class Product {
     required this.imagePaths, required this.imageUrls,
     this.hasVariants = false, this.variants = const [],
     this.condition, this.location, this.quantity = 1, this.serviceAreaId,
+    this.size, this.brand, this.material, this.defects,
   });
   final String id, ownerId, title, description, currency, audience, status;
   final String? categoryId;
@@ -45,6 +46,11 @@ class Product {
   final String? location;
   final int quantity;
   final String? serviceAreaId;
+  /// Optional structured listing details (nullable: older listings lack them).
+  final String? size;
+  final String? brand;
+  final String? material;
+  final String? defects;
   final DateTime createdAt;
   final List<String> imagePaths, imageUrls;
   final bool hasVariants;
@@ -69,6 +75,10 @@ class Product {
     location: map['location'] as String?,
     quantity: (map['quantity'] as num?)?.toInt() ?? 1,
     serviceAreaId: map['service_area_id'] as String?,
+    size: map['size'] as String?,
+    brand: map['brand'] as String?,
+    material: map['material'] as String?,
+    defects: map['defects'] as String?,
     variants: ((map['product_variants'] as List<dynamic>?) ?? const [])
       .map((row) => ProductVariant.fromMap(Map<String,dynamic>.from(row as Map))).toList(growable:false),
   );

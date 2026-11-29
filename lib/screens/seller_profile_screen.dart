@@ -123,10 +123,22 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     final badges = (_details?['badges'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
     final average = (summary?['average_rating'] as num?)?.toDouble();
     final count = (summary?['review_count'] as num?)?.toInt() ?? 0;
-    final locationText = location == null
-        ? strings.sellerLocationNotShared
+    // Drop repeated parts: the stored city and governorate are often the
+    // same value ("المعادي، القاهرة، القاهرة"), so show each part once.
+    final locationParts = location == null
+        ? <String>[]
         : [location['area'], location['city'], location['governorate']]
-            .whereType<String>().where((v) => v.trim().isNotEmpty).join('، ');
+            .whereType<String>()
+            .map((v) => v.trim())
+            .where((v) => v.isNotEmpty)
+            .toList();
+    final seenLocationParts = <String>{};
+    final dedupedLocation = locationParts
+        .where((part) => seenLocationParts.add(part.toLowerCase()))
+        .join('، ');
+    final locationText = location == null || dedupedLocation.isEmpty
+        ? strings.sellerLocationNotShared
+        : dedupedLocation;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -210,7 +222,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                           ? SliverFillRemaining(hasScrollBody: false, child: Center(child: Text(strings.noPublishedProducts)))
                           : SliverGrid(
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.68,
+                                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.55,
                               ),
                               delegate: SliverChildBuilderDelegate((context, index) {
                                 final product = _products[index];
