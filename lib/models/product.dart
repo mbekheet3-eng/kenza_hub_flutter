@@ -37,7 +37,8 @@ class Product {
     this.hasVariants = false, this.variants = const [],
     this.condition, this.location, this.quantity = 1, this.serviceAreaId,
   });
-  final String id, ownerId, categoryId, title, description, currency, audience, status;
+  final String id, ownerId, title, description, currency, audience, status;
+  final String? categoryId;
   final double price;
   final String? customCategoryName;
   final String? condition;
@@ -54,7 +55,7 @@ class Product {
     required List<String> signedImageUrls, required List<String> paths,
   }) => Product(
     id: map['id'] as String, ownerId: map['owner_id'] as String,
-    categoryId: map['category_id'] as String, title: map['title'] as String,
+    categoryId: map['category_id'] as String?, title: map['title'] as String,
     description: (map['description'] as String?) ?? '',
     price: (map['price'] as num).toDouble(),
     currency: (map['currency'] as String?) ?? 'EGP',
