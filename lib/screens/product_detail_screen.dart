@@ -15,6 +15,7 @@ import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
+import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -189,6 +190,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       );
       return;
     }
+
+    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+    );
+    if (delivery == null || !mounted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
