@@ -95,11 +95,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     super.initState();
     _row1Controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 27500),
+      duration: const Duration(seconds: 50),
     )..repeat();
     _row2Controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 25),
+      duration: const Duration(seconds: 48),
     )..repeat();
   }
 
