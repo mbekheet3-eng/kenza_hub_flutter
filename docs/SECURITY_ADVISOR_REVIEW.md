@@ -124,3 +124,35 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 **Severity:** High-priority hardening. This finding is not a claim that the normal PostgREST interface exposes a direct TRUNCATE operation; it records unnecessary and dangerous database privileges that must be removed before treating the ACL posture as clean.
 
 No production ACL or default-privilege changes were made during this audit.
+
+
+## Finding F — RLS coverage, views, storage, and location privacy
+
+### Public-schema tables
+- All current ordinary/partitioned tables in the `public` schema have RLS enabled (no RLS-disabled public table was returned by the live catalog check).
+- The two no-policy tables from Finding A remain server-only by their grants.
+- RLS is not forced for table owners; this is normal for Supabase-owned tables, but privileged functions and service-role paths still require review.
+
+### Views
+All five current public views have `security_invoker=true`; the three seller-facing views also have `security_barrier=true`:
+- `ai_usage_daily_summary`
+- `ai_usage_monthly_overview`
+- `seller_public_badges`
+- `seller_public_reviews`
+- `seller_review_summaries`
+
+The AI usage views read underlying tables whose RLS policies restrict rows to Kenza admins. Seller review/badge views read only published/verified data through the underlying RLS rules. No owner-context view bypass was found in this sample.
+
+### Storage buckets and policies
+- `member-avatars`: public bucket, 5 MiB maximum, JPEG/PNG/WebP. Authenticated upload/update/delete paths are restricted to the caller's UID folder.
+- `store-media`: public bucket, 10 MiB maximum, JPEG/PNG/WebP. Authenticated write/update/delete policies require the caller's UID folder and ownership of the referenced store.
+- `product-images`: private bucket, 10 MiB maximum, JPEG/PNG/WebP. Write/update/delete policies require ownership of the product and UID folder; read policy permits the owner or images linked to published products.
+
+**Assessment:** Public visibility of avatar and store-media URLs is an intentional bucket-level behavior and should be treated as public content. Product images remain in a private bucket with a published-product/owner read policy. No storage policy change was made.
+
+### Location privacy
+- `product_pickup_points` stores a PostGIS location but its RLS policies allow only the owning product seller to read/write it.
+- `seller_public_locations` exposes only governorate, city, and optional area; no latitude/longitude or street address columns exist in this table.
+- `seller_pickup_addresses` stores the private courier pickup address and coordinates; its row policies are owner-only. The excessive authenticated TRUNCATE/REFERENCES/TRIGGER grants are separately recorded in Finding E.
+
+**Assessment:** The inspected database structures do not expose exact seller pickup coordinates through these public location tables. Continue checking Flutter UI and API responses to ensure no private pickup fields are accidentally serialized into public product/seller payloads.
