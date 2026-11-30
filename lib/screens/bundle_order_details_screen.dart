@@ -66,9 +66,9 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
     return '${date.day}/${date.month}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
-  String _money(dynamic value, String currency) {
+  String _money(dynamic value) {
     final amount = value is num ? value.toDouble() : 0.0;
-    return '${formatPrice(amount)} $currency';
+    return formatPrice(amount);
   }
 
   Widget _summaryRow(String label, String value, {bool bold = false}) {
@@ -89,7 +89,6 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
   }
 
   Widget _content(Map<String, dynamic> order) {
-    final currency = order['currency']?.toString() ?? 'EGP';
     final items = (order['bundle_order_items'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
     final status = order['status']?.toString() ?? '';
@@ -164,10 +163,10 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
             child: ListTile(
               title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
-                '${_isArabic ? 'الكمية' : 'Quantity'}: $quantity • ${_isArabic ? 'سعر القطعة' : 'Unit price'}: ${_money(unitPrice, currency)}',
+                '${_isArabic ? 'الكمية' : 'Quantity'}: $quantity • ${_isArabic ? 'سعر القطعة' : 'Unit price'}: ${_money(unitPrice)}',
               ),
               trailing: Text(
-                _money(lineTotal, currency),
+                _money(lineTotal),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -185,16 +184,16 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
                 ),
                 _summaryRow(
                   _isArabic ? 'الإجمالي قبل الخصم' : 'Subtotal',
-                  _money(order['subtotal'], currency),
+                  _money(order['subtotal']),
                 ),
                 _summaryRow(
                   '${_isArabic ? 'خصم الباندل' : 'Bundle discount'} (${order['discount_percent'] ?? 0}%)',
-                  '-${_money(order['discount_amount'], currency)}',
+                  '-${_money(order['discount_amount'])}',
                 ),
                 const Divider(),
                 _summaryRow(
                   _isArabic ? 'الإجمالي' : 'Total',
-                  _money(order['total_price'], currency),
+                  _money(order['total_price']),
                   bold: true,
                 ),
               ],
