@@ -1,18 +1,12 @@
 -- ============================================================================
--- DRAFT v5 — مسودة للمراجعة فقط. لم تُطبَّق على أي قاعدة بيانات.
--- DRAFT v5 — FOR REVIEW ONLY. DO NOT APPLY AS-IS.
---
--- v5 vs v4: COMMENT-ONLY corrections (no SQL logic changed).
--- محمد's v4 review (2026-11-30) confirmed both v4 fixes correct and
--- asked for two wording corrections in the in-file checklist only:
---   (1) item 20 said "exactly one reminder per cron run" — wrong:
---       a pending bundle gets ONE reminder for the whole life of the
---       order (reminder_sent_at stays set after a successful send;
---       later cron runs send nothing new).
---   (2) item 19 (updated_at) now notes that each step must run in its
---       own transaction, because now() is constant within one
---       transaction. No other line changed vs v4.
--- v4 -> v5 changelog: ~/workspace/your_files/kanza-bundles-review-v5-changes.md
+-- APPROVED FOR TEST APPLICATION — v6.
+-- Approved by محمد (2026-11-30) for application on kenza-hub-test ONLY.
+-- NOT approved for production: the TEST checklist must pass first.
+-- v6 vs v5: COMMENT-ONLY corrections (no SQL logic changed) — the
+-- DRAFT warning and the notification decision-point note were stale
+-- and are corrected here. The SQL in v5 was reviewed and approved
+-- as-is for TEST; only these header comments changed.
+-- v5 -> v6 changelog: ~/workspace/your_files/kanza-bundles-review-v6-changes.md
 --
 -- Feature: bundles (باندل) — one order, multiple products, one seller.
 -- Suggested migration filename (timestamp convention):
@@ -23,13 +17,12 @@
 -- v3 -> v4 changelog: ~/workspace/your_files/kanza-bundles-review-v4-changes.md
 -- v2 -> v3 changelog: ~/workspace/your_files/kanza-bundles-review-v3-changes.md
 --
--- *** DECISION POINT FOR محمد — NOT SETTLED ***
--- Expiry notifications now use the EXISTING type 'order_expired'
+-- *** Notification type — DECIDED (محمد, 2026-11-30) ***
+-- Expiry notifications use the EXISTING type 'order_expired'
 -- (already in notifications_type_check; the app already renders it
 -- with the delivery icon + expiry title), and 'bundle_order_reminder'
--- is kept for the 6-hour reminder ONLY. If you prefer a separate
--- bundle-expiry type instead, say so in the review and v3 will be
--- adjusted — nothing here is final until you confirm it.
+-- is kept for the 6-hour reminder ONLY. Still to be tested: the app
+-- tap-routing for order_expired carrying bundle_order_id (TEST 7.1).
 --
 -- What changed vs v3 (محمد's static review of the full 1261-line PDF,
 -- 2026-11-30 — all 4 v3 fixes confirmed correct, 2 new issues fixed here):
@@ -86,7 +79,7 @@
 --      the DB level (version-safe; does NOT rely on NULLS NOT
 --      DISTINCT, PG15+ only).
 --   4. Expiry notification type: pending expiry and accepted-hold
---      expiry now notify with 'order_expired' (see DECISION POINT
+--      expiry now notify with 'order_expired' (decided — see note
 --      above); 'bundle_order_reminder' is reminder-only. The
 --      accepted-hold expiry now notifies the buyer (v2 sent nothing
 --      there); the seller-side notice for it still awaits the
