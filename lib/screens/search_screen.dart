@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
+import '../utils/price_format.dart';
 import 'login_screen.dart';
 import '../widgets/product_card.dart';
 import 'product_detail_screen.dart';
@@ -177,7 +178,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '${draft.start.round()} - ${draft.end.round()} ${AppStrings.of(context)!.currency}',
+                  '${formatPrice(draft.start.toDouble())} - ${formatPrice(draft.end.toDouble())}',
                 ),
                 RangeSlider(
                   values: draft,
@@ -313,7 +314,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               crossAxisCount: 2,
                               crossAxisSpacing: 10,
                               mainAxisSpacing: 10,
-                              childAspectRatio: 0.68,
+                              childAspectRatio: 0.55,
                             ),
                             itemBuilder: (context, index) {
                               if (index >= _products.length) {
