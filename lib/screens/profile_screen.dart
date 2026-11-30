@@ -6,20 +6,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
-import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../services/account_access_service.dart';
-import '../services/marketplace_service.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/kenza_asset_icon.dart';
-import '../widgets/product_card.dart';
-import 'product_detail_screen.dart';
 import 'about_kenza_screen.dart';
 import 'policies_screen.dart';
 import 'password_recovery_screen.dart';
-import 'messages_inbox_screen.dart';
+import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
+import 'my_products_screen.dart';
 import 'gender_change_request_screen.dart';
 import 'admin_gender_requests_screen.dart';
 import 'admin_pro_seller_requests_screen.dart';
@@ -39,11 +36,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _avatarChoices = ['🧑', '👩', '👨', '🧕', '🦊', '🐼', '🌸', '⭐'];
 
   final _auth = AuthService();
-  final _service = MarketplaceService();
   final _accountAccess = AccountAccessService();
   final _imagePicker = ImagePicker();
   Map<String, dynamic>? _profile;
-  List<Product> _products = [];
   bool _loading = true;
   bool _savingAvatar = false;
   String? _error;
@@ -73,12 +68,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .select('display_name,avatar_url')
           .eq('id', user.id)
           .maybeSingle();
-      final products = await _service.getMyProducts();
       final accountAccess = await _accountAccess.loadCurrentAccount();
       if (!mounted) return;
       setState(() {
         _profile = profile;
-        _products = products;
         _accountRole = accountAccess['role'] as String;
         _isKenzaAdmin = accountAccess['isAdmin'] as bool;
         _latestProSellerRequest = accountAccess['request'] as Map<String, dynamic>?;
@@ -426,6 +419,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         AppStrings.of(context)!.profileNamePrivacy,
                         style: const TextStyle(color: Colors.grey),
                       ),
+                      const SizedBox(height: 16),
                       const Divider(height: 28),
                       Builder(
                         builder: (context) {
@@ -492,14 +486,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
-                        title: Text(AppStrings.of(context)!.messagesOffersOrdersTitle),
+                        title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
                         subtitle: Text(
-                          '${AppStrings.of(context)!.messagesOffersOrdersSubtitle} · '
-                          '${AppStrings.of(context)!.notificationsTitle}',
+                          AppStrings.of(context)!.ordersAndOffersSubtitle,
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MessagesInboxScreen()),
+                          MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
                         ),
                       ),
                       ListTile(
@@ -510,6 +503,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => SellerProfileScreen(sellerId: user.id),
+                          ),
+                        ),
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.myProductsTitle),
+                        subtitle: Text(AppStrings.of(context)!.myProductsSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MyProductsScreen(),
                           ),
                         ),
                       ),
@@ -626,122 +630,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
                           ),
                         ),
-                        ListTile(
-                          leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
-                          title: Text(AppStrings.of(context)!.aboutKenzaTitle),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
-                          ),
-                        ),
-                        ListTile(
-                          leading: KenzaAssetIcon('assets/document.png', size: 28, scale: 1.25),
-                          title: Text(AppStrings.of(context)!.policiesAndTerms),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const PoliciesScreen()),
-                          ),
-                        ),
-  
                         ],
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.aboutKenzaTitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
+                        ),
+                      ),
+                      ListTile(
+                        leading: KenzaAssetIcon('assets/document.png', size: 28, scale: 1.25),
+                        title: Text(AppStrings.of(context)!.policiesAndTerms),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PoliciesScreen()),
+                        ),
                       ),
                       const Divider(height: 28),
                       ListTile(
-                        leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
-                        title: Text('${AppStrings.of(context)!.myProductsTitle} (${_products.length})'),
-                        subtitle: Text(AppStrings.of(context)!.myProductsSubtitle),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MyProductsScreen(initialProducts: _products),
+                        leading: Transform.scale(
+                          scaleX: Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0,
+                          child: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+                        ),
+                        title: Text(
+                          AppStrings.of(context)!.logout,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ).then((_) => _load()),
+                        ),
+                        onTap: _signOut,
                       ),
                     ],
                   ),
                 ),
-    );
-  }
-}
-
-
-class MyProductsScreen extends StatefulWidget {
-  const MyProductsScreen({super.key, required this.initialProducts});
-  final List<Product> initialProducts;
-
-  @override
-  State<MyProductsScreen> createState() => _MyProductsScreenState();
-}
-
-class _MyProductsScreenState extends State<MyProductsScreen> {
-  final _service = MarketplaceService();
-  late List<Product> _products;
-  bool _loading = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _products = List<Product>.from(widget.initialProducts);
-  }
-
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final products = await _service.getMyProducts();
-      if (!mounted) return;
-      setState(() => _products = products);
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.of(context)!.myProductsTitle)),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(AppStrings.of(context)!.myProductsLoadError),
-                    const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton(onPressed: _load, child: Text(AppStrings.of(context)!.retryAction)),
-                  ]),
-                ))
-              : _products.isEmpty
-                  ? Center(child: Text(AppStrings.of(context)!.noProductsYet))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _products.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 0.68,
-                        ),
-                        itemBuilder: (context, index) {
-                          final product = _products[index];
-                          return ProductCard(
-                            product: product,
-                            onTap: () async {
-                              await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => ProductDetailScreen(productId: product.id),
-                              ));
-                              if (mounted) await _load();
-                            },
-                          );
-                        },
-                      ),
-                    ),
     );
   }
 }
