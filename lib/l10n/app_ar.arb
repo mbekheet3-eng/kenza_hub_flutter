@@ -851,5 +851,16 @@
   "emailOtpResent": "تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني.",
   "emailOtpRequired": "أدخل رمز التحقق المكوّن من 6 أرقام.",
   "emailOtpVerificationFailed": "الرمز غير صحيح أو انتهت صلاحيته. حاول مرة أخرى.",
-  "emailOtpResendFailed": "تعذر إعادة إرسال الرمز. حاول بعد قليل."
+  "emailOtpResendFailed": "تعذر إعادة إرسال الرمز. حاول بعد قليل.",
+  "productConditionLabel": "الحالة",
+  "productSizeLabel": "المقاس",
+  "productBrandLabel": "الماركة",
+  "productMaterialLabel": "الخامة",
+  "productDefectsLabel": "العيوب",
+  "productNoDefects": "لا يوجد",
+  "noOrdersOrOffers": "لا توجد طلبات أو عروض حتى الآن",
+  "ordersAndOffersTitle": "طلباتي وعروضي",
+  "ordersIncomingTab": "واردة",
+  "ordersOutgoingTab": "صادرة",
+  "ordersAndOffersSubtitle": "طلباتك وعروضك الواردة والصادرة"
 }
