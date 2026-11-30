@@ -442,6 +442,36 @@ class MarketplaceService {
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  /// Counts of active stores per store type, keyed by the new type names.
+  /// Used to hide Discover store cards that have no stores yet; the card
+  /// reappears automatically once a store of that type registers.
+  Future<Map<String, int>> getActiveStoreCountsByType() async {
+    const legacyTypes = {
+      'wekala_markets': 'wekala_corner',
+      'social_stores': 'online_store',
+      'kenza_stock': 'individual_seller',
+      'local_brands': 'physical_shop',
+    };
+    final newTypeFor = <String, String>{
+      for (final entry in legacyTypes.entries) ...{
+        entry.key: entry.key,
+        entry.value: entry.key,
+      },
+    };
+    final rows = await _client
+        .from('stores')
+        .select('store_type')
+        .inFilter('store_type', newTypeFor.keys.toList())
+        .eq('status', 'active');
+    final counts = <String, int>{};
+    for (final row in rows) {
+      final key = newTypeFor[row['store_type'] as String?];
+      if (key == null) continue;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+
   Future<List<Product>> getPublishedProductsBySeller(
     String sellerId, {
     int limit = 40,
