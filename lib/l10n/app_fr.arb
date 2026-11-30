@@ -851,5 +851,16 @@
   "emailOtpResent": "Un nouveau code de vérification a été envoyé à votre adresse e-mail.",
   "emailOtpRequired": "Saisissez le code de vérification à 6 chiffres.",
   "emailOtpVerificationFailed": "Le code est incorrect ou a expiré. Veuillez réessayer.",
-  "emailOtpResendFailed": "Impossible de renvoyer le code. Veuillez réessayer dans un instant."
+  "emailOtpResendFailed": "Impossible de renvoyer le code. Veuillez réessayer dans un instant.",
+  "productConditionLabel": "État",
+  "productSizeLabel": "Taille",
+  "productBrandLabel": "Marque",
+  "productMaterialLabel": "Matière",
+  "productDefectsLabel": "Défauts",
+  "productNoDefects": "Aucun",
+  "noOrdersOrOffers": "Aucune commande ni offre pour le moment",
+  "ordersAndOffersTitle": "Mes commandes et offres",
+  "ordersIncomingTab": "Reçues",
+  "ordersOutgoingTab": "Envoyées",
+  "ordersAndOffersSubtitle": "Vos commandes et offres reçues et envoyées"
 }
