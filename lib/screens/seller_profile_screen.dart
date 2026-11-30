@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_strings.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
+import '../utils/relative_time.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
 import 'product_detail_screen.dart';
@@ -21,6 +22,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   Map<String, dynamic>? _details;
   List<Product> _products = [];
   int _productCount = 0;
+  int _soldCount = 0;
   bool _loading = true;
   bool _savingLocation = false;
   String? _error;
@@ -37,6 +39,8 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         _service.getPublishedProductsBySeller(widget.sellerId),
         _service.getPublishedProductCountBySeller(widget.sellerId),
         _service.getSellerPublicDetails(widget.sellerId),
+        // Sold count must never break the screen if the RPC is missing.
+        _service.getSellerSoldCount(widget.sellerId).catchError((_) => 0),
       ]);
       if (!mounted) return;
       setState(() {
@@ -44,6 +48,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         _products = values[1] as List<Product>;
         _productCount = values[2] as int;
         _details = values[3] as Map<String, dynamic>;
+        _soldCount = values[4] as int;
       });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -138,6 +143,11 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     final locationText = location == null || dedupedLocation.isEmpty
         ? strings.sellerLocationNotShared
         : dedupedLocation;
+    final lastActive = DateTime.tryParse(
+      (_profile?['last_active_at'] as Object?)?.toString() ?? '',
+    );
+    final isActiveToday = lastActive != null &&
+        DateTime.now().difference(lastActive.toLocal()).inHours < 24;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -162,6 +172,25 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
           const Icon(Icons.star, color: Colors.amber), const SizedBox(width: 6),
           Text(average == null ? strings.sellerNoReviews : '${average.toStringAsFixed(1)} / 5 ($count)'),
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          const Icon(Icons.shopping_bag_outlined, size: 20), const SizedBox(width: 6),
+          Text(strings.sellerSoldCountLabel(_soldCount)),
+        ]),
+        if (lastActive != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(
+              isActiveToday ? Icons.circle : Icons.schedule_outlined,
+              size: isActiveToday ? 12 : 20,
+              color: isActiveToday ? Colors.green : null,
+            ),
+            const SizedBox(width: 6),
+            Text(isActiveToday
+                ? strings.sellerActiveToday
+                : '${strings.sellerLastActiveLabel} ${formatRelativeTime(lastActive, strings)}'),
+          ]),
+        ],
       ],
     );
   }

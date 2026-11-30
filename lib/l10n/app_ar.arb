@@ -897,6 +897,16 @@
   "sellerProductsTab": "المنتجات",
   "sellerReviewsTab": "المراجعات",
   "sellerAboutTab": "نبذة عن البائع",
+  "sellerSoldCountLabel": "{count} قطعة مباعة",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "نشط اليوم",
+  "sellerLastActiveLabel": "آخر نشاط",
   "verifiedPhoneBadge": "رقم الهاتف مؤكد",
   "verifiedIdentityBadge": "هوية موثقة",
   "verifiedStoreBadge": "متجر موثق",

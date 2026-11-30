@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../services/marketplace_service.dart';
 import '../services/notification_service.dart';
 import 'categories_screen.dart';
 import 'home_screen.dart';
@@ -51,6 +52,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     MainNavigationScreen._notificationMessageHandler = _openMessagesFromNotification;
     _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
     _notificationStream = _currentNotificationStream();
+    // Refresh the signed-in user's public "last active" timestamp
+    // (best-effort; failures are silent).
+    MarketplaceService().touchLastActive().catchError((_) {});
     _authSubscription =
         Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
@@ -66,6 +70,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         } else {
           _navigatorKeys[3] = GlobalKey<NavigatorState>();
           _navigatorKeys[4] = GlobalKey<NavigatorState>();
+          MarketplaceService().touchLastActive().catchError((_) {});
         }
       });
     });

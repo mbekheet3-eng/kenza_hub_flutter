@@ -897,6 +897,16 @@
   "sellerProductsTab": "Produits",
   "sellerReviewsTab": "Avis",
   "sellerAboutTab": "À propos du vendeur",
+  "sellerSoldCountLabel": "{count} articles vendus",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "Actif aujourd'hui",
+  "sellerLastActiveLabel": "Dernière activité",
   "verifiedPhoneBadge": "Téléphone confirmé",
   "verifiedIdentityBadge": "Identité vérifiée",
   "verifiedStoreBadge": "Boutique vérifiée",

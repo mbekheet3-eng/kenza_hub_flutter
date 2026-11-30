@@ -149,9 +149,26 @@ class MarketplaceService {
   Future<Map<String, dynamic>?> getPublicMemberProfile(String memberId) async {
     return _client
         .from('member_public_profiles')
-        .select('first_name,avatar_url')
+        .select('first_name,avatar_url,last_active_at')
         .eq('id', memberId)
         .maybeSingle();
+  }
+
+  /// Orders this seller actually sold (delivered + completed).
+  /// Best-effort: returns 0 if the RPC is unavailable.
+  Future<int> getSellerSoldCount(String sellerId) async {
+    final response = await _client.rpc(
+      'get_seller_sold_count',
+      params: {'p_seller_id': sellerId},
+    );
+    return (response as num?)?.toInt() ?? 0;
+  }
+
+  /// Refreshes the signed-in user's public "last active" timestamp.
+  /// Best-effort: silently does nothing for guests or on failure.
+  Future<void> touchLastActive() async {
+    if (_client.auth.currentUser == null) return;
+    await _client.rpc('touch_last_active');
   }
 
   Future<Map<String, dynamic>> getSellerPublicDetails(String sellerId) async {
