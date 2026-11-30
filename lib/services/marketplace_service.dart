@@ -166,6 +166,20 @@ class MarketplaceService {
 
   /// Refreshes the signed-in user's public "last active" timestamp.
   /// Best-effort: silently does nothing for guests or on failure.
+  /// Public favorite count for a product. Returns 0 for unpublished or
+  /// never-favorited products, and on any failure. Never throws.
+  Future<int> getFavoriteCount(String productId) async {
+    try {
+      final response = await _client.rpc(
+        'get_favorite_count',
+        params: {'p_product_id': productId},
+      );
+      return (response as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Future<void> touchLastActive() async {
     if (_client.auth.currentUser == null) return;
     await _client.rpc('touch_last_active');

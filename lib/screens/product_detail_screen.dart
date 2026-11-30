@@ -40,6 +40,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late Future<Map<String, dynamic>?> _myRequestState;
   bool _isFavorite = false;
   bool _favoriteLoading = false;
+  int _favoriteCount = 0;
   String? _selectedVariantId;
   int _selectedQuantity = 1;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
@@ -173,6 +174,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       });
 
   Future<void> _loadFavoriteStatus() async {
+    // The public count loads for everyone, including guests; it hides
+    // when 0 or if the RPC fails. The toggle state is for signed-in
+    // users only and never blocks the product details.
+    final count = await _service.getFavoriteCount(widget.productId);
+    if (mounted) setState(() => _favoriteCount = count);
     if (Supabase.instance.client.auth.currentUser == null) return;
     try {
       final ids = await _favoritesService.getFavoriteProductIds();
@@ -180,6 +186,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     } catch (_) {
       // Favorite status is optional; product details remain available.
     }
+  }
+
+  String _favoriteLabel() {
+    final action = _isFavorite
+        ? _l10n.removeFavoriteTooltip
+        : _l10n.addFavoriteTooltip;
+    return _favoriteCount > 0 ? '$action ($_favoriteCount)' : action;
   }
 
   Future<void> _toggleFavorite(Product product) async {
@@ -194,7 +207,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         await _favoritesService.addFavorite(product.id);
       }
       if (!mounted) return;
-      setState(() => _isFavorite = !currentlyFavorite);
+      setState(() {
+        _isFavorite = !currentlyFavorite;
+        // Keep the public count in sync with this user's toggle.
+        if (currentlyFavorite) {
+          if (_favoriteCount > 0) _favoriteCount--;
+        } else {
+          _favoriteCount++;
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_isFavorite ? _l10n.favoriteAddedToast : _l10n.favoriteRemoved),
@@ -741,7 +762,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : KenzaAssetIcon('assets/favorite.png', size: 22, scale: 1.3),
-                          label: Text(_isFavorite ? _l10n.removeFavoriteTooltip : _l10n.addFavoriteTooltip),
+                          label: Text(_favoriteLabel()),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _shareProduct(product),
