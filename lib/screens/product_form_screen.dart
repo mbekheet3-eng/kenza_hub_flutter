@@ -13,6 +13,7 @@ import '../models/product.dart';
 import '../models/service_area.dart';
 import '../services/marketplace_service.dart';
 import '../services/product_ai_suggestion_service.dart';
+import '../utils/price_format.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({super.key, this.product});
@@ -34,6 +35,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _location = TextEditingController();
   final _quantity = TextEditingController(text: '1');
   String? _condition;
+  final _size = TextEditingController();
+  final _sizeLengthCm = TextEditingController();
+  final _sizeWaistCm = TextEditingController();
+  final _sizeChestCm = TextEditingController();
+  final _brand = TextEditingController();
+  final _material = TextEditingController();
+  final _defects = TextEditingController();
   final _customCategoryName = TextEditingController();
   List<Category> _categories = [];
   final List<Category> _selectionPath = [];
@@ -74,6 +82,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _location.text = product.location ?? '';
       _quantity.text = product.quantity.toString();
       _condition = product.condition;
+      _size.text = product.size ?? '';
+      _brand.text = product.brand ?? '';
+      _material.text = product.material ?? '';
+      _defects.text = product.defects ?? '';
       _serviceAreaId = product.serviceAreaId;
       _audience = product.audience;
       _hasVariants = product.hasVariants;
@@ -92,6 +104,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _price.dispose();
     _location.dispose();
     _quantity.dispose();
+    _size.dispose();
+    _sizeLengthCm.dispose();
+    _sizeWaistCm.dispose();
+    _sizeChestCm.dispose();
+    _brand.dispose();
+    _material.dispose();
+    _defects.dispose();
     _customCategoryName.dispose();
     for (final row in _variantDrafts) { row.dispose(); }
     super.dispose();
@@ -730,12 +749,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               const SizedBox(height: 8),
               Text(
                 '${label("النطاق السعري الاسترشادي", "Indicative price range", "Fourchette de prix indicative")}: '
-                '${minPrice.round()} - ${maxPrice.round()} ${label("جنيه", "EGP", "EGP")}',
+                '${formatPrice(minPrice.toDouble())} - ${formatPrice(maxPrice.toDouble())}',
               ),
               if (recommendedPrice is num)
                 Text(
                   '${label("السعر المقترح", "Suggested price", "Prix suggéré")}: '
-                  '${recommendedPrice.round()} ${label("جنيه", "EGP", "EGP")}',
+                  '${formatPrice(recommendedPrice.toDouble())}',
                 ),
               Text(
                 label(
@@ -933,6 +952,28 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     });
   }
 
+  /// Size as stored: the size value plus any cm measurements the seller
+  /// entered, e.g. "M (الطول 70 سم، الخصر 52 سم، الصدر 56 سم)".
+  String _composedSize() {
+    final base = _size.text.trim();
+    final parts = <String>[];
+    final length = _sizeLengthCm.text.trim();
+    final waist = _sizeWaistCm.text.trim();
+    final chest = _sizeChestCm.text.trim();
+    if (length.isNotEmpty) {
+      parts.add('${_formText('الطول', 'Length', 'Longueur')} $length ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (waist.isNotEmpty) {
+      parts.add('${_formText('الخصر', 'Waist', 'Tour de taille')} $waist ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (chest.isNotEmpty) {
+      parts.add('${_formText('الصدر', 'Chest', 'Poitrine')} $chest ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (parts.isEmpty) return base;
+    final measurements = parts.join('، ');
+    return base.isEmpty ? measurements : '$base ($measurements)';
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final categoryId = _selectedLeafCategoryId;
@@ -960,6 +1001,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (_hasVariants && variants.isEmpty) {
         throw Exception('أضف تركيبة لون أو مقاس واحدة على الأقل');
       }
+      final size = _composedSize();
+      final brand = _brand.text.trim();
+      final material = _material.text.trim();
+      final defects = _defects.text.trim();
       String productId;
       if (_isEditing) {
         await _service.updateProduct(
@@ -972,6 +1017,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           condition: condition,
           location: _location.text,
           serviceAreaId: _serviceAreaId,
+          size: size.isEmpty ? null : size,
+          brand: brand.isEmpty ? null : brand,
+          material: material.isEmpty ? null : material,
+          defects: defects,
           quantity: quantity,
           customCategoryName: _isOtherCategory ? _customCategoryName.text.trim() : null,
           images: _images,
@@ -992,6 +1041,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           condition: condition,
           location: _location.text,
           serviceAreaId: _serviceAreaId,
+          size: size.isEmpty ? null : size,
+          brand: brand.isEmpty ? null : brand,
+          material: material.isEmpty ? null : material,
+          defects: defects,
           quantity: quantity,
           customCategoryName: _isOtherCategory ? _customCategoryName.text.trim() : null,
           primaryImageIndex: _primaryImageIndex,
@@ -1150,7 +1203,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: AppStrings.of(context)!.priceEgpLabel,
-                      suffixText: AppStrings.of(context)!.currency,
+                      suffixText: 'ج.م',
                     ),
                     validator: (value) {
                       final price = double.tryParse(value ?? '');
@@ -1180,6 +1233,97 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
+                    controller: _size,
+                    decoration: InputDecoration(
+                      labelText: _formText('المقاس', 'Size', 'Taille'),
+                      hintText: _formText('مثال: M أو 42 أو 6 سنوات', 'e.g. M, 42, age 6', 'ex. M, 42, 6 ans'),
+                      suffixIcon: PopupMenuButton<String>(
+                        icon: const Icon(Icons.straighten),
+                        onSelected: (value) => setState(() => _size.text = value),
+                        itemBuilder: (_) => _suggestedSizes()
+                            .map((value) => PopupMenuItem(value: value, child: Text(value)))
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _formText('المقاسات بالسنتيمتر (اختياري)', 'Measurements in cm (optional)', 'Mesures en cm (facultatif)'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _sizeLengthCm,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: _formText('الطول', 'Length', 'Longueur'),
+                            suffixText: _formText('سم', 'cm', 'cm'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _sizeWaistCm,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: _formText('الخصر', 'Waist', 'Tour de taille'),
+                            suffixText: _formText('سم', 'cm', 'cm'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _sizeChestCm,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: _formText('الصدر', 'Chest', 'Poitrine'),
+                            suffixText: _formText('سم', 'cm', 'cm'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _brand,
+                    maxLength: 60,
+                    decoration: InputDecoration(
+                      labelText: _formText('الماركة (اختياري)', 'Brand (optional)', 'Marque (facultatif)'),
+                      hintText: _formText('مثال: زارا', 'e.g. Zara', 'ex. Zara'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _material,
+                    maxLength: 60,
+                    decoration: InputDecoration(
+                      labelText: _formText('الخامة (اختياري)', 'Material (optional)', 'Matière (facultatif)'),
+                      hintText: _formText('مثال: قطن 100%', 'e.g. 100% cotton', 'ex. 100% coton'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _defects,
+                    maxLines: 2,
+                    maxLength: 300,
+                    decoration: InputDecoration(
+                      labelText: _formText('العيوب', 'Defects', 'Défauts'),
+                      hintText: _formText('اذكر أي عيوب بوضوح', 'Describe any defects clearly', 'Décrivez clairement tout défaut'),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? _formText(
+                            'اذكر العيوب، أو اكتب "لا يوجد" إن لم يكن هناك عيوب',
+                            'Describe the defects, or write "None" if there are none',
+                            'Décrivez les défauts, ou écrivez « Aucun » s’il n’y en a pas')
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
                     controller: _location,
                     maxLength: 80,
                     decoration: InputDecoration(
@@ -1194,6 +1338,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   if (_serviceAreas.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _serviceAreas.any((area) => area.id == _serviceAreaId)
                           ? _serviceAreaId
                           : null,
