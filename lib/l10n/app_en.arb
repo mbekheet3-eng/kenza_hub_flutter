@@ -851,5 +851,16 @@
   "emailOtpResent": "A new verification code has been sent to your email.",
   "emailOtpRequired": "Enter the 6-digit verification code.",
   "emailOtpVerificationFailed": "The code is incorrect or has expired. Please try again.",
-  "emailOtpResendFailed": "Could not resend the code. Please try again shortly."
+  "emailOtpResendFailed": "Could not resend the code. Please try again shortly.",
+  "productConditionLabel": "Condition",
+  "productSizeLabel": "Size",
+  "productBrandLabel": "Brand",
+  "productMaterialLabel": "Material",
+  "productDefectsLabel": "Defects",
+  "productNoDefects": "None",
+  "noOrdersOrOffers": "No orders or offers yet",
+  "ordersAndOffersTitle": "My orders and offers",
+  "ordersIncomingTab": "Incoming",
+  "ordersOutgoingTab": "Outgoing",
+  "ordersAndOffersSubtitle": "Your incoming and outgoing orders and offers"
 }
