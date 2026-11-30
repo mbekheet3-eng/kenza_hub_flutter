@@ -67,8 +67,10 @@ class AuthService {
     );
   }
 
-  Future<void> signInWithGoogle() async {
-    await _client.auth.signInWithOAuth(
+  /// Starts the OAuth browser flow. A true result means the browser was
+  /// launched; authentication is complete only after the signedIn auth event.
+  Future<bool> signInWithGoogle() {
+    return _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: _authRedirectUrl,
     );
