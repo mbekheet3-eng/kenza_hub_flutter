@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
+import 'image_processing_service.dart';
 
 class ImageSearchUnavailableException implements Exception {
   const ImageSearchUnavailableException();
@@ -49,10 +50,12 @@ class _CachedSignedImageUrl {
 }
 
 class MarketplaceService {
-  MarketplaceService({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  MarketplaceService({SupabaseClient? client, ImageProcessingService? imageProcessing})
+      : _client = client ?? Supabase.instance.client,
+        _imageProcessing = imageProcessing ?? ImageProcessingService();
 
   final SupabaseClient _client;
+  final ImageProcessingService _imageProcessing;
 
   Future<AppStrings> _localizedStrings() =>
       AppStrings.delegate.load(AppLocale.notifier.value);
@@ -754,28 +757,22 @@ class MarketplaceService {
       final imageRows = <Map<String, dynamic>>[];
 
       for (var index = 0; index < images.length; index++) {
-        final file = images[index];
-        final bytes = await file.readAsBytes();
-        if (bytes.length > maxImageBytes) {
+        // EXIF stripped, capped at 1600px, watermarked on every photo.
+        // Sanitizing always outputs JPEG, whatever the picked format was.
+        final sanitized = await _imageProcessing.sanitizeProductImage(images[index]);
+        final bytes = await sanitized.readAsBytes();
+        if (bytes.isEmpty || bytes.length > maxImageBytes) {
           throw Exception(strings.imageTooLarge);
         }
 
-        final extension = file.path.split('.').last.toLowerCase();
-        final contentType = switch (extension) {
-          'jpg' || 'jpeg' => 'image/jpeg',
-          'png' => 'image/png',
-          'webp' => 'image/webp',
-          _ => throw Exception(strings.unsupportedImageFormat),
-        };
-
         final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.$extension';
+            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.jpg';
 
         await _client.storage.from(bucket).uploadBinary(
               path,
               bytes,
-              fileOptions: FileOptions(
-                contentType: contentType,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
                 upsert: false,
               ),
             );
@@ -950,25 +947,21 @@ class MarketplaceService {
       final imageRows = <Map<String, dynamic>>[];
 
       for (final file in images) {
-        final bytes = await file.readAsBytes();
+        // Same treatment as on create: EXIF stripped, capped at 1600px,
+        // watermarked on every photo, always stored as JPEG.
+        final sanitized = await _imageProcessing.sanitizeProductImage(file);
+        final bytes = await sanitized.readAsBytes();
         if (bytes.isEmpty || bytes.length > maxImageBytes) {
           throw Exception(strings.imageTooLarge);
         }
 
-        final extension = file.path.split('.').last.toLowerCase();
-        final contentType = switch (extension) {
-          'jpg' || 'jpeg' => 'image/jpeg',
-          'png' => 'image/png',
-          'webp' => 'image/webp',
-          _ => throw Exception(strings.unsupportedImageFormat),
-        };
         final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$nextSortOrder.$extension';
+            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$nextSortOrder.jpg';
 
         await _client.storage.from(bucket).uploadBinary(
               path,
               bytes,
-              fileOptions: FileOptions(contentType: contentType, upsert: false),
+              fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
             );
         uploadedPaths.add(path);
         insertedPaths.add(path);

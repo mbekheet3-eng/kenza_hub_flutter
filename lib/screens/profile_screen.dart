@@ -8,6 +8,7 @@ import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../services/account_access_service.dart';
+import '../services/image_processing_service.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/kenza_asset_icon.dart';
@@ -38,6 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _auth = AuthService();
   final _accountAccess = AccountAccessService();
   final _imagePicker = ImagePicker();
+  final _imageProcessing = ImageProcessingService();
   Map<String, dynamic>? _profile;
   bool _loading = true;
   bool _savingAvatar = false;
@@ -221,26 +223,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       if (picked == null) return;
 
-      final file = File(picked.path);
+      // EXIF stripped, capped at 1200px; avatars are never watermarked.
+      // Sanitizing always outputs JPEG, whatever the picked format was.
+      final file = await _imageProcessing.sanitizeAvatarImage(File(picked.path));
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       if (bytes.length > 5 * 1024 * 1024) {
         throw Exception(AppStrings.of(context)!.avatarTooLarge);
       }
 
-      final extension = picked.path.split('.').last.toLowerCase();
-      final contentType = switch (extension) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => 'image/jpeg',
-      };
-      final path = '${user.id}/avatar_${DateTime.now().microsecondsSinceEpoch}.${extension == 'png' || extension == 'webp' ? extension : 'jpg'}';
+      final path = '${user.id}/avatar_${DateTime.now().microsecondsSinceEpoch}.jpg';
 
       setState(() => _savingAvatar = true);
       await Supabase.instance.client.storage.from('member-avatars').uploadBinary(
             path,
             bytes,
-            fileOptions: FileOptions(contentType: contentType, upsert: false),
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
           );
       final publicUrl = Supabase.instance.client.storage
           .from('member-avatars')
