@@ -760,11 +760,26 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              AppStrings.of(context)!.ordersAndOffersSubtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+              ],
+            ),
+          ),
         ],
       ),
     );

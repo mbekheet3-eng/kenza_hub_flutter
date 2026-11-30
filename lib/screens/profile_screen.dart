@@ -92,14 +92,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(AppStrings.of(dialogContext)!.editNameTitle),
-        content: TextField(
-          controller: controller,
-          maxLength: 60,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            labelText: AppStrings.of(dialogContext)!.yourName,
-            helperText: AppStrings.of(dialogContext)!.displayNameHelper,
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: AppStrings.of(dialogContext)!.yourName,
+                helperText: AppStrings.of(dialogContext)!.displayNameHelper,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              AppStrings.of(dialogContext)!.profileNamePrivacy,
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -414,26 +427,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppStrings.of(context)!.profileNamePrivacy,
-                        style: const TextStyle(color: Colors.grey),
-                      ),
                       const SizedBox(height: 16),
                       const Divider(height: 28),
                       Builder(
                         builder: (context) {
                           final strings = AppStrings.of(context)!;
                           final languageCode = Localizations.localeOf(context).languageCode;
-                          final languageName = languageCode == 'ar'
-                              ? 'العربية'
-                              : languageCode == 'fr'
-                                  ? 'Français'
-                                  : 'English';
                           return ListTile(
                             leading: KenzaAssetIcon('assets/language.png', size: 28, scale: 1.25),
                             title: Text(strings.languageSettingsTitle),
-                            subtitle: Text('$languageName · ${strings.languageSettingsSubtitle}'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => showModalBottomSheet<void>(
                               context: context,
@@ -449,6 +451,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         style: Theme.of(context).textTheme.titleLarge,
                                       ),
                                     ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                      child: Text(
+                                        strings.languageSettingsSubtitle,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
                                     ListTile(
                                       leading: const Text('🇪🇬', style: TextStyle(fontSize: 24)),
                                       title: const Text('العربية'),
@@ -487,9 +500,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
-                        subtitle: Text(
-                          AppStrings.of(context)!.ordersAndOffersSubtitle,
-                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
@@ -498,7 +508,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/seller.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.sellerPublicProfile),
-                        subtitle: Text(AppStrings.of(context)!.sellerLocationPrivacy),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
@@ -509,7 +518,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.myProductsTitle),
-                        subtitle: Text(AppStrings.of(context)!.myProductsSubtitle),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
@@ -524,11 +532,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : Localizations.localeOf(context).languageCode == 'fr'
                                 ? 'Adresse de collecte'
                                 : 'Pickup address'),
-                        subtitle: Text(Localizations.localeOf(context).languageCode == 'ar'
-                            ? 'العنوان الخاص باستلام مندوب الشحن لمنتجاتك'
-                            : Localizations.localeOf(context).languageCode == 'fr'
-                                ? 'Adresse privée pour le retrait de vos articles'
-                                : 'Private address for courier collection of your items'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const SellerPickupAddressScreen()),

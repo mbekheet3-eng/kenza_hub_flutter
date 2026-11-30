@@ -56,9 +56,21 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
     final strings = AppStrings.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(strings.myProductsTitle)),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: _loading
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              strings.myProductsSubtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: _loading
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: const [
@@ -154,6 +166,9 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                           );
                         },
                       ),
+            ),
+          ),
+        ],
       ),
     );
   }
