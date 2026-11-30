@@ -842,5 +842,14 @@
   "confirmMarkDeliveredTitle": "Confirmer la livraison",
   "confirmMarkDeliveredBody": "Avez-vous remis le produit à l’acheteur ? L’acheteur sera invité à confirmer la réception.",
   "orderDeliveredToast": "Livraison enregistrée ; l’acheteur a été averti.",
-  "notificationOrderDeliveredTitle": "Le vendeur a confirmé la livraison"
+  "notificationOrderDeliveredTitle": "Le vendeur a confirmé la livraison",
+  "otpVerificationTitle": "Vérifiez votre adresse e-mail",
+  "otpVerificationMessage": "Nous avons envoyé un code de vérification à 6 chiffres à votre adresse e-mail. Saisissez-le pour continuer.",
+  "otpCodeLabel": "Code de vérification à 6 chiffres",
+  "verifyEmailCode": "Vérifier l’adresse e-mail",
+  "resendEmailCode": "Renvoyer le code",
+  "emailOtpResent": "Un nouveau code de vérification a été envoyé à votre adresse e-mail.",
+  "emailOtpRequired": "Saisissez le code de vérification à 6 chiffres.",
+  "emailOtpVerificationFailed": "Le code est incorrect ou a expiré. Veuillez réessayer.",
+  "emailOtpResendFailed": "Impossible de renvoyer le code. Veuillez réessayer dans un instant."
 }
