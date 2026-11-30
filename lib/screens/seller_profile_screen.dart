@@ -116,10 +116,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     return Chip(avatar: const Icon(Icons.verified, size: 18, color: Colors.green), label: Text(label), visualDensity: VisualDensity.compact);
   }
 
-  Widget _detailsSection(AppStrings strings) {
+  Widget _aboutSection(AppStrings strings) {
     final location = _details?['location'] as Map<String, dynamic>?;
     final summary = _details?['summary'] as Map<String, dynamic>?;
-    final reviews = (_details?['reviews'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
     final badges = (_details?['badges'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
     final average = (summary?['average_rating'] as num?)?.toDouble();
     final count = (summary?['review_count'] as num?)?.toInt() ?? 0;
@@ -139,11 +138,13 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     final locationText = location == null || dedupedLocation.isEmpty
         ? strings.sellerLocationNotShared
         : dedupedLocation;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (badges.isNotEmpty)
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        if (badges.isNotEmpty) ...[
           Wrap(spacing: 6, children: badges.map((b) => _badge(b['badge_type'] as String, strings)).toList()),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
           const Icon(Icons.location_on_outlined, size: 20), const SizedBox(width: 8),
           Expanded(child: Text(locationText)),
@@ -156,30 +157,66 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                   : const Icon(Icons.edit_location_alt_outlined),
             ),
         ]),
+        const SizedBox(height: 10),
         Row(children: [
           const Icon(Icons.star, color: Colors.amber), const SizedBox(width: 6),
           Text(average == null ? strings.sellerNoReviews : '${average.toStringAsFixed(1)} / 5 ($count)'),
         ]),
-        if (reviews.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(strings.sellerReviewTitle, style: Theme.of(context).textTheme.titleMedium),
-          ...reviews.map((review) {
-            final rating = (review['rating'] as num?)?.toInt() ?? 0;
-            final comment = (review['comment'] as String?)?.trim() ?? '';
-            final date = DateTime.tryParse(review['created_at']?.toString() ?? '')?.toLocal();
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(radius: 18, child: Text(rating.toString())),
-              title: Row(children: List.generate(5, (i) => Icon(i < rating ? Icons.star : Icons.star_border, size: 16, color: Colors.amber))),
-              subtitle: comment.isEmpty ? null : Text(comment, maxLines: 4, overflow: TextOverflow.ellipsis),
-              trailing: date == null ? null : Text(
-                '${date.day}/${date.month}/${date.year}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            );
-          }),
-        ],
-      ]),
+      ],
+    );
+  }
+
+  Widget _reviewsSection(AppStrings strings) {
+    final summary = _details?['summary'] as Map<String, dynamic>?;
+    final reviews = (_details?['reviews'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    final average = (summary?['average_rating'] as num?)?.toDouble();
+    final count = (summary?['review_count'] as num?)?.toInt() ?? 0;
+    if (reviews.isEmpty) {
+      return Center(child: Text(strings.sellerNoReviews));
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        Row(children: [
+          const Icon(Icons.star, color: Colors.amber), const SizedBox(width: 6),
+          Text(average == null ? strings.sellerNoReviews : '${average.toStringAsFixed(1)} / 5 ($count)'),
+        ]),
+        const SizedBox(height: 8),
+        ...reviews.map((review) {
+          final rating = (review['rating'] as num?)?.toInt() ?? 0;
+          final comment = (review['comment'] as String?)?.trim() ?? '';
+          final date = DateTime.tryParse(review['created_at']?.toString() ?? '')?.toLocal();
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(radius: 18, child: Text(rating.toString())),
+            title: Row(children: List.generate(5, (i) => Icon(i < rating ? Icons.star : Icons.star_border, size: 16, color: Colors.amber))),
+            subtitle: comment.isEmpty ? null : Text(comment, maxLines: 4, overflow: TextOverflow.ellipsis),
+            trailing: date == null ? null : Text(
+              '${date.day}/${date.month}/${date.year}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _productsTab(AppStrings strings) {
+    if (_products.isEmpty) {
+      return Center(child: Text(strings.noPublishedProducts));
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.55,
+      ),
+      itemCount: _products.length,
+      itemBuilder: (context, index) {
+        final product = _products[index];
+        return ProductCard(product: product, onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: product.id)),
+        ));
+      },
     );
   }
 
@@ -197,11 +234,11 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                   Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12),
                   FilledButton(onPressed: _load, child: Text(strings.retryAction)),
                 ])))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: CustomScrollView(slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
+              : DefaultTabController(
+                  length: 3,
+                  child: Column(
+                    children: [
+                      Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                         child: Row(children: [
                           MemberAvatar(avatarUrl: _profile?['avatar_url'] as String?, radius: 38),
@@ -214,25 +251,24 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                           ])),
                         ]),
                       ),
-                    ),
-                    SliverToBoxAdapter(child: _detailsSection(strings)),
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      sliver: _products.isEmpty
-                          ? SliverFillRemaining(hasScrollBody: false, child: Center(child: Text(strings.noPublishedProducts)))
-                          : SliverGrid(
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.55,
-                              ),
-                              delegate: SliverChildBuilderDelegate((context, index) {
-                                final product = _products[index];
-                                return ProductCard(product: product, onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: product.id)),
-                                ));
-                              }, childCount: _products.length),
-                            ),
-                    ),
-                  ]),
+                      TabBar(
+                        tabs: [
+                          Tab(text: strings.sellerProductsTab),
+                          Tab(text: strings.sellerReviewsTab),
+                          Tab(text: strings.sellerAboutTab),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _productsTab(strings),
+                            _reviewsSection(strings),
+                            _aboutSection(strings),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
     );
   }
