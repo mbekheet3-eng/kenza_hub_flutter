@@ -122,6 +122,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
                 counterText: '',
                 border: const OutlineInputBorder(),
               ),
+              onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _verify(),
             ),
             const SizedBox(height: 18),
