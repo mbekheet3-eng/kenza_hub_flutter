@@ -526,6 +526,85 @@
   "buyNowLabel": "Acheter maintenant",
   "offerLabel": "Faire une offre",
   "contactSellerLabel": "Contacter le vendeur",
+  "timeJustNow": "À l'instant",
+  "timeOneMinuteAgo": "il y a 1 minute",
+  "timeTwoMinutesAgo": "il y a 2 minutes",
+  "timeMinutesAgo": "il y a {count} minutes",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeMinutesAgoMany": "il y a {count} minutes",
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneHourAgo": "il y a 1 heure",
+  "timeTwoHoursAgo": "il y a 2 heures",
+  "timeHoursAgo": "il y a {count} heures",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgoMany": "il y a {count} heures",
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneDayAgo": "il y a 1 jour",
+  "timeTwoDaysAgo": "il y a 2 jours",
+  "timeDaysAgo": "il y a {count} jours",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgoMany": "il y a {count} jours",
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeLongAgo": "Il y a plus d'un mois",
+  "askSellerLabel": "Poser une question au vendeur",
+  "memberItemsTab": "Articles du membre",
+  "similarItemsTab": "Articles similaires",
+  "noMemberItems": "Ce membre n'a pas d'autres articles",
+  "noSimilarItems": "Aucun article similaire",
+  "offerForVariantLabel": "Offre pour : {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "Achetez et vendez en sécurité",
+  "protectionBody": "Chaque achat est couvert par notre politique de remboursement, des transactions sécurisées et une assistance.",
+  "protectionLearnMore": "Comment vous êtes couvert",
+  "totalInclFeeLabel": "Total, frais inclus",
+  "shippingPricingTitle": "Frais de livraison",
+  "shippingPricingBody": "Ajoutez votre adresse pour voir les frais de livraison.",
+  "addAddressLabel": "Ajouter une adresse",
+  "bundlesTitle": "Acheter en lot",
+  "bundlesSubtitle": "Économisez en achetant plusieurs articles chez le même vendeur.",
+  "createBundleLabel": "Créer un lot",
   "deleteLabel": "Supprimer",
   "cancelLabel": "Annuler",
   "editLabel": "Modifier",

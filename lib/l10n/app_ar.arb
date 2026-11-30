@@ -526,6 +526,85 @@
   "buyNowLabel": "شراء الآن",
   "offerLabel": "تقديم عرض",
   "contactSellerLabel": "التواصل مع البائع",
+  "timeJustNow": "الآن",
+  "timeOneMinuteAgo": "منذ دقيقة",
+  "timeTwoMinutesAgo": "منذ دقيقتين",
+  "timeMinutesAgo": "منذ {count} دقائق",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeMinutesAgoMany": "منذ {count} دقيقة",
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneHourAgo": "منذ ساعة",
+  "timeTwoHoursAgo": "منذ ساعتين",
+  "timeHoursAgo": "منذ {count} ساعات",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgoMany": "منذ {count} ساعة",
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneDayAgo": "منذ يوم",
+  "timeTwoDaysAgo": "منذ يومين",
+  "timeDaysAgo": "منذ {count} أيام",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgoMany": "منذ {count} يومًا",
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeLongAgo": "منذ أكثر من شهر",
+  "askSellerLabel": "اسأل البائع",
+  "memberItemsTab": "منتجات البائع",
+  "similarItemsTab": "منتجات مشابهة",
+  "noMemberItems": "لا توجد منتجات أخرى لهذا البائع",
+  "noSimilarItems": "لا توجد منتجات مشابهة",
+  "offerForVariantLabel": "العرض على: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "تسوّق وبيع بأمان",
+  "protectionBody": "كل عملية شراء مشمولة بسياسة الاسترداد والمعاملات الآمنة والدعم.",
+  "protectionLearnMore": "اعرف كيف تتم حمايتك",
+  "totalInclFeeLabel": "الإجمالي شامل الرسوم",
+  "shippingPricingTitle": "سعر الشحن",
+  "shippingPricingBody": "أضف عنوانك لعرض سعر الشحن.",
+  "addAddressLabel": "إضافة عنوان",
+  "bundlesTitle": "تسوّق الباندلز",
+  "bundlesSubtitle": "وفّر عند شراء أكثر من قطعة من نفس البائع.",
+  "createBundleLabel": "إنشاء باندل",
   "deleteLabel": "حذف",
   "cancelLabel": "إلغاء",
   "editLabel": "تعديل",

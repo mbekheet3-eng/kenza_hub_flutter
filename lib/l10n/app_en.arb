@@ -526,6 +526,85 @@
   "buyNowLabel": "Buy now",
   "offerLabel": "Make an offer",
   "contactSellerLabel": "Contact seller",
+  "timeJustNow": "Just now",
+  "timeOneMinuteAgo": "1 minute ago",
+  "timeTwoMinutesAgo": "2 minutes ago",
+  "timeMinutesAgo": "{count} minutes ago",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeMinutesAgoMany": "{count} minutes ago",
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneHourAgo": "1 hour ago",
+  "timeTwoHoursAgo": "2 hours ago",
+  "timeHoursAgo": "{count} hours ago",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgoMany": "{count} hours ago",
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeOneDayAgo": "1 day ago",
+  "timeTwoDaysAgo": "2 days ago",
+  "timeDaysAgo": "{count} days ago",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgoMany": "{count} days ago",
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeLongAgo": "More than a month ago",
+  "askSellerLabel": "Ask seller",
+  "memberItemsTab": "Member's items",
+  "similarItemsTab": "Similar items",
+  "noMemberItems": "This seller has no other items",
+  "noSimilarItems": "No similar items",
+  "offerForVariantLabel": "Offer for: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "Shop and sell safely",
+  "protectionBody": "Every purchase is covered by our refund policy, secure transactions, and support.",
+  "protectionLearnMore": "How you're covered",
+  "totalInclFeeLabel": "Total incl. fees",
+  "shippingPricingTitle": "Shipping pricing",
+  "shippingPricingBody": "Add your address to see the shipping pricing.",
+  "addAddressLabel": "Add address",
+  "bundlesTitle": "Shop bundles",
+  "bundlesSubtitle": "Save when you buy more than one item from the same seller.",
+  "createBundleLabel": "Create bundle",
   "deleteLabel": "Delete",
   "cancelLabel": "Cancel",
   "editLabel": "Edit",

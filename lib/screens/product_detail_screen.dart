@@ -3,15 +3,18 @@ import '../widgets/kenza_asset_icon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 
 import '../widgets/member_avatar.dart';
+import '../widgets/product_card.dart';
 
 import '../models/product.dart';
 import '../models/category.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
 import '../utils/price_format.dart';
+import '../utils/relative_time.dart';
 import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
@@ -47,6 +50,110 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return _publicMemberProfiles.putIfAbsent(
       memberId,
       () => _service.getPublicMemberProfile(memberId),
+    );
+  }
+
+  final Map<String, Future<Map<String, dynamic>>> _sellerDetails = {};
+
+  Future<Map<String, dynamic>> _sellerDetailsFor(String sellerId) {
+    return _sellerDetails.putIfAbsent(
+      sellerId,
+      () => _service.getSellerPublicDetails(sellerId),
+    );
+  }
+
+  final Map<String, Future<Map<String, dynamic>>> _sellerCardData = {};
+
+  /// Name, avatar and review summary for the seller card, loaded together.
+  Future<Map<String, dynamic>> _sellerCardFor(String sellerId) {
+    return _sellerCardData.putIfAbsent(sellerId, () async {
+      final results = await Future.wait<dynamic>([
+        _publicProfileFor(sellerId),
+        _sellerDetailsFor(sellerId),
+      ]);
+      final profile = results[0] as Map<String, dynamic>?;
+      final details = results[1] as Map<String, dynamic>;
+      final summary = details['summary'] as Map<String, dynamic>?;
+      final firstName = profile?['first_name'] as String?;
+      return {
+        'name': firstName?.trim().isNotEmpty == true ? firstName!.trim() : null,
+        'avatar_url': profile?['avatar_url'] as String?,
+        'average_rating': (summary?['average_rating'] as num?)?.toDouble(),
+        'review_count': (summary?['review_count'] as num?)?.toInt() ?? 0,
+      };
+    });
+  }
+
+  /// Condition word for the meta line under the title (new/used only).
+  String _conditionWord(String condition, String language) {
+    if (condition == 'new') {
+      return language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New';
+    }
+    return language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used';
+  }
+
+  /// One-line meta under the title: size • condition • brand • uploaded time.
+  String _metaLine(Product product, String language) {
+    final parts = <String>[];
+    final size = product.size?.trim();
+    if (size != null && size.isNotEmpty) parts.add(size);
+    if (product.condition != null) {
+      parts.add(_conditionWord(product.condition!, language));
+    }
+    final brand = product.brand?.trim();
+    if (brand != null && brand.isNotEmpty) parts.add(brand);
+    parts.add(formatRelativeTime(product.createdAt, _l10n));
+    return parts.join(' • ');
+  }
+
+  /// "Color / Size" label for the selected variant, as shown in the dropdown.
+  String _variantLabel(ProductVariant variant, String language) {
+    final color = variant.colorLabel(language);
+    final size = variant.size;
+    if (color.isNotEmpty && size != null && size.isNotEmpty) {
+      return '$color / $size';
+    }
+    if (color.isNotEmpty) return color;
+    return size ?? '';
+  }
+
+  /// Sticky bottom action bar: Make an offer + Buy now (non-owners only).
+  Widget _stickyActionBar(
+    Product product,
+    ProductVariant? selectedVariant,
+    int selectedQuantity,
+  ) {
+    final outOfStock = product.hasVariants &&
+        (selectedVariant == null || selectedVariant.quantity == 0);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _makeOffer(product, variant: selectedVariant),
+                icon: const Icon(Icons.local_offer_outlined),
+                label: Text(_l10n.offerLabel),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: outOfStock
+                    ? null
+                    : () => _buy(
+                          product,
+                          variantId: selectedVariant?.id,
+                          quantity: product.hasVariants ? selectedQuantity : 1,
+                        ),
+                icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
+                label: Text(_l10n.buyNowLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -238,7 +345,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  Future<void> _makeOffer(Product product) async {
+  Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
     final priceController = TextEditingController();
@@ -253,6 +360,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Offers are per product; the selected variant is shown as
+              // context only, because createOffer takes no variant id.
+              if (variant != null) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _l10n.offerForVariantLabel(
+                      _variantLabel(
+                        variant,
+                        Localizations.localeOf(ctx).languageCode,
+                      ),
+                    ),
+                    style: TextStyle(
+                      color: Theme.of(ctx).colorScheme.secondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               TextFormField(
                 controller: priceController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -369,40 +495,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    return Scaffold(
-      appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
-      body: FutureBuilder<Product>(
-        future: _product,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(
+    return FutureBuilder<Product>(
+      future: _product,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+            body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text('${_l10n.productLoadError}: ${snapshot.error ?? ''}'),
               ),
-            );
-          }
+            ),
+          );
+        }
 
-          final product = snapshot.data!;
-          final isOwner = userId != null && userId == product.ownerId;
-          ProductVariant? selectedVariant;
+        final product = snapshot.data!;
+        final isOwner = userId != null && userId == product.ownerId;
+        ProductVariant? selectedVariant;
+        for (final variant in product.variants) {
+          if (variant.id == _selectedVariantId) { selectedVariant = variant; break; }
+        }
+        if (selectedVariant == null) {
           for (final variant in product.variants) {
-            if (variant.id == _selectedVariantId) { selectedVariant = variant; break; }
+            if (variant.quantity > 0) { selectedVariant = variant; break; }
           }
-          if (selectedVariant == null) {
-            for (final variant in product.variants) {
-              if (variant.quantity > 0) { selectedVariant = variant; break; }
-            }
-            selectedVariant ??= product.variants.isEmpty ? null : product.variants.first;
-          }
-          final selectedQuantity = selectedVariant == null
-              ? 1
-              : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
+          selectedVariant ??= product.variants.isEmpty ? null : product.variants.first;
+        }
+        final selectedQuantity = selectedVariant == null
+            ? 1
+            : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
 
-          return ListView(
+        return Scaffold(
+          appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+          bottomNavigationBar: isOwner
+              ? null
+              : _stickyActionBar(product, selectedVariant, selectedQuantity),
+          body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               if (product.imageUrls.isNotEmpty)
@@ -461,6 +596,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       },
                     ),
                     Text(product.title, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 6),
+                    Text(
+                      _metaLine(product, Localizations.localeOf(context).languageCode),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                    ),
                     if (product.customCategoryName?.isNotEmpty == true) ...[
                       const SizedBox(height: 6),
                       Text('${_l10n.customCategoryLabel}: ${product.customCategoryName}'),
@@ -473,6 +616,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
+                    // Total incl. buyer fee: hidden until the fee model is live.
+                    if (FeatureFlags.buyerFeeEnabled) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_l10n.totalInclFeeLabel}: ${formatPrice(product.price * (1 + FeatureFlags.buyerFeePercent / 100))}',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -597,23 +751,43 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    FutureBuilder<Map<String, dynamic>?>(
-                      future: _publicProfileFor(product.ownerId),
+                    FutureBuilder<Map<String, dynamic>>(
+                      future: _sellerCardFor(product.ownerId),
                       builder: (context, snapshot) {
-                        final publicProfile = snapshot.data;
+                        final data = snapshot.data;
+                        final name = data?['name'] as String? ?? _l10n.memberFallbackName;
+                        final average = data?['average_rating'] as double?;
+                        final reviewCount = data?['review_count'] as int? ?? 0;
+                        Widget subtitle;
+                        if (snapshot.connectionState == ConnectionState.waiting ||
+                            snapshot.hasError) {
+                          subtitle = Text(_l10n.seller);
+                        } else if (average == null) {
+                          subtitle = Text(_l10n.sellerNoReviews);
+                        } else {
+                          subtitle = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star, size: 16, color: Colors.amber),
+                              const SizedBox(width: 4),
+                              Text(average.toStringAsFixed(1)),
+                              const SizedBox(width: 4),
+                              Text('($reviewCount)'),
+                            ],
+                          );
+                        }
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: MemberAvatar(
-                            avatarUrl: publicProfile?['avatar_url'] as String?,
+                            avatarUrl: data?['avatar_url'] as String?,
                             radius: 23,
                           ),
-                          title: Text(
-                            (publicProfile?['first_name'] as String?)?.isNotEmpty == true
-                                ? publicProfile!['first_name'] as String
-                                : _l10n.memberFallbackName,
+                          title: Text(name),
+                          subtitle: subtitle,
+                          trailing: OutlinedButton(
+                            onPressed: () => _contactSeller(product),
+                            child: Text(_l10n.askSellerLabel),
                           ),
-                          subtitle: Text(_l10n.seller),
-                          trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => SellerProfileScreen(sellerId: product.ownerId),
@@ -660,37 +834,93 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
 
-                    if (!isOwner) ...[
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: product.hasVariants && (selectedVariant == null || selectedVariant.quantity == 0) ? null : () => _buy(product, variantId: selectedVariant?.id, quantity: product.hasVariants ? selectedQuantity : 1),
-                          icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
-                          label: Text(_l10n.buyNowLabel),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                    // Buyer protection: built but hidden until the payment
+                    // gateway goes live. Final copy is set at activation.
+                    if (FeatureFlags.buyerProtectionEnabled) ...[
+                      const SizedBox(height: 20),
                       Row(
                         children: [
-                          if (!product.hasVariants) Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _makeOffer(product),
-                              icon: const Icon(Icons.local_offer_outlined),
-                              label: Text(_l10n.offerLabel),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
+                          const Icon(Icons.verified_user_outlined, size: 22),
+                          const SizedBox(width: 8),
                           Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _contactSeller(product),
-                              icon: KenzaAssetIcon('assets/message.png', size: 22, scale: 1.3),
-                              label: Text(_l10n.contactSellerLabel),
+                            child: Text(
+                              _l10n.protectionTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      Text(_l10n.protectionBody),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          // Disabled until the buyer-protection policy screen exists.
+                          onPressed: null,
+                          child: Text(_l10n.protectionLearnMore),
+                        ),
+                      ),
                     ],
+
+                    // Shipping pricing: hidden until the shipping partner is live.
+                    if (FeatureFlags.shippingPricingEnabled) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          const Icon(Icons.local_shipping_outlined, size: 22),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _l10n.shippingPricingTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(_l10n.shippingPricingBody),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton(
+                          // Disabled until shipping pricing is live.
+                          onPressed: null,
+                          child: Text(_l10n.addAddressLabel),
+                        ),
+                      ),
+                    ],
+
+                    // Shop bundles: hidden until the bundles backend exists.
+                    if (FeatureFlags.bundlesEnabled) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _l10n.bundlesTitle,
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(_l10n.bundlesSubtitle),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton(
+                            // Disabled until the bundles backend exists.
+                            onPressed: null,
+                            child: Text(_l10n.createBundleLabel),
+                          ),
+                        ],
+                      ),
+                    ],
+
+                    _RelatedItemsSection(product: product, service: _service),
+
                     if (isOwner) ...[
                       const SizedBox(height: 24),
                       Row(
@@ -717,9 +947,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -906,6 +1136,141 @@ class _FullScreenProductGalleryState extends State<_FullScreenProductGallery> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Member's items / Similar items tabs below the product description.
+/// Loads the seller's other published products and same-category products;
+/// hides itself entirely when both lists are empty.
+class _RelatedItemsSection extends StatefulWidget {
+  const _RelatedItemsSection({required this.product, required this.service});
+
+  final Product product;
+  final MarketplaceService service;
+
+  @override
+  State<_RelatedItemsSection> createState() => _RelatedItemsSectionState();
+}
+
+class _RelatedItemsSectionState extends State<_RelatedItemsSection>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  late final Future<List<List<Product>>> _allItems;
+  int _tabIndex = 0;
+
+  bool get _hasSimilarTab => widget.product.categoryId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: _hasSimilarTab ? 2 : 1,
+      vsync: this,
+    );
+    final memberItems = widget.service
+        .getPublishedProductsBySeller(widget.product.ownerId, limit: 8)
+        .then((items) =>
+            items.where((item) => item.id != widget.product.id).toList())
+        .catchError((_) => <Product>[]);
+    final similarItems = _hasSimilarTab
+        ? widget.service
+            .getPublishedProducts(
+              categoryId: widget.product.categoryId,
+              limit: 8,
+            )
+            .then((items) =>
+                items.where((item) => item.id != widget.product.id).toList())
+            .catchError((_) => <Product>[])
+        : null;
+    _allItems = Future.wait([
+      memberItems,
+      if (similarItems != null) similarItems,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context)!;
+    return FutureBuilder<List<List<Product>>>(
+      future: _allItems,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final lists = snapshot.data ?? const <List<Product>>[];
+        final memberItems = lists.isNotEmpty ? lists[0] : const <Product>[];
+        final similarItems =
+            lists.length > 1 ? lists[1] : const <Product>[];
+        if (memberItems.isEmpty && similarItems.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final showingSimilar = _hasSimilarTab && _tabIndex == 1;
+        final items = showingSimilar ? similarItems : memberItems;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 20),
+            TabBar(
+              controller: _tabController,
+              onTap: (index) => setState(() => _tabIndex = index),
+              tabs: [
+                Tab(text: strings.memberItemsTab),
+                if (_hasSimilarTab) Tab(text: strings.similarItemsTab),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  showingSimilar
+                      ? strings.noSimilarItems
+                      : strings.noMemberItems,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.55,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return ProductCard(
+                    product: item,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ProductDetailScreen(productId: item.id),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }
