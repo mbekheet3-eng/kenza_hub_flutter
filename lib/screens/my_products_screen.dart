@@ -98,7 +98,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 10,
                           mainAxisSpacing: 10,
-                          childAspectRatio: 0.68,
+                          childAspectRatio: 0.55,
                         ),
                         itemBuilder: (context, index) {
                           final product = _products[index];
