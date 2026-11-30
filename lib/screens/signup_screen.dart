@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import 'email_otp_screen.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -47,28 +48,17 @@ class _SignupScreenState extends State<SignupScreen> {
 
     setState(() => _busy = true);
     try {
+      final email = _email.text.trim();
       await _auth.signUp(
         displayName: _name.text,
-        email: _email.text,
+        email: email,
         password: _password.text,
         gender: _gender!,
       );
       if (mounted) {
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(AppStrings.of(dialogContext)!.accountCreated),
-            content: Text(AppStrings.of(dialogContext)!.emailConfirmationNext),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  Navigator.of(context).pop();
-                },
-                child: Text(AppStrings.of(dialogContext)!.signupSuccessOk),
-              ),
-            ],
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => EmailOtpScreen(email: email),
           ),
         );
       }
