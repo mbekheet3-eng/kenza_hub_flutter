@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/notification_service.dart';
 import 'conversation_screen.dart';
 import 'notifications_screen.dart';
+import 'bundle_order_details_screen.dart';
 
 /// Messages and notifications in one place: two tabs under the bottom-nav
 /// الرسائل destination. Tab 0 is the conversation list (the default);
@@ -147,6 +148,18 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     final data = rawData is Map
         ? Map<String, dynamic>.from(rawData)
         : <String, dynamic>{};
+    final bundleOrderId = data['bundle_order_id']?.toString();
+    if (bundleOrderId != null && bundleOrderId.isNotEmpty) {
+      _tabs.animateTo(0);
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => BundleOrderDetailsScreen(bundleOrderId: bundleOrderId),
+            ),
+          )
+          .then((_) => _refresh());
+      return;
+    }
     final conversationId = data['conversation_id']?.toString();
     _tabs.animateTo(0);
     if (conversationId == null || conversationId.isEmpty) return;
