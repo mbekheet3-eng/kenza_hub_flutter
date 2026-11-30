@@ -45,15 +45,44 @@ class AuthService {
       final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
       throw ArgumentError(strings.genderSelectionRequired);
     }
-    await _client.auth.signUp(
+    final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
-      emailRedirectTo: _authRedirectUrl,
       data: {
         'display_name': displayName.trim(),
         'gender': gender,
-        'signup_confirmation_pending': true,
       },
+    );
+
+    // Email confirmation must remain enabled in Supabase. A returned session
+    // means the project is auto-confirming new email accounts instead of
+    // requiring the signup OTP.
+    if (response.session != null) {
+      await _client.auth.signOut();
+      throw StateError(
+        'Email confirmation is disabled. Enable Confirm email in Supabase Auth.',
+      );
+    }
+  }
+
+  Future<void> verifySignupEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    final response = await _client.auth.verifyOTP(
+      type: OtpType.signup,
+      email: email.trim(),
+      token: token.trim(),
+    );
+    if (response.session == null) {
+      throw StateError('Email verification did not create a session.');
+    }
+  }
+
+  Future<void> resendSignupEmailOtp(String email) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
     );
   }
 
