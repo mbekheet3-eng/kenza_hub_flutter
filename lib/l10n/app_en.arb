@@ -842,5 +842,14 @@
   "confirmMarkDeliveredTitle": "Confirm delivery",
   "confirmMarkDeliveredBody": "Have you handed the product to the buyer? The buyer will be asked to confirm receipt.",
   "orderDeliveredToast": "Delivery recorded; the buyer has been notified.",
-  "notificationOrderDeliveredTitle": "Seller marked the product delivered"
+  "notificationOrderDeliveredTitle": "Seller marked the product delivered",
+  "otpVerificationTitle": "Verify your email",
+  "otpVerificationMessage": "We sent a 6-digit verification code to your email address. Enter it to continue.",
+  "otpCodeLabel": "6-digit verification code",
+  "verifyEmailCode": "Verify email",
+  "resendEmailCode": "Resend code",
+  "emailOtpResent": "A new verification code has been sent to your email.",
+  "emailOtpRequired": "Enter the 6-digit verification code.",
+  "emailOtpVerificationFailed": "The code is incorrect or has expired. Please try again.",
+  "emailOtpResendFailed": "Could not resend the code. Please try again shortly."
 }
