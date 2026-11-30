@@ -22,11 +22,13 @@ import 'profile_screen.dart';
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
-  static Future<void> Function(String?)? _notificationMessageHandler;
+  static Future<void> Function(String?, {bool showNotifications})? _notificationMessageHandler;
 
   /// Public entry point used by notification taps to open the Messages tab.
-  static Future<void> openMessagesFromNotification({String? conversationId}) async {
-    await _notificationMessageHandler?.call(conversationId);
+  /// With [showNotifications], the Messages screen opens on its الإشعارات
+  /// tab instead of the conversation list.
+  static Future<void> openMessagesFromNotification({String? conversationId, bool showNotifications = false}) async {
+    await _notificationMessageHandler?.call(conversationId, showNotifications: showNotifications);
   }
 
   @override
@@ -36,6 +38,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
   int _returnIndex = 0;
+  int _messagesInitialTab = 0;
   bool _openingSell = false;
   final _notificationService = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notificationStream;
@@ -53,6 +56,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (!mounted) return;
       setState(() {
         _notificationStream = _currentNotificationStream();
+        _messagesInitialTab = 0;
         if (state.session == null) {
           _selectedIndex = 0;
           // Recreate the authenticated tab navigators so a later sign-in
@@ -172,12 +176,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
   }
 
-  Future<void> _openMessagesFromNotification(String? conversationId) async {
+  Future<void> _openMessagesFromNotification(String? conversationId, {bool showNotifications = false}) async {
     if (!await _ensureSignedIn() || !mounted) return;
 
     setState(() {
       _returnIndex = 3;
       _selectedIndex = 3;
+      // Fresh inbox builds (first visit, or after the tab navigator keys
+      // are recreated) start on the requested tab.
+      _messagesInitialTab = showNotifications ? 1 : 0;
     });
 
     final navigator = _navigatorKeys[3].currentState;
@@ -186,8 +193,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // Keep the inbox as the root of the Messages tab and open the selected
     // conversation inside that tab, not on the app-level navigator.
     navigator.popUntil((route) => route.isFirst);
+    if (showNotifications) {
+      // Already-mounted inbox switches tabs; a fresh one starts there via
+      // _messagesInitialTab above.
+      MessagesInboxScreen.showTab(1);
+      return;
+    }
     if (conversationId == null || conversationId.isEmpty) return;
 
+    MessagesInboxScreen.showTab(0);
     await navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ConversationScreen(conversationId: conversationId),
@@ -209,6 +223,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() {
         _returnIndex = index;
         _selectedIndex = index;
+        // A normal tap on the Messages destination starts fresh builds on
+        // the conversation list; the mounted inbox keeps its own tab.
+        if (index == 3) _messagesInitialTab = 0;
       });
     }
   }
@@ -245,7 +262,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _tabNavigator(2, const SizedBox.shrink()),
       _tabNavigator(
         3,
-        signedIn ? const MessagesInboxScreen() : const SizedBox.shrink(),
+        signedIn ? MessagesInboxScreen(initialTab: _messagesInitialTab) : const SizedBox.shrink(),
       ),
       _tabNavigator(
         4,

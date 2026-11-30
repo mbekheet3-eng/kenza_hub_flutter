@@ -5,8 +5,8 @@ import '../l10n/app_strings.dart';
 import '../services/notification_service.dart';
 import 'main_navigation_screen.dart';
 
-/// The notifications list, rendered by the standalone [NotificationsScreen]
-/// route.
+/// The notifications list, shared by the standalone [NotificationsScreen]
+/// route and the الإشعارات tab of the Messages screen.
 ///
 /// Mark-as-read happens here. What happens after a tap is the caller's job:
 /// [onNotificationSelected] receives the tapped row.
@@ -121,9 +121,25 @@ class _NotificationsListState extends State<NotificationsList> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.notifications_none_rounded, size: 56),
-                  const SizedBox(height: 12),
-                  Text(AppStrings.of(context)!.emptyNotifications),
+                  const KenzaAssetIcon('assets/notification.png', size: 96),
+                  const SizedBox(height: 24),
+                  Text(
+                    AppStrings.of(context)!.notificationsEmptyTitle,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppStrings.of(context)!.notificationsEmptySubtitle,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: Theme.of(context).hintColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ],
               ),
             ),
@@ -170,8 +186,9 @@ class _NotificationsListState extends State<NotificationsList> {
   }
 }
 
-/// Standalone notifications route, opened by push taps and by the bell in
-/// the Messages screen AppBar.
+/// Standalone notifications route. Push taps no longer open it — they open
+/// the Messages tab on its الإشعارات tab instead — but the route is kept
+/// so any existing deep link to it keeps working.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -201,11 +218,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ? Map<String, dynamic>.from(rawData)
           : <String, dynamic>{};
       final conversationId = data['conversation_id']?.toString();
-      // Close the notifications route — plain pop() works whether it was
-      // pushed on the root navigator (push taps) or the Messages tab
-      // navigator (inbox bell) — then let the shell route the user
-      // through the existing Messages tab navigator.
-      Navigator.of(context).pop();
+      // Close the app-level notifications route, then let the shell route
+      // the user through the existing Messages tab navigator.
+      Navigator.of(context, rootNavigator: true).pop();
       await MainNavigationScreen.openMessagesFromNotification(
         conversationId: conversationId,
       );
