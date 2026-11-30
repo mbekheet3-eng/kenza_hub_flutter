@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/price_format.dart';
 
 class TransactionDetailsScreen extends StatelessWidget {
   const TransactionDetailsScreen({
@@ -52,7 +53,7 @@ class TransactionDetailsScreen extends StatelessWidget {
         ? product['title'] as String
         : (isArabic ? 'منتج' : 'Product');
     final price = transaction[isOffer ? 'offered_price' : 'agreed_price'];
-    final currency = transaction['currency'] ?? 'EGP';
+    final priceText = price is num ? formatPrice(price.toDouble()) : '—';
     final status = transaction['status']?.toString() ?? '';
     final title = isOffer
         ? (isArabic ? 'تفاصيل العرض' : 'Offer details')
@@ -73,7 +74,7 @@ class TransactionDetailsScreen extends StatelessWidget {
           Text(productTitle, textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
-          _detailRow(context, isArabic ? 'السعر' : 'Price', '$price $currency'),
+          _detailRow(context, isArabic ? 'السعر' : 'Price', priceText),
           _detailRow(context, isArabic ? 'الحالة' : 'Status', _status(context, status)),
           _detailRow(context, isArabic ? 'دورك' : 'Your role', isBuyer
               ? (isArabic ? 'المشتري' : 'Buyer')
