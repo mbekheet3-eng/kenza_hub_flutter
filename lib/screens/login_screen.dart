@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../l10n/app_strings.dart';
@@ -18,9 +21,23 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _busy = false;
   bool _hidePassword = true;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // The OAuth browser launch is not the end of sign-in. Keep this screen
+    // open until Supabase confirms that the callback created a real session.
+    _authSubscription = _auth.authChanges.listen((state) {
+      if (state.event == AuthChangeEvent.signedIn && mounted) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -33,6 +50,30 @@ class _LoginScreenState extends State<LoginScreen> {
       // Close only the login route. Callers (e.g. the sell flow) must remain
       // mounted so they can continue after authentication succeeds.
       if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) {
+        final strings = AppStrings.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.loginFailedPrefix)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    setState(() => _busy = true);
+    try {
+      final launched = await _auth.signInWithGoogle();
+      if (!launched && mounted) {
+        final strings = AppStrings.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.loginFailedPrefix)),
+        );
+      }
+      // Do not pop here: signInWithOAuth only launches the browser.
+      // The auth-state listener closes this screen after signedIn.
     } catch (error) {
       if (mounted) {
         final strings = AppStrings.of(context)!;
@@ -144,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
-              onPressed: _busy ? null : () => _run(_auth.signInWithGoogle),
+              onPressed: _busy ? null : _signInWithGoogle,
               icon: const FaIcon(
                 FontAwesomeIcons.google,
                 size: 18,
