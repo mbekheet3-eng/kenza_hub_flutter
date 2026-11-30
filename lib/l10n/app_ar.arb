@@ -842,5 +842,14 @@
   "confirmMarkDeliveredTitle": "تأكيد تسليم المنتج",
   "confirmMarkDeliveredBody": "هل سلّمت المنتج للمشتري بالفعل؟ بعد التأكيد سيُطلب من المشتري تأكيد الاستلام.",
   "orderDeliveredToast": "تم تسجيل التسليم وإخطار المشتري",
-  "notificationOrderDeliveredTitle": "البائع أكد تسليم المنتج"
+  "notificationOrderDeliveredTitle": "البائع أكد تسليم المنتج",
+  "otpVerificationTitle": "تأكيد البريد الإلكتروني",
+  "otpVerificationMessage": "أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى بريدك الإلكتروني. أدخل الرمز للمتابعة.",
+  "otpCodeLabel": "رمز التحقق المكوّن من 6 أرقام",
+  "verifyEmailCode": "تأكيد البريد الإلكتروني",
+  "resendEmailCode": "إعادة إرسال الرمز",
+  "emailOtpResent": "تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني.",
+  "emailOtpRequired": "أدخل رمز التحقق المكوّن من 6 أرقام.",
+  "emailOtpVerificationFailed": "الرمز غير صحيح أو انتهت صلاحيته. حاول مرة أخرى.",
+  "emailOtpResendFailed": "تعذر إعادة إرسال الرمز. حاول بعد قليل."
 }
