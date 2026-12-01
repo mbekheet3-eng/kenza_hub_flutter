@@ -18,7 +18,7 @@ abstract final class FeatureFlags {
   static bool _buyerProtectionEnabled = false;
   static bool _buyerFeeEnabled = false;
   static bool _shippingPricingEnabled = false;
-  static bool _bundlesEnabled = false;
+  static bool _bundlesEnabled = kDebugMode;
 
   /// Buyer protection (held payment + refunds). Requires the payment gateway.
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
