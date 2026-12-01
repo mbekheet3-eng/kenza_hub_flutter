@@ -237,7 +237,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.55,
+        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.50,
       ),
       itemCount: _products.length,
       itemBuilder: (context, index) {

@@ -1405,7 +1405,7 @@ class _RelatedItemsSectionState extends State<_RelatedItemsSection>
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.55,
+                  childAspectRatio: 0.50,
                 ),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
