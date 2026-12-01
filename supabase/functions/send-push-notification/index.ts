@@ -146,7 +146,8 @@ Deno.serve(async (request: Request) => {
   }
 
   const firebaseProjectId = String(serviceAccount.project_id ?? "");
-  if (!firebaseProjectId || firebaseProjectId !== "kenza-hub") {
+  const expectedFirebaseProjectId = Deno.env.get("FIREBASE_EXPECTED_PROJECT_ID") ?? "kenza-hub";
+  if (!firebaseProjectId || firebaseProjectId !== expectedFirebaseProjectId) {
     return json({ error: "Firebase service account belongs to an unexpected project" }, 500);
   }
 
