@@ -237,7 +237,9 @@ Deno.serve(async (request: Request) => {
                 responseMimeType: "application/json",
                 maxOutputTokens: 800,
                 thinkingConfig: {
-                  thinkingLevel: model === "gemini-3.5-flash-lite" ? "minimal" : "low",
+                  // MINIMAL is rejected by Gemini for gemini-3.8-flash,
+                  // so use LOW for both models (supported by both).
+                  thinkingLevel: "low",
                 },
               },
             }),
