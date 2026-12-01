@@ -397,8 +397,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 const SizedBox(height: 8),
                 ...tiers.map((tier) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('\${tier['min_items']} \${language == 'ar' ? 'قطع فأكثر' : 'items or more'}'),
-                  subtitle: Text('\${tier['discount_percent']}% \${language == 'ar' ? 'خصم' : 'discount'}'),
+                  title: Text('${tier['min_items']} ${language == 'ar' ? 'قطع فأكثر' : 'items or more'}'),
+                  subtitle: Text('${tier['discount_percent']}% ${language == 'ar' ? 'خصم' : 'discount'}'),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
@@ -1516,7 +1516,7 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
                       value: selected,
                       onChanged: available == 0 ? null : (v) => setState(() => _selected[id] = v == true),
                       title: Text(p['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('\${_ar ? 'المتاح' : 'Available'}: $available'),
+                      subtitle: Text('${_ar ? 'المتاح' : 'Available'}: $available'),
                     ),
                     if (selected && p['has_variants'] == true && variants.isNotEmpty)
                       DropdownButtonFormField<String>(
