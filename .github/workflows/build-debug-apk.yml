@@ -53,7 +53,7 @@ jobs:
                           <action android:name="android.intent.action.VIEW" />
                           <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="com.kenza.hub" android:host="login-callback" />
+                          <data android:scheme="com.kenza.hub.test" android:host="login-callback" />
                       </intent-filter>"""
               launcher = '<category android:name="android.intent.category.LAUNCHER" />'
               if launcher not in text:
@@ -76,7 +76,7 @@ jobs:
               stripped = line.strip()
               indent = line[:len(line) - len(line.lstrip())]
               if stripped.startswith("applicationId ") or stripped.startswith("applicationId="):
-                  lines[index] = indent + 'applicationId = "com.kenza.hub"'
+                  lines[index] = indent + 'applicationId = "com.kenza.hub.test"'
                   app_count += 1
               elif stripped.startswith("namespace ") or stripped.startswith("namespace="):
                   lines[index] = indent + 'namespace = "com.kenza.hub"'
@@ -86,6 +86,34 @@ jobs:
           if namespace_count != 1:
               raise SystemExit("Could not set Android namespace.")
           gradle.write_text("\n".join(lines) + "\n")
+          PY
+
+      - name: Install Firebase TEST configuration only
+        env:
+          KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "Missing GitHub Actions secret KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64."
+            echo "Add the google-services.json downloaded from Firebase project kenza-hub-test, registered for com.kenza.hub.test."
+            exit 1
+          fi
+          printf '%s' "$KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("android/app/google-services.json").read_text())
+          project_id = data.get("project_info", {}).get("project_id")
+          packages = {
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for c in data.get("client", [])
+          }
+          if project_id != "kenza-hub-test":
+              raise SystemExit(f"Refusing non-TEST Firebase project: {project_id!r}")
+          if "com.kenza.hub.test" not in packages:
+              raise SystemExit("Firebase TEST config is not registered for com.kenza.hub.test")
+          print("Firebase TEST project and Android application ID verified.")
           PY
 
       - name: Build internal testing APK (test backend only)
