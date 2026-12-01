@@ -1516,7 +1516,15 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: selected,
-                      onChanged: available == 0 ? null : (v) => setState(() => _selected[id] = v == true),
+                      onChanged: available == 0 ? null : (v) {
+                        if (v == true && _selected.values.where((value) => value).length >= 20) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(_ar ? 'الحد الأقصى 20 منتجًا في طلب المجموعة.' : 'A bundle can contain up to 20 products.'),
+                          ));
+                          return;
+                        }
+                        setState(() => _selected[id] = v == true);
+                      },
                       title: Text(p['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: Text('${_ar ? 'المتاح' : 'Available'}: $available'),
                     ),
@@ -1561,10 +1569,13 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
           final products = await _products;
           final chosen = products.where((p) => _selected[p['id']] == true).toList();
           final totalPieces = chosen.fold<int>(0, (sum, p) => sum + (_quantities[p['id']] ?? 1));
-          if (chosen.length < 2 || totalPieces < widget.minItems) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(_ar ? 'اختر منتجين على الأقل وبإجمالي لا يقل عن ${widget.minItems} قطع.' : 'Select at least two products and at least ${widget.minItems} pieces in total.'),
-            ));
+          if (chosen.length < 2 || totalPieces < widget.minItems || totalPieces > 99) {
+            final message = totalPieces > 99
+                ? (_ar ? 'الحد الأقصى 99 قطعة في طلب المجموعة.' : 'A bundle can contain up to 99 pieces.')
+                : (_ar
+                    ? 'اختر منتجين على الأقل وبإجمالي لا يقل عن ${widget.minItems} قطع.'
+                    : 'Select at least two products and at least ${widget.minItems} pieces in total.');
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
             return;
           }
           final items = <Map<String, dynamic>>[];
