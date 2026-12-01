@@ -63,7 +63,9 @@ abstract final class FeatureFlags {
       _buyerFeeEnabled = remoteConfig.getBool('buyerFeeEnabled');
       _shippingPricingEnabled =
           remoteConfig.getBool('shippingPricingEnabled');
-      _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
+      // Debug builds expose bundles for TEST validation; release builds still
+      // require the explicit Remote Config switch.
+      _bundlesEnabled = kDebugMode || remoteConfig.getBool('bundlesEnabled');
     } catch (error) {
       // Offline, timeout, or Remote Config unavailable: keep every flag
       // false and let the app start normally.
