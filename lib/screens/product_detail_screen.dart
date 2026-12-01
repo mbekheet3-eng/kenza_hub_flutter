@@ -458,13 +458,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     discountController.dispose();
   }
 
-  Future<void> _startBundleOrder(Product product) async {
+  Future<void> _startBundleOrder(Product product, {required int minItems}) async {
     if (!await _ensureLogin() || !mounted) return;
     final items = await showDialog<List<Map<String, dynamic>>>(
       context: context,
       builder: (_) => _BundleProductPickerDialog(
         sellerId: product.ownerId,
         initialProductId: product.id,
+        minItems: minItems,
       ),
     );
     if (items == null || !mounted) return;
@@ -1062,7 +1063,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               return const SizedBox.shrink();
                             }
                             return OutlinedButton.icon(
-                              onPressed: () => _startBundleOrder(product),
+                              onPressed: () => _startBundleOrder(product, minItems: (tiers.first['min_items'] as num).toInt()),
                               icon: const Icon(Icons.groups_outlined),
                               label: Text(Localizations.localeOf(context).languageCode == 'ar'
                                   ? 'اطلب ضمن مجموعة' : 'Order as a bundle'),
@@ -1429,9 +1430,10 @@ class _RelatedItemsSectionState extends State<_RelatedItemsSection>
 
 
 class _BundleProductPickerDialog extends StatefulWidget {
-  const _BundleProductPickerDialog({required this.sellerId, required this.initialProductId});
+  const _BundleProductPickerDialog({required this.sellerId, required this.initialProductId, required this.minItems});
   final String sellerId;
   final String initialProductId;
+  final int minItems;
 
   @override
   State<_BundleProductPickerDialog> createState() => _BundleProductPickerDialogState();
@@ -1558,9 +1560,10 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
         onPressed: () async {
           final products = await _products;
           final chosen = products.where((p) => _selected[p['id']] == true).toList();
-          if (chosen.length < 2) {
+          final totalPieces = chosen.fold<int>(0, (sum, p) => sum + (_quantities[p['id']] ?? 1));
+          if (chosen.length < 2 || totalPieces < widget.minItems) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(_ar ? 'اختر منتجين على الأقل.' : 'Select at least two products.'),
+              content: Text(_ar ? 'اختر منتجين على الأقل وبإجمالي لا يقل عن ${widget.minItems} قطع.' : 'Select at least two products and at least ${widget.minItems} pieces in total.'),
             ));
             return;
           }
