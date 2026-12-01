@@ -60,7 +60,7 @@ void main() {
     expect(out[1], 0xD8);
   });
 
-  test('watermark changes the bottom-right corner, no watermark does not', () async {
+  test('watermark is logo-only: no white box, logo lands at 10% transparency', () async {
     final sourceBytes = _solidJpeg(width: 800, height: 600);
     final service = ImageProcessingService(loadWatermarkAsset: () async => _fakeLogoPng());
 
@@ -69,14 +69,19 @@ void main() {
 
     final watermarkedImage = img.decodeImage(watermarked!)!;
     final plainImage = img.decodeImage(plain!)!;
-    // Bottom-right corner, inside the white chip but below the logo
-    // itself: the chip spans roughly x 598..776, y 398..576 on an 800x600
-    // photo, so (770, 570) is chip padding, not logo and not margin.
-    final cornerWatermarked = watermarkedImage.getPixel(770, 570);
-    final cornerPlain = plainImage.getPixel(770, 570);
-    expect(cornerWatermarked.r, greaterThan(200));
-    expect(cornerPlain.r, lessThan(50));
-    expect(cornerPlain.g, greaterThan(100));
+    // The mark spans roughly x 656..776, y 462..582 on an 800x600 photo;
+    // the fake logo's blue square sits in its middle (x 686..746, y 492..552).
+    // (770, 570) is logo background: it must show the photo, not a white chip.
+    final backgroundWatermarked = watermarkedImage.getPixel(770, 570);
+    final backgroundPlain = plainImage.getPixel(770, 570);
+    expect(backgroundWatermarked.r, lessThan(50));
+    expect(backgroundWatermarked.g, greaterThan(100));
+    expect(backgroundPlain.r, lessThan(50));
+    expect(backgroundPlain.g, greaterThan(100));
+    // (716, 522) is inside the blue square: the logo itself must land.
+    final logoPixel = watermarkedImage.getPixel(716, 522);
+    expect(logoPixel.b, greaterThan(100));
+    expect(logoPixel.r, lessThan(50));
   });
 
   test('returns null for undecodable bytes so callers can fall back', () async {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -111,11 +112,35 @@ class ImageProcessingService {
       final logo = img.decodeImage(logoBytes);
       if (logo == null) return image;
 
-      // kenza_mark.png has a solid near-white background, so compositing
-      // it directly leaves a clean white badge in the corner — readable
-      // on any photo, with no extra chip behind it.
+      // kenza_mark.png has a solid near-white background. The mark must
+      // read as a watermark, not an ad, so the white background is turned
+      // transparent (logo only) and the logo itself is 10% transparent.
       final targetWidth = (image.width * 0.15).round().clamp(96, 240);
-      final mark = img.copyResize(logo, width: targetWidth);
+      var mark = img.copyResize(logo, width: targetWidth);
+      mark = mark.convert(numChannels: 4);
+      for (var y = 0; y < mark.height; y++) {
+        for (var x = 0; x < mark.width; x++) {
+          final pixel = mark.getPixel(x, y);
+          // White-to-alpha: the whiter the pixel, the more transparent it
+          // becomes. Pure white disappears; saturated logo colors stay
+          // (nearly) opaque. The 0.9 factor is the 10% transparency.
+          final whiteness = math.min(
+            pixel.r.toInt(),
+            math.min(pixel.g.toInt(), pixel.b.toInt()),
+          );
+          final alpha = ((255 - whiteness) * 0.9).round().clamp(0, 255);
+          mark.setPixel(
+            x,
+            y,
+            img.ColorRgba8(
+              pixel.r.toInt(),
+              pixel.g.toInt(),
+              pixel.b.toInt(),
+              alpha,
+            ),
+          );
+        }
+      }
       final margin = (image.width * 0.03).round();
       return img.compositeImage(
         image,
