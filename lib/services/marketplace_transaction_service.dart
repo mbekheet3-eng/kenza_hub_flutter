@@ -125,6 +125,16 @@ class MarketplaceTransactionService {
             ? 'لازم كل منتجات الباندل تكون من نفس البائع.'
             : 'All bundle products must belong to the same seller.');
       }
+      if (code == 'bundle_not_enabled_by_seller') {
+        throw Exception(isArabic
+            ? 'البائع لم يفعّل الشراء الجماعي حاليًا.'
+            : 'This seller has not enabled bundle orders.');
+      }
+      if (code == 'bundle_settings_unavailable') {
+        throw Exception(isArabic
+            ? 'تعذر التحقق من إعدادات الشراء الجماعي. حاول مرة أخرى.'
+            : 'Bundle settings could not be checked. Please try again.');
+      }
       if (code == 'routing_temporarily_unavailable' ||
           code == 'routing_quota_exceeded' ||
           code == 'delivery_not_configured') {
