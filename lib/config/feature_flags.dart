@@ -18,7 +18,11 @@ abstract final class FeatureFlags {
   static bool _buyerProtectionEnabled = false;
   static bool _buyerFeeEnabled = false;
   static bool _shippingPricingEnabled = false;
-  static bool _bundlesEnabled = kDebugMode;
+  static const bool _bundlesTestOverride = bool.fromEnvironment(
+    'KENZA_ENABLE_BUNDLES',
+    defaultValue: false,
+  );
+  static bool _bundlesEnabled = _bundlesTestOverride;
 
   /// Buyer protection (held payment + refunds). Requires the payment gateway.
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
@@ -63,9 +67,9 @@ abstract final class FeatureFlags {
       _buyerFeeEnabled = remoteConfig.getBool('buyerFeeEnabled');
       _shippingPricingEnabled =
           remoteConfig.getBool('shippingPricingEnabled');
-      // Debug builds expose bundles for TEST validation; release builds still
-      // require the explicit Remote Config switch.
-      _bundlesEnabled = kDebugMode || remoteConfig.getBool('bundlesEnabled');
+      // The opt-in compile-time override is reserved for TEST builds. Normal
+      // builds still require the explicit Remote Config switch.
+      _bundlesEnabled = _bundlesTestOverride || remoteConfig.getBool('bundlesEnabled');
     } catch (error) {
       // Offline, timeout, or Remote Config unavailable: keep every flag
       // false and let the app start normally.
