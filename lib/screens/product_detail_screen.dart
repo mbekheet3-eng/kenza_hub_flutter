@@ -1458,12 +1458,15 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
     final products = rows.map((row) => Map<String, dynamic>.from(row)).toList();
     for (final p in products) {
       final id = p['id'] as String;
-      _selected[id] = id == widget.initialProductId;
       _quantities[id] = 1;
       final variants = (p['product_variants'] as List? ?? const [])
           .map((v) => Map<String, dynamic>.from(v as Map))
           .where((v) => ((v['quantity'] as num?)?.toInt() ?? 0) > 0).toList();
       if (variants.isNotEmpty) _variants[id] = variants.first['id'] as String;
+      final hasStock = p['has_variants'] == true
+          ? variants.isNotEmpty
+          : ((p['quantity'] as num?)?.toInt() ?? 0) > 0;
+      _selected[id] = id == widget.initialProductId && hasStock;
     }
     return products;
   }
@@ -1530,13 +1533,13 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
                         }).toList(),
                         onChanged: (v) => setState(() { _variants[id] = v; _quantities[id] = 1; }),
                       ),
-                    if (selected)
+                    if (selected && available > 0)
                       Row(children: [
                         Text(_ar ? 'الكمية' : 'Quantity'),
                         const Spacer(),
                         DropdownButton<int>(
-                          value: (_quantities[id] ?? 1).clamp(1, available.clamp(1, 99)),
-                          items: List.generate(available.clamp(0, 99), (i) => i + 1)
+                          value: (_quantities[id] ?? 1).clamp(1, available.clamp(1, 99)).toInt(),
+                          items: List.generate(available.clamp(0, 99).toInt(), (i) => i + 1)
                               .map((q) => DropdownMenuItem(value: q, child: Text('$q'))).toList(),
                           onChanged: available == 0 ? null : (v) => setState(() => _quantities[id] = v ?? 1),
                         ),
