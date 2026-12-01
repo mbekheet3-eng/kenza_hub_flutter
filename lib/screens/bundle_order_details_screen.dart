@@ -355,7 +355,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
         if (status == 'accepted' && !isBuyer) ...[
           const SizedBox(height: 16),
           if (order['postponement_requested_until'] != null) ...[
-            Text(_isArabic ? 'المشتري طلب تأجيل الموعد إلى: ${_date(order['postponement_requested_until'])}' : 'Buyer requested an extension until: \${_date(order['postponement_requested_until'])}'),
+            Text(_isArabic ? 'المشتري طلب تأجيل الموعد إلى: ${_date(order['postponement_requested_until'])}' : 'Buyer requested an extension until: ${_date(order['postponement_requested_until'])}'),
             Row(children: [
               Expanded(child: TextButton(
                 onPressed: () => _respondPostponement(order['id'] as String, true),
