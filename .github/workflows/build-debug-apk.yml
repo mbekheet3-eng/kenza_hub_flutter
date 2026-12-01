@@ -47,6 +47,12 @@ jobs:
               if manifest_start < 0 or manifest_end < 0:
                   raise SystemExit("Could not locate Android manifest root.")
               text = text[:manifest_end + 1] + "\n    " + permission + text[manifest_end + 1:]
+          # TEST builds must always listen for the TEST OAuth scheme, even
+          # if flutter create preserved the production manifest.
+          text = text.replace(
+              'android:scheme="com.kenza.hub"',
+              'android:scheme="com.kenza.hub.test"',
+          )
           if 'android:host="login-callback"' not in text:
               callback = """
                       <intent-filter>
@@ -65,6 +71,10 @@ jobs:
               launcher_end += len("</intent-filter>")
               text = text[:launcher_end] + "\n" + callback + text[launcher_end:]
           manifest.write_text(text)
+          if 'android:scheme="com.kenza.hub.test"' not in text:
+              raise SystemExit("TEST OAuth scheme was not set in AndroidManifest.xml.")
+          if 'android:scheme="com.kenza.hub"' in text:
+              raise SystemExit("Production OAuth scheme is still present in AndroidManifest.xml.")
 
           gradle_files = list(Path("android/app").glob("build.gradle*"))
           if not gradle_files:
