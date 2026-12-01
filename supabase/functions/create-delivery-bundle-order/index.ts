@@ -202,6 +202,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: orderError.message, code: orderError.code }, 400);
     }
 
+    // Notify the seller after the order is safely created. Notification
+    // failure must not turn a successful order into a failed request.
+    const { error: notificationError } = await admin.rpc("create_user_notification", {
+      p_user_id: sellerId,
+      p_type: "new_order",
+      p_title: "طلب مجموعة جديد",
+      p_body: "وصلك طلب شراء جماعي جديد.",
+      p_data: { bundle_order_id: bundleOrderId },
+      p_event_key: `bundle_new_order:${bundleOrderId}`,
+    });
+    if (notificationError) {
+      console.error("Bundle seller notification failed", notificationError.message);
+    }
+
     return json({
       success: true,
       bundle_order_id: bundleOrderId,
