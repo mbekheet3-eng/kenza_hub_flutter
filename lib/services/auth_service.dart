@@ -10,7 +10,10 @@ import 'push_notification_service.dart';
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  static const _authRedirectUrl = 'com.kenza.hub://login-callback/';
+  static const _authRedirectUrl = String.fromEnvironment(
+    'KENZA_AUTH_REDIRECT_URL',
+    defaultValue: 'com.kenza.hub://login-callback/',
+  );
   static StreamSubscription<AuthState>? _recoverySubscription;
   static bool _passwordRecoveryPending = false;
 
