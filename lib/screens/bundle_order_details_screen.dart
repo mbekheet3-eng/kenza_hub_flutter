@@ -88,6 +88,27 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
     );
   }
 
+
+  Future<void> _setStatus(String id, String status, String expectedStatus) async {
+    try {
+      final updated = await Supabase.instance.client.from('bundle_orders')
+          .update({'status': status})
+          .eq('id', id).eq('status', expectedStatus)
+          .select('id').maybeSingle();
+      if (updated == null) throw StateError('Order status was not changed');
+      if (!mounted) return;
+      setState(() => _order = _loadOrder());
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_isArabic ? 'تم تحديث حالة طلب المجموعة.' : 'Bundle order updated.'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', '')),
+      ));
+    }
+  }
+
   Widget _content(Map<String, dynamic> order) {
     final items = (order['bundle_order_items'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
@@ -218,6 +239,41 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
                 ],
               ),
             ),
+          ),
+        ],
+        if (status == 'pending' && !isBuyer) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: FilledButton(
+              onPressed: () => _setStatus(order['id'] as String, 'accepted', 'pending'),
+              child: Text(_isArabic ? 'قبول الطلب' : 'Accept order'),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(
+              onPressed: () => _setStatus(order['id'] as String, 'rejected', 'pending'),
+              child: Text(_isArabic ? 'رفض الطلب' : 'Reject order'),
+            )),
+          ]),
+        ],
+        if (status == 'pending' && isBuyer) ...[
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => _setStatus(order['id'] as String, 'cancelled', 'pending'),
+            child: Text(_isArabic ? 'إلغاء الطلب' : 'Cancel order'),
+          ),
+        ],
+        if (status == 'accepted' && !isBuyer) ...[
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => _setStatus(order['id'] as String, 'delivered', 'accepted'),
+            child: Text(_isArabic ? 'تأكيد الشحن' : 'Mark as delivered'),
+          ),
+        ],
+        if (status == 'delivered' && isBuyer) ...[
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => _setStatus(order['id'] as String, 'completed', 'delivered'),
+            child: Text(_isArabic ? 'تأكيد الاستلام وإكمال الطلب' : 'Confirm receipt and complete'),
           ),
         ],
       ],
