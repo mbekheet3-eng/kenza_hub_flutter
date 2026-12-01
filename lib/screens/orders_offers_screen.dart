@@ -117,8 +117,8 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           '_kind': 'bundle',
           'products': {
             'title': Localizations.localeOf(context).languageCode == 'ar'
-                ? 'طلب مجموعة (\${(row['bundle_order_items'] as List? ?? const []).length} منتجات)'
-                : 'Bundle order (\${(row['bundle_order_items'] as List? ?? const []).length} products)',
+                ? 'طلب مجموعة (${(row['bundle_order_items'] as List? ?? const []).length} منتجات)'
+                : 'Bundle order (${(row['bundle_order_items'] as List? ?? const []).length} products)',
             'product_images': const [],
           },
         },
