@@ -163,7 +163,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
         ),
       );
       controller.dispose();
-      if (note == null || note!.trim().length < 8) return;
+      if (note == null || note.trim().length < 8) return;
     }
     try {
       await Supabase.instance.client.rpc('cancel_accepted_bundle_order', params: {
