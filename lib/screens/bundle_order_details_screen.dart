@@ -29,7 +29,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
   Future<Map<String, dynamic>?> _loadOrder() async {
     return Supabase.instance.client
         .from('bundle_orders')
-        .select('id,buyer_id,seller_id,status,subtotal,discount_percent,discount_amount,total_price,currency,total_pieces,created_at,expires_at,hold_expires_at,cancellation_reason,delivery_address,bundle_order_items(id,product_id,variant_id,quantity,unit_price,line_total,products(title))')
+        .select('id,buyer_id,seller_id,status,subtotal,discount_percent,discount_amount,total_price,currency,total_pieces,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,cancellation_reason,cancellation_note,delivery_address,bundle_order_items(id,product_id,variant_id,quantity,unit_price,line_total,products(title))')
         .eq('id', widget.bundleOrderId)
         .maybeSingle();
   }
@@ -88,6 +88,96 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
     );
   }
 
+
+
+  Future<void> _requestPostponement(Map<String, dynamic> order) async {
+    final hold = DateTime.tryParse(order['hold_expires_at']?.toString() ?? '');
+    if (hold == null) return;
+    final hours = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isArabic ? 'طلب تأجيل' : 'Request more time'),
+        content: Text(_isArabic ? 'اختر مدة التمديد بعد موعد الحجز الحالي.' : 'Choose an extension after the current hold deadline.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_isArabic ? 'إلغاء' : 'Cancel')),
+          for (final value in [24, 48, 72])
+            TextButton(onPressed: () => Navigator.pop(dialogContext, value), child: Text('$value')),
+        ],
+      ),
+    );
+    if (hours == null) return;
+    try {
+      await Supabase.instance.client.rpc('request_bundle_order_postponement', params: {
+        'p_bundle_order_id': order['id'],
+        'p_requested_until': hold.add(Duration(hours: hours)).toUtc().toIso8601String(),
+      });
+      if (!mounted) return;
+      setState(() => _order = _loadOrder());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _respondPostponement(String id, bool approve) async {
+    try {
+      await Supabase.instance.client.rpc('respond_bundle_order_postponement', params: {
+        'p_bundle_order_id': id,
+        'p_approve': approve,
+      });
+      if (!mounted) return;
+      setState(() => _order = _loadOrder());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _cancelAccepted(Map<String, dynamic> order, {required bool sellerSide}) async {
+    String reason = 'buyer_request';
+    String? note;
+    if (sellerSide) {
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_isArabic ? 'سبب إلغاء الطلب' : 'Cancellation reason'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(title: Text(_isArabic ? 'المنتج تالف' : 'Item damaged'), onTap: () => Navigator.pop(dialogContext, 'item_damaged')),
+            ListTile(title: Text(_isArabic ? 'المنتج غير موجود' : 'Item missing'), onTap: () => Navigator.pop(dialogContext, 'item_missing')),
+            ListTile(title: Text(_isArabic ? 'خطأ في المخزون' : 'Stock error'), onTap: () => Navigator.pop(dialogContext, 'stock_error')),
+          ]),
+        ),
+      );
+      if (selected == null) return;
+      reason = selected;
+      final controller = TextEditingController();
+      note = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_isArabic ? 'وضح السبب' : 'Explain the reason'),
+          content: TextField(controller: controller, minLines: 2, maxLines: 4),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_isArabic ? 'رجوع' : 'Back')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: Text(_isArabic ? 'تأكيد' : 'Confirm')),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (note == null || note!.trim().length < 8) return;
+    }
+    try {
+      await Supabase.instance.client.rpc('cancel_accepted_bundle_order', params: {
+        'p_bundle_order_id': order['id'],
+        'p_reason': reason,
+        'p_note': note,
+      });
+      if (!mounted) return;
+      setState(() => _order = _loadOrder());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
 
   Future<void> _setStatus(String id, String status, String expectedStatus) async {
     try {
@@ -264,9 +354,41 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
         ],
         if (status == 'accepted' && !isBuyer) ...[
           const SizedBox(height: 16),
+          if (order['postponement_requested_until'] != null) ...[
+            Text(_isArabic ? 'المشتري طلب تأجيل الموعد إلى: ${_date(order['postponement_requested_until'])}' : 'Buyer requested an extension until: \${_date(order['postponement_requested_until'])}'),
+            Row(children: [
+              Expanded(child: TextButton(
+                onPressed: () => _respondPostponement(order['id'] as String, true),
+                child: Text(_isArabic ? 'موافقة على التأجيل' : 'Approve delay'),
+              )),
+              Expanded(child: TextButton(
+                onPressed: () => _respondPostponement(order['id'] as String, false),
+                child: Text(_isArabic ? 'رفض التأجيل' : 'Decline delay'),
+              )),
+            ]),
+          ],
           FilledButton(
             onPressed: () => _setStatus(order['id'] as String, 'delivered', 'accepted'),
             child: Text(_isArabic ? 'تأكيد الشحن' : 'Mark as delivered'),
+          ),
+          OutlinedButton(
+            onPressed: () => _cancelAccepted(order, sellerSide: true),
+            child: Text(_isArabic ? 'إلغاء لسبب حقيقي' : 'Cancel for valid reason'),
+          ),
+        ],
+        if (status == 'accepted' && isBuyer) ...[
+          const SizedBox(height: 16),
+          if (order['postponement_requested_at'] != null)
+            Text(_isArabic ? 'طلب التأجيل في انتظار رد البائع.' : 'Your extension request is awaiting the seller.'),
+          if (order['postponement_requested_at'] == null &&
+              ((order['postponement_extension_count'] as num?)?.toInt() ?? 0) < 1)
+            OutlinedButton(
+              onPressed: () => _requestPostponement(order),
+              child: Text(_isArabic ? 'طلب تأجيل' : 'Request delay'),
+            ),
+          OutlinedButton(
+            onPressed: () => _cancelAccepted(order, sellerSide: false),
+            child: Text(_isArabic ? 'إلغاء الطلب' : 'Cancel order'),
           ),
         ],
         if (status == 'delivered' && isBuyer) ...[
