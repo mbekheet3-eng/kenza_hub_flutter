@@ -104,6 +104,22 @@ Deno.serve(async (req: Request) => {
       return json({ error_code: "bundle_product_unavailable" }, 409);
     }
 
+    // A bundle is opt-in: the seller must have at least one active tier.
+    // Enforce this server-side as well as hiding the buyer CTA in the app.
+    const { data: activeTiers, error: tiersError } = await admin
+      .from("seller_bundle_tiers")
+      .select("id")
+      .eq("seller_id", sellerId)
+      .eq("is_active", true)
+      .limit(1);
+    if (tiersError) {
+      console.error("Bundle tier lookup failed", tiersError.message);
+      return json({ error_code: "bundle_settings_unavailable" }, 503);
+    }
+    if (!activeTiers || activeTiers.length === 0) {
+      return json({ error_code: "bundle_not_enabled_by_seller" }, 409);
+    }
+
     const { data: areaRows, error: areaError } = await admin.rpc(
       "get_service_area_route_input",
       { p_service_area_id: serviceAreaId },
