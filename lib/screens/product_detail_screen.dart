@@ -366,6 +366,135 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+
+  Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
+    final rows = await Supabase.instance.client.from('seller_bundle_tiers')
+        .select('id,min_items,discount_percent')
+        .eq('seller_id', sellerId).eq('is_active', true).order('min_items');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _manageBundleTiers(Product product) async {
+    if (!await _ensureLogin() || !mounted) return;
+    final client = Supabase.instance.client;
+    final language = Localizations.localeOf(context).languageCode;
+    final minController = TextEditingController(text: '2');
+    final discountController = TextEditingController(text: '5');
+    var tiers = await _activeBundleTiers(product.ownerId);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(language == 'ar' ? 'إعداد خصم الشراء الجماعي' : 'Bundle discount settings'),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(language == 'ar'
+                    ? 'الميزة اختيارية. أضف شرائح الخصم التي تناسب منتجاتك.'
+                    : 'This is optional. Add discount tiers for your products.'),
+                const SizedBox(height: 8),
+                ...tiers.map((tier) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('\${tier['min_items']} \${language == 'ar' ? 'قطع فأكثر' : 'items or more'}'),
+                  subtitle: Text('\${tier['discount_percent']}% \${language == 'ar' ? 'خصم' : 'discount'}'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      await client.from('seller_bundle_tiers')
+                          .update({'is_active': false}).eq('id', tier['id']);
+                      final refreshed = await _activeBundleTiers(product.ownerId);
+                      if (dialogContext.mounted) setDialogState(() => tiers = refreshed);
+                    },
+                  ),
+                )),
+                TextField(
+                  controller: minController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: language == 'ar' ? 'الحد الأدنى للقطع (2–99)' : 'Minimum items (2–99)'),
+                ),
+                TextField(
+                  controller: discountController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: language == 'ar' ? 'نسبة الخصم (حتى 50%)' : 'Discount (up to 50%)'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: Text(language == 'ar' ? 'إغلاق' : 'Close')),
+            FilledButton(
+              onPressed: tiers.length >= 5 ? null : () async {
+                final minimum = int.tryParse(minController.text.trim());
+                final discount = double.tryParse(discountController.text.trim());
+                if (minimum == null || minimum < 2 || minimum > 99 ||
+                    discount == null || discount <= 0 || discount > 50) return;
+                try {
+                  await client.from('seller_bundle_tiers').upsert({
+                    'seller_id': product.ownerId,
+                    'min_items': minimum,
+                    'discount_percent': discount,
+                    'is_active': true,
+                  }, onConflict: 'seller_id,min_items');
+                  final refreshed = await _activeBundleTiers(product.ownerId);
+                  if (dialogContext.mounted) setDialogState(() => tiers = refreshed);
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text(error.toString())),
+                    );
+                  }
+                }
+              },
+              child: Text(language == 'ar' ? 'حفظ الشريحة' : 'Save tier'),
+            ),
+          ],
+        ),
+      ),
+    );
+    minController.dispose();
+    discountController.dispose();
+  }
+
+  Future<void> _startBundleOrder(Product product) async {
+    if (!await _ensureLogin() || !mounted) return;
+    final items = await showDialog<List<Map<String, dynamic>>>(
+      context: context,
+      builder: (_) => _BundleProductPickerDialog(
+        sellerId: product.ownerId,
+        initialProductId: product.id,
+      ),
+    );
+    if (items == null || !mounted) return;
+    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+    );
+    if (delivery == null || !mounted) return;
+    try {
+      await _transactionService.createBundleOrder(
+        sellerId: product.ownerId,
+        items: items,
+        serviceAreaId: delivery['service_area_id'] as String,
+        deliveryAddress: delivery['address'] as String,
+        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(Localizations.localeOf(context).languageCode == 'ar'
+              ? 'تم إرسال طلب المجموعة للبائع.' : 'Bundle request sent to the seller.'),
+        ));
+        _reload();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
   Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
@@ -912,32 +1041,34 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ],
 
-                    // Shop bundles: hidden until the bundles backend exists.
+                    // Optional bundles: sellers configure tiers; buyers order
+                    // multiple published products from the same seller.
                     if (FeatureFlags.bundlesEnabled) ...[
                       const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _l10n.bundlesTitle,
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(_l10n.bundlesSubtitle),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          FilledButton(
-                            // Disabled until the bundles backend exists.
-                            onPressed: null,
-                            child: Text(_l10n.createBundleLabel),
-                          ),
-                        ],
-                      ),
+                      if (isOwner)
+                        OutlinedButton.icon(
+                          onPressed: () => _manageBundleTiers(product),
+                          icon: const Icon(Icons.tune),
+                          label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'إعداد خصم الشراء الجماعي' : 'Set bundle discounts'),
+                        )
+                      else
+                        FutureBuilder<List<Map<String, dynamic>>>(
+                          future: _activeBundleTiers(product.ownerId),
+                          builder: (context, tierSnapshot) {
+                            final tiers = tierSnapshot.data ?? const [];
+                            if (tierSnapshot.connectionState == ConnectionState.waiting ||
+                                tierSnapshot.hasError || tiers.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return OutlinedButton.icon(
+                              onPressed: () => _startBundleOrder(product),
+                              icon: const Icon(Icons.groups_outlined),
+                              label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                                  ? 'اطلب ضمن مجموعة' : 'Order as a bundle'),
+                            );
+                          },
+                        ),
                     ],
 
                     _RelatedItemsSection(product: product, service: _service),
@@ -1294,4 +1425,157 @@ class _RelatedItemsSectionState extends State<_RelatedItemsSection>
       },
     );
   }
+}
+
+
+class _BundleProductPickerDialog extends StatefulWidget {
+  const _BundleProductPickerDialog({required this.sellerId, required this.initialProductId});
+  final String sellerId;
+  final String initialProductId;
+
+  @override
+  State<_BundleProductPickerDialog> createState() => _BundleProductPickerDialogState();
+}
+
+class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> {
+  late final Future<List<Map<String, dynamic>>> _products;
+  final Map<String, bool> _selected = {};
+  final Map<String, String?> _variants = {};
+  final Map<String, int> _quantities = {};
+  bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
+
+  @override
+  void initState() {
+    super.initState();
+    _products = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final rows = await Supabase.instance.client.from('products')
+        .select('id,title,quantity,has_variants,product_variants(id,color,size,quantity)')
+        .eq('owner_id', widget.sellerId).eq('status', 'published')
+        .order('created_at', ascending: false).limit(100);
+    final products = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    for (final p in products) {
+      final id = p['id'] as String;
+      _selected[id] = id == widget.initialProductId;
+      _quantities[id] = 1;
+      final variants = (p['product_variants'] as List? ?? const [])
+          .map((v) => Map<String, dynamic>.from(v as Map))
+          .where((v) => ((v['quantity'] as num?)?.toInt() ?? 0) > 0).toList();
+      if (variants.isNotEmpty) _variants[id] = variants.first['id'] as String;
+    }
+    return products;
+  }
+
+  List<Map<String, dynamic>> _variantsFor(Map<String, dynamic> p) =>
+      (p['product_variants'] as List? ?? const [])
+          .map((v) => Map<String, dynamic>.from(v as Map))
+          .where((v) => ((v['quantity'] as num?)?.toInt() ?? 0) > 0).toList();
+
+  int _available(Map<String, dynamic> p) {
+    if (p['has_variants'] == true) {
+      final found = _variantsFor(p).where((v) => v['id'] == _variants[p['id']]).toList();
+      return found.isEmpty ? 0 : (found.first['quantity'] as num).toInt();
+    }
+    return (p['quantity'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_ar ? 'اختيار منتجات المجموعة' : 'Choose bundle products'),
+    content: SizedBox(
+      width: 420,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _products,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.hasError) return Text(_ar ? 'تعذر تحميل المنتجات.' : 'Could not load products.');
+          final products = snapshot.data ?? const [];
+          if (products.length < 2) return Text(_ar
+              ? 'يحتاج الباندل إلى منتجين متاحين على الأقل من نفس البائع.'
+              : 'A bundle needs at least two available products from this seller.');
+          return SizedBox(
+            height: 360,
+            child: ListView(children: products.map((p) {
+              final id = p['id'] as String;
+              final variants = _variantsFor(p);
+              final selected = _selected[id] == true;
+              final available = _available(p);
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Column(children: [
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: selected,
+                      onChanged: available == 0 ? null : (v) => setState(() => _selected[id] = v == true),
+                      title: Text(p['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('\${_ar ? 'المتاح' : 'Available'}: $available'),
+                    ),
+                    if (selected && p['has_variants'] == true && variants.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        value: _variants[id],
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: _ar ? 'اللون / المقاس' : 'Color / size'),
+                        items: variants.map((v) {
+                          final label = [v['color']?.toString(), v['size']?.toString()]
+                              .where((x) => x != null && x.isNotEmpty).join(' / ');
+                          return DropdownMenuItem<String>(
+                            value: v['id'] as String,
+                            child: Text(label.isEmpty ? (_ar ? 'اختيار' : 'Option') : label),
+                          );
+                        }).toList(),
+                        onChanged: (v) => setState(() { _variants[id] = v; _quantities[id] = 1; }),
+                      ),
+                    if (selected)
+                      Row(children: [
+                        Text(_ar ? 'الكمية' : 'Quantity'),
+                        const Spacer(),
+                        DropdownButton<int>(
+                          value: (_quantities[id] ?? 1).clamp(1, available.clamp(1, 99)),
+                          items: List.generate(available.clamp(0, 99), (i) => i + 1)
+                              .map((q) => DropdownMenuItem(value: q, child: Text('$q'))).toList(),
+                          onChanged: available == 0 ? null : (v) => setState(() => _quantities[id] = v ?? 1),
+                        ),
+                      ]),
+                  ]),
+                ),
+              );
+            }).toList()),
+          );
+        },
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(_ar ? 'إلغاء' : 'Cancel')),
+      FilledButton(
+        onPressed: () async {
+          final products = await _products;
+          final chosen = products.where((p) => _selected[p['id']] == true).toList();
+          if (chosen.length < 2) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(_ar ? 'اختر منتجين على الأقل.' : 'Select at least two products.'),
+            ));
+            return;
+          }
+          final items = <Map<String, dynamic>>[];
+          for (final p in chosen) {
+            final id = p['id'] as String;
+            if (p['has_variants'] == true && _variants[id] == null) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(_ar ? 'اختر اللون أو المقاس لكل منتج.' : 'Choose a variant for each selected product.'),
+              ));
+              return;
+            }
+            items.add({'product_id': id, 'variant_id': _variants[id], 'quantity': _quantities[id] ?? 1});
+          }
+          if (mounted) Navigator.pop(context, items);
+        },
+        child: Text(_ar ? 'متابعة' : 'Continue'),
+      ),
+    ],
+  );
 }
