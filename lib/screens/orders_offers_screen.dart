@@ -19,7 +19,11 @@ import '../utils/price_format.dart';
 /// MessagesInboxScreen; only the presentation (cards with product thumbnails)
 /// is new.
 class OrdersOffersScreen extends StatefulWidget {
-  const OrdersOffersScreen({super.key});
+  const OrdersOffersScreen({super.key, this.initialTab = 0});
+
+  /// The tab to open on: 0 = واردة (received), 1 = صادرة (sent).
+  /// Used when a notification deep-links to a specific order or offer.
+  final int initialTab;
 
   @override
   State<OrdersOffersScreen> createState() => _OrdersOffersScreenState();
@@ -36,7 +40,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 1),
+    );
     _reload();
   }
 

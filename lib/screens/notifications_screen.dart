@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import '../services/notification_service.dart';
 import 'main_navigation_screen.dart';
 import 'bundle_order_details_screen.dart';
+import 'orders_offers_screen.dart';
 
 /// The notifications list, shared by the standalone [NotificationsScreen]
 /// route and the الإشعارات tab of the Messages screen.
@@ -235,6 +236,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           : <String, dynamic>{};
       final bundleOrderId = data['bundle_order_id']?.toString();
       final conversationId = data['conversation_id']?.toString();
+      final orderId = data['order_id']?.toString();
+      final offerId = data['offer_id']?.toString();
       // Close the app-level notifications route before opening the target.
       final rootNavigator = Navigator.of(context, rootNavigator: true);
       rootNavigator.pop();
@@ -242,6 +245,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         await rootNavigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => BundleOrderDetailsScreen(bundleOrderId: bundleOrderId),
+          ),
+        );
+        return;
+      }
+      if ((orderId != null && orderId.isNotEmpty) ||
+          (offerId != null && offerId.isNotEmpty)) {
+        // Single orders and offers carry their id in the notification
+        // payload; open the orders & offers screen on the tab that holds
+        // the row, where the accept / reject actions already live.
+        // New orders and offers go to the seller (واردة); status updates
+        // go to the buyer (صادرة).
+        final type = row['type']?.toString();
+        final initialTab =
+            (type == 'new_order' || type == 'new_offer') ? 0 : 1;
+        await rootNavigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => OrdersOffersScreen(initialTab: initialTab),
           ),
         );
         return;
