@@ -222,7 +222,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                           ? SliverFillRemaining(hasScrollBody: false, child: Center(child: Text(strings.noPublishedProducts)))
                           : SliverGrid(
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.55,
+                                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 16, childAspectRatio: 0.50,
                               ),
                               delegate: SliverChildBuilderDelegate((context, index) {
                                 final product = _products[index];
