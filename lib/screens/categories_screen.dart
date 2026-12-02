@@ -58,6 +58,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Category> _categories = [];
   bool _loading = true;
   String? _error;
+  Map<String, int>? _storeCounts;
 
   @override
   void initState() {
@@ -72,8 +73,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
+      Map<String, int>? storeCounts;
+      try {
+        storeCounts = await _service.getActiveStoreCountsByType();
+      } catch (_) {
+        storeCounts = null;
+      }
       if (!mounted) return;
-      setState(() => _categories = categories);
+      setState(() {
+        _categories = categories;
+        _storeCounts = storeCounts;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -164,6 +174,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
+  List<({String imageAsset, String title, String storeType})>
+      _storeCardConfigs(String languageCode) => [
+            (imageAsset: 'assets/icons/1000206209.png', title: _storeName('wekala', languageCode), storeType: 'wekala_markets'),
+            (imageAsset: 'assets/icons/1000206206.png', title: _storeName('social', languageCode), storeType: 'social_stores'),
+            (imageAsset: 'assets/icons/1000206208.png', title: _storeName('stock', languageCode), storeType: 'kenza_stock'),
+            (imageAsset: 'assets/icons/1000206207.png', title: _storeName('local', languageCode), storeType: 'local_brands'),
+          ];
+
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
@@ -175,6 +193,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final discoverCategories = _discoverCategoryOrder
         .map((slug) => categoriesBySlug[slug])
         .whereType<Category>()
+        .toList();
+    final storeCards = _storeCardConfigs(languageCode)
+        .where((card) => _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
+        .map((card) => _DiscoverStoreCard(
+              imageAsset: card.imageAsset,
+              title: card.title,
+              onTap: () => _openStoreDirectory(storeType: card.storeType, title: card.title),
+            ))
         .toList();
 
     return Scaffold(
@@ -248,52 +274,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           ),
                         ),
                       ),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                        sliver: SliverGrid(
-                          delegate: SliverChildListDelegate([
-                            _DiscoverStoreCard(
-                              imageAsset: 'assets/icons/1000206209.png',
-                              title: _storeName('wekala', languageCode),
-                              onTap: () => _openStoreDirectory(
-                                storeType: 'wekala_markets',
-                                title: _storeName('wekala', languageCode),
-                              ),
+                      if (storeCards.isNotEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                          sliver: SliverGrid(
+                            delegate: SliverChildListDelegate(storeCards),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 10,
+                              mainAxisSpacing: 10,
+                              childAspectRatio: 1.05,
                             ),
-                            _DiscoverStoreCard(
-                              imageAsset: 'assets/icons/1000206206.png',
-                              title: _storeName('social', languageCode),
-                              onTap: () => _openStoreDirectory(
-                                storeType: 'social_stores',
-                                title: _storeName('social', languageCode),
-                              ),
-                            ),
-                            _DiscoverStoreCard(
-                              imageAsset: 'assets/icons/1000206208.png',
-                              title: _storeName('stock', languageCode),
-                              onTap: () => _openStoreDirectory(
-                                storeType: 'kenza_stock',
-                                title: _storeName('stock', languageCode),
-                              ),
-                            ),
-                            _DiscoverStoreCard(
-                              imageAsset: 'assets/icons/1000206207.png',
-                              title: _storeName('local', languageCode),
-                              onTap: () => _openStoreDirectory(
-                                storeType: 'local_brands',
-                                title: _storeName('local', languageCode),
-                              ),
-                            ),
-                          ]),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            childAspectRatio: 1.05,
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -342,12 +336,14 @@ class _DiscoverCategoryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 9),
-              Text(
-                category.nameFor(languageCode),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  category.nameFor(languageCode),
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
