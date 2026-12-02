@@ -176,7 +176,8 @@ Deno.serve(async (request: Request) => {
             responseMimeType: "application/json",
             maxOutputTokens: 800,
             thinkingConfig: {
-              thinkingLevel: "minimal",
+              // LOW is supported across the Gemini models used by Kenza.
+              thinkingLevel: "low",
             },
           },
         }),
