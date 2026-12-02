@@ -823,5 +823,21 @@
   "proSellerRequestSent": "Your upgrade request was sent to the administration",
   "proSellerRequestFailed": "Could not submit the upgrade request",
   "noPendingProSellerRequests": "There are no pending upgrade requests",
-  "orContinueWith": "Or continue with"
+  "orContinueWith": "Or continue with",
+  "messageDetailsTitle": "Message details",
+  "timeJustNow": "Just now",
+  "timeLabel": "Time",
+  "timeOneMinuteAgo": "1 minute ago",
+  "timeTwoMinutesAgo": "2 minutes ago",
+  "timeMinutesAgo": "{count} minutes ago",
+  "timeMinutesAgoMany": "{count} minutes ago",
+  "timeOneHourAgo": "1 hour ago",
+  "timeTwoHoursAgo": "2 hours ago",
+  "timeHoursAgo": "{count} hours ago",
+  "timeHoursAgoMany": "{count} hours ago",
+  "timeOneDayAgo": "1 day ago",
+  "timeTwoDaysAgo": "2 days ago",
+  "timeDaysAgo": "{count} days ago",
+  "timeDaysAgoMany": "{count} days ago",
+  "timeLongAgo": "More than a month ago"
 }

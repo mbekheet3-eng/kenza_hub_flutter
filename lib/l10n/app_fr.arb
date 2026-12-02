@@ -823,5 +823,21 @@
   "proSellerRequestSent": "Votre demande a été envoyée à l’administration",
   "proSellerRequestFailed": "Impossible d’envoyer la demande",
   "noPendingProSellerRequests": "Aucune demande de mise à niveau en attente",
-  "orContinueWith": "Ou continuer avec"
+  "orContinueWith": "Ou continuer avec",
+  "messageDetailsTitle": "Détails du message",
+  "timeJustNow": "À l'instant",
+  "timeLabel": "Heure",
+  "timeOneMinuteAgo": "il y a 1 minute",
+  "timeTwoMinutesAgo": "il y a 2 minutes",
+  "timeMinutesAgo": "il y a {count} minutes",
+  "timeMinutesAgoMany": "il y a {count} minutes",
+  "timeOneHourAgo": "il y a 1 heure",
+  "timeTwoHoursAgo": "il y a 2 heures",
+  "timeHoursAgo": "il y a {count} heures",
+  "timeHoursAgoMany": "il y a {count} heures",
+  "timeOneDayAgo": "il y a 1 jour",
+  "timeTwoDaysAgo": "il y a 2 jours",
+  "timeDaysAgo": "il y a {count} jours",
+  "timeDaysAgoMany": "il y a {count} jours",
+  "timeLongAgo": "Il y a plus d'un mois"
 }
