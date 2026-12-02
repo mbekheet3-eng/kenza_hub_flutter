@@ -862,5 +862,21 @@
   "ordersAndOffersTitle": "طلباتي وعروضي",
   "ordersIncomingTab": "واردة",
   "ordersOutgoingTab": "صادرة",
-  "ordersAndOffersSubtitle": "طلباتك وعروضك الواردة والصادرة"
+  "ordersAndOffersSubtitle": "طلباتك وعروضك الواردة والصادرة",
+  "messageDetailsTitle": "تفاصيل الرسالة",
+  "timeJustNow": "الآن",
+  "timeLabel": "الوقت",
+  "timeOneMinuteAgo": "منذ دقيقة",
+  "timeTwoMinutesAgo": "منذ دقيقتين",
+  "timeMinutesAgo": "منذ {count} دقائق",
+  "timeMinutesAgoMany": "منذ {count} دقيقة",
+  "timeOneHourAgo": "منذ ساعة",
+  "timeTwoHoursAgo": "منذ ساعتين",
+  "timeHoursAgo": "منذ {count} ساعات",
+  "timeHoursAgoMany": "منذ {count} ساعة",
+  "timeOneDayAgo": "منذ يوم",
+  "timeTwoDaysAgo": "منذ يومين",
+  "timeDaysAgo": "منذ {count} أيام",
+  "timeDaysAgoMany": "منذ {count} يومًا",
+  "timeLongAgo": "منذ أكثر من شهر"
 }
