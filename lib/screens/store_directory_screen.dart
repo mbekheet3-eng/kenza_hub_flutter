@@ -257,7 +257,7 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.55,
+                    childAspectRatio: 0.50,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
