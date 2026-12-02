@@ -18,6 +18,28 @@ class MarketplaceTransactionService {
     return id;
   }
 
+  /// Maps gateway-level routing failures (for example HTTP 502) to the
+  /// same safe message used for explicit routing error codes.
+  Future<FunctionResponse> _invokeFunction(
+    String name, {
+    required Map<String, dynamic> body,
+    required String routingMessage,
+  }) async {
+    try {
+      return await _client.functions.invoke(name, body: body);
+    } on FunctionsHttpException catch (e) {
+      final code = e.details is Map
+          ? (e.details as Map)['error_code']?.toString()
+          : null;
+      if (e.status == 502 ||
+          code == 'routing_temporarily_unavailable' ||
+          code == 'routing_quota_exceeded') {
+        throw Exception(routingMessage);
+      }
+      rethrow;
+    }
+  }
+
   /// Checks driving-road distance from an operational area center to the
   /// buyer's delivery point. The center is resolved server-side.
   Future<Map<String, dynamic>> checkDeliveryDistance({
@@ -60,12 +82,18 @@ class MarketplaceTransactionService {
         ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
         : 'You already have a pending offer for this product.');
     if (price <= 0) throw Exception(strings.priceMustBePositive);
-    final response = await _client.functions.invoke('create-delivery-order', body: {
-      'product_id': productId, 'variant_id': variantId, 'quantity': quantity,
-      'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
-      'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
-      'delivery_longitude': deliveryLongitude,
-    });
+    final response = await _invokeFunction(
+      'create-delivery-order',
+      body: {
+        'product_id': productId, 'variant_id': variantId, 'quantity': quantity,
+        'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
+        'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
+        'delivery_longitude': deliveryLongitude,
+      },
+      routingMessage: AppLocale.notifier.value.languageCode == 'ar'
+          ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
+          : 'Road distance could not be verified. The order was not submitted.',
+    );
     final data = response.data;
     if (response.status < 200 || response.status >= 300 || data is! Map || data['success'] != true) {
       final code = data is Map ? data['error_code']?.toString() : null;
