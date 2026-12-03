@@ -20,6 +20,7 @@ import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'delivery_address_screen.dart';
+import 'checkout_review_screen.dart';
 import 'seller_profile_screen.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -325,18 +326,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
     if (delivery == null || !mounted) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.confirmPurchaseTitle),
-        content: Text(_l10n.purchaseConfirmMessage),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
-        ],
+    final language = Localizations.localeOf(context).languageCode;
+    final selectedVariant = product.hasVariants
+        ? product.variants.where((item) => item.id == variantId).firstOrNull
+        : null;
+    final variantParts = <String>[
+      if (selectedVariant?.colorLabel(language).trim().isNotEmpty == true)
+        selectedVariant!.colorLabel(language),
+      if (selectedVariant?.size?.trim().isNotEmpty == true)
+        selectedVariant!.size!.trim(),
+    ];
+    final confirmed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CheckoutReviewScreen(
+          productTitle: product.title,
+          unitPrice: product.price,
+          quantity: quantity,
+          variantLabel: variantParts.join(' / '),
+          delivery: delivery,
+        ),
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     try {
       await _transactionService.createOrder(
         productId: product.id,
