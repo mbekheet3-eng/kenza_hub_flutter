@@ -15,7 +15,23 @@ class TransactionDetailsScreen extends StatelessWidget {
   final bool isOffer;
   final String currentUserId;
 
+  bool _isFrench(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'fr';
+
   String _status(BuildContext context, String value) {
+    if (_isFrench(context)) {
+      const frenchStatuses = {
+        'pending': 'En attente',
+        'accepted': 'Acceptée',
+        'rejected': 'Refusée',
+        'cancelled': 'Annulée',
+        'delivered': 'Livrée',
+        'completed': 'Terminée',
+        'expired': 'Expirée',
+      };
+      return frenchStatuses[value] ?? value;
+    }
+
     final strings = AppStrings.of(context)!;
     switch (value) {
       case 'pending':
@@ -46,18 +62,39 @@ class TransactionDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final language = Localizations.localeOf(context).languageCode;
+    final isArabic = language == 'ar';
+    final isFrench = language == 'fr';
     final isBuyer = transaction['buyer_id'] == currentUserId;
     final product = transaction['products'];
     final productTitle = product is Map && product['title'] is String
         ? product['title'] as String
-        : (isArabic ? 'منتج' : 'Product');
+        : (isArabic ? 'منتج' : (isFrench ? 'Produit' : 'Product'));
     final price = transaction[isOffer ? 'offered_price' : 'agreed_price'];
     final priceText = price is num ? formatPrice(price.toDouble()) : '—';
     final status = transaction['status']?.toString() ?? '';
     final title = isOffer
-        ? (isArabic ? 'تفاصيل العرض' : 'Offer details')
-        : (isArabic ? 'تفاصيل الطلب' : 'Order details');
+        ? (isArabic
+            ? 'تفاصيل العرض'
+            : (isFrench ? 'Détails de l’offre' : 'Offer details'))
+        : (isArabic
+            ? 'تفاصيل الطلب'
+            : (isFrench ? 'Détails de la commande' : 'Order details'));
+    final priceLabel = isArabic ? 'السعر' : (isFrench ? 'Prix' : 'Price');
+    final statusLabel = isArabic ? 'الحالة' : (isFrench ? 'Statut' : 'Status');
+    final roleLabel = isArabic ? 'دورك' : (isFrench ? 'Votre rôle' : 'Your role');
+    final roleValue = isBuyer
+        ? (isArabic ? 'المشتري' : (isFrench ? 'Acheteur' : 'Buyer'))
+        : (isArabic ? 'البائع' : (isFrench ? 'Vendeur' : 'Seller'));
+    final createdLabel = isArabic
+        ? 'تاريخ الإنشاء'
+        : (isFrench ? 'Créée' : 'Created');
+    final updatedLabel = isArabic
+        ? 'آخر تحديث'
+        : (isFrench ? 'Dernière mise à jour' : 'Last updated');
+    final offerMessageLabel = isArabic
+        ? 'رسالة العرض'
+        : (isFrench ? 'Message de l’offre' : 'Offer message');
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -67,25 +104,42 @@ class TransactionDetailsScreen extends StatelessWidget {
           Center(
             child: CircleAvatar(
               radius: 30,
-              child: Icon(isOffer ? Icons.local_offer_outlined : Icons.shopping_bag_outlined, size: 30),
+              child: Icon(
+                isOffer ? Icons.local_offer_outlined : Icons.shopping_bag_outlined,
+                size: 30,
+              ),
             ),
           ),
           const SizedBox(height: 18),
-          Text(productTitle, textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            productTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 24),
-          _detailRow(context, isArabic ? 'السعر' : 'Price', priceText),
-          _detailRow(context, isArabic ? 'الحالة' : 'Status', _status(context, status)),
-          _detailRow(context, isArabic ? 'دورك' : 'Your role', isBuyer
-              ? (isArabic ? 'المشتري' : 'Buyer')
-              : (isArabic ? 'البائع' : 'Seller')),
-          _detailRow(context, isArabic ? 'تاريخ الإنشاء' : 'Created', _date(transaction['created_at'])),
+          _detailRow(context, priceLabel, priceText),
+          _detailRow(context, statusLabel, _status(context, status)),
+          _detailRow(context, roleLabel, roleValue),
+          _detailRow(context, createdLabel, _date(transaction['created_at'])),
           if (transaction['updated_at'] != null)
-            _detailRow(context, isArabic ? 'آخر تحديث' : 'Last updated', _date(transaction['updated_at'])),
-          if (isOffer && (transaction['message']?.toString().trim().isNotEmpty ?? false)) ...[
+            _detailRow(
+              context,
+              updatedLabel,
+              _date(transaction['updated_at']),
+            ),
+          if (isOffer &&
+              (transaction['message']?.toString().trim().isNotEmpty ?? false)) ...[
             const SizedBox(height: 18),
-            Text(isArabic ? 'رسالة العرض' : 'Offer message',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              offerMessageLabel,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             DecoratedBox(
               decoration: BoxDecoration(
@@ -108,10 +162,20 @@ class TransactionDetailsScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
+          Expanded(
+            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          ),
           const SizedBox(width: 12),
-          Flexible(child: Text(value, textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600))),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
