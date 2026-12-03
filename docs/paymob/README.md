@@ -4,7 +4,7 @@
 
 - `supabase/migrations/20261203050000_create_paymob_payments.sql` — v2.3 main-project candidate. This is the only executable migration in this set.
 - Original v2.2 source — preserved verbatim in the separate archive PR #42; historical reference only.
-- Test pack v2.5 — retained as a TEST-only test plan; not executed by this review.
+- Test pack v2.5 — accompanying TEST-only test-plan artifact supplied with this review; it is not committed in this PR and was not executed.
 
 ## What was checked (2026-12-03)
 
