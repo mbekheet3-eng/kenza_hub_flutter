@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kenza_hub_marketplace/l10n/kenza_localizations.dart';
 import 'package:kenza_hub_marketplace/screens/checkout_review_screen.dart';
 
 void main() {
@@ -8,6 +9,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
+        localizationsDelegates: KenzaLocalizations.delegates,
         home: const CheckoutReviewScreen(
           productTitle: 'جاكيت شتوي',
           unitPrice: 50,
