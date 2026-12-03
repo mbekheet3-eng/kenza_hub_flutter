@@ -210,6 +210,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       fields.add(
         DropdownButtonFormField<String>(
           key: ValueKey('category-level-$depth-${parentId ?? 'root'}'),
+          // isExpanded: the button sizes itself to its widest menu item by
+          // default (IndexedStack), so one long category name overflowed
+          // the field to the right by 15px. Expanded, it takes the field
+          // width and long names ellipsize instead.
+          isExpanded: true,
           initialValue: selectedId,
           decoration: InputDecoration(
             labelText: AppStrings.of(context)!.categoryFieldLabel,
@@ -217,7 +222,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           items: options
               .map((category) => DropdownMenuItem(
                     value: category.id,
-                    child: Text(category.nameFor(languageCode)),
+                    child: Text(
+                      category.nameFor(languageCode),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ))
               .toList(),
           onChanged: _saving ? null : (value) => _selectCategory(depth, value),
