@@ -939,6 +939,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                               labelText: _variantText('المقاس', 'Size', 'Taille'),
                             ),
                             items: _variantSizeItems(row),
+                            validator: (value) => value == null || value.trim().isEmpty
+                                ? _variantText('اختر المقاس', 'Choose a size', 'Choisissez une taille')
+                                : null,
                             onChanged: _saving
                                 ? null
                                 : (value) => setState(() => row.size.text = value ?? ''),
@@ -1093,7 +1096,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final quantity = _hasVariants ? 1 : int.parse(_quantity.text.trim());
       final variants = _variantDrafts.map((row) => row.toVariant()).toList(growable: false);
       if (_hasVariants && variants.isEmpty) {
-        throw Exception('أضف تركيبة لون أو مقاس واحدة على الأقل');
+        throw Exception(_formText('أضف تركيبة لون أو مقاس واحدة على الأقل', 'Add at least one color or size combination', 'Ajoutez au moins une combinaison de couleur ou de taille'));
+      }
+      if (_hasVariants) {
+        final variantKeys = variants
+            .map((variant) => '${(variant.color ?? '').trim().toLowerCase()}|${(variant.size ?? '').trim().toLowerCase()}')
+            .toList(growable: false);
+        if (variantKeys.toSet().length != variantKeys.length) {
+          throw Exception(_formText('يوجد تكرار في تركيبات اللون والمقاس. احذف الصف المكرر أو عدّله.', 'Duplicate color and size combinations found. Remove or edit the duplicate row.', 'Combinaisons couleur/taille en double. Supprimez ou modifiez la ligne en double.'));
+        }
       }
       final size = _composedSize();
       final brand = _brand.text.trim();
