@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../l10n/app_strings.dart';
 
+import '../data/size_systems.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
@@ -36,6 +37,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _quantity = TextEditingController(text: '1');
   String? _condition;
   final _size = TextEditingController();
+  // Measurements suffix preserved from an edited listing (the text inside
+  // the "(...)" of a stored size), so re-saving never drops it. See
+  // _splitStoredSizeForSystem and _composedSize.
+  String? _legacySizeMeasurements;
   final _sizeLengthCm = TextEditingController();
   final _sizeWaistCm = TextEditingController();
   final _sizeChestCm = TextEditingController();
@@ -82,6 +87,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _location.text = product.location ?? '';
       _quantity.text = product.quantity.toString();
       _condition = product.condition;
+      // The stored size may carry a "(measurements)" suffix; it is split
+      // into base + measurements once the category path is known (see
+      // _splitStoredSizeForSystem in _loadCategories).
       _size.text = product.size ?? '';
       _brand.text = product.brand ?? '';
       _material.text = product.material ?? '';
@@ -154,6 +162,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _selectionPath
           ..clear()
           ..addAll(path.reversed);
+        _splitStoredSizeForSystem();
         _gender = gender;
         _isProSeller = isProSeller;
         _serviceAreas = serviceAreas;
@@ -806,24 +815,90 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return labels[value]![index];
   }
 
-  List<String> _suggestedSizes() {
-    final slug = _selectionPath.isEmpty ? '' : _selectionPath.last.slug;
-    if (slug.startsWith('shoes-kids')) {
-      return List.generate(16, (index) => '${20 + index}');
+  /// The size system of the selected leaf category, or `null` when the
+  /// category has no sizes (the size field stays free text there).
+  List<String>? get _currentSizeSystem {
+    if (_selectionPath.isEmpty) return null;
+    return SizeSystems.systemForSlug(_selectionPath.last.slug);
+  }
+
+  /// When editing a listing whose category has a size system, split the
+  /// stored size (`"M (الطول 70 سم...)"`) into its canonical base (shown in
+  /// the size dropdown) and the measurements suffix (preserved on save).
+  /// Categories without a system keep the stored text untouched.
+  void _splitStoredSizeForSystem() {
+    if (_currentSizeSystem == null) return;
+    final stored = _size.text;
+    if (stored.isEmpty) return;
+    _legacySizeMeasurements = SizeSystems.measurementsOf(stored);
+    _size.text = SizeSystems.baseOf(stored);
+  }
+
+  /// Dropdown items for the current size system. A stored value that is
+  /// not part of the system (old free-text size) is kept as a visible
+  /// "legacy" item instead of being dropped silently.
+  List<DropdownMenuItem<String>> _sizeDropdownItems() {
+    final system = _currentSizeSystem;
+    if (system == null) return const [];
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final items = system
+        .map((value) => DropdownMenuItem(
+              value: value,
+              child: Text(SizeSystems.labelFor(value, languageCode)),
+            ))
+        .toList();
+    final current = _size.text.trim();
+    if (current.isNotEmpty && !system.contains(current)) {
+      items.add(DropdownMenuItem(
+        value: current,
+        child: Text(_formText(
+          '$current (قيمة قديمة)',
+          '$current (old value)',
+          '$current (ancienne valeur)',
+        )),
+      ));
     }
-    if (slug.startsWith('shoes')) {
-      return List.generate(11, (index) => '${35 + index}');
+    return items;
+  }
+
+  /// The dropdown's selected value: the stored base, which is always one
+  /// of [_sizeDropdownItems] (canonical or legacy), or `null` when no size
+  /// is picked yet.
+  String? _sizeDropdownValue() {
+    final current = _size.text.trim();
+    return current.isEmpty ? null : current;
+  }
+
+  /// Variant-row equivalent of [_sizeDropdownItems] for a Pro seller's
+  /// size draft.
+  List<DropdownMenuItem<String>> _variantSizeItems(_VariantDraft row) {
+    final system = _currentSizeSystem;
+    if (system == null) return const [];
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final items = system
+        .map((value) => DropdownMenuItem(
+              value: value,
+              child: Text(SizeSystems.labelFor(value, languageCode)),
+            ))
+        .toList();
+    final current = row.size.text.trim();
+    if (current.isNotEmpty && !system.contains(current)) {
+      items.add(DropdownMenuItem(
+        value: current,
+        child: Text(_variantText(
+          '$current (قيمة قديمة)',
+          '$current (old value)',
+          '$current (ancienne valeur)',
+        )),
+      ));
     }
-    if (slug.startsWith('clothes-kids')) {
-      return [
-        '0-3 months','3-6 months','6-12 months','1-2 years',
-        '2-3 years','3-4 years','4-5 years','5-6 years','6-7 years','7-8 years',
-      ];
-    }
-    if (slug.startsWith('clothes')) {
-      return ['XS','S','M','L','XL','XXL','XXXL'];
-    }
-    return ['One size','Free size'];
+    return items;
+  }
+
+  /// Variant-row equivalent of [_sizeDropdownValue].
+  String? _variantSizeValue(_VariantDraft row) {
+    final current = row.size.text.trim();
+    return current.isEmpty ? null : current;
   }
 
   Widget _buildVariantEditor() {
@@ -856,10 +931,22 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       decoration: InputDecoration(labelText: _variantText('اللون','Color','Couleur'), hintText: _variantText('أسود','Black','Noir'), suffixIcon: PopupMenuButton<String>(icon: const Icon(Icons.palette_outlined), onSelected: (value) => setState(() => row.color.text = value), itemBuilder: (_) => ['black','white','blue','red','green','yellow','pink','brown','gray','beige'].map((value) => PopupMenuItem(value: value, child: Text(_variantColorLabel(value)))).toList())),
                     )),
                     const SizedBox(width: 8),
-                    Expanded(child: TextFormField(
-                      controller: row.size,
-                      decoration: InputDecoration(labelText: _variantText('المقاس','Size','Taille'), hintText: _variantText('مثال: L أو 42 أو 6 سنوات','e.g. L, 42, age 6','ex. L, 42, 6 ans'), suffixIcon: PopupMenuButton<String>(icon: const Icon(Icons.straighten), onSelected: (value) => setState(() => row.size.text = value), itemBuilder: (_) => _suggestedSizes().map((value) => PopupMenuItem(value: value, child: Text(value))).toList())),
-                    )),
+                    Expanded(child: _currentSizeSystem != null
+                        ? DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            value: _variantSizeValue(row),
+                            decoration: InputDecoration(
+                              labelText: _variantText('المقاس', 'Size', 'Taille'),
+                            ),
+                            items: _variantSizeItems(row),
+                            onChanged: _saving
+                                ? null
+                                : (value) => setState(() => row.size.text = value ?? ''),
+                          )
+                        : TextFormField(
+                            controller: row.size,
+                            decoration: InputDecoration(labelText: _variantText('المقاس','Size','Taille'), hintText: _variantText('مثال: L أو 42 أو 6 سنوات','e.g. L, 42, age 6','ex. L, 42, 6 ans'), suffixIcon: PopupMenuButton<String>(icon: const Icon(Icons.straighten), onSelected: (value) => setState(() => row.size.text = value), itemBuilder: (_) => SizeSystems.oneSize.map((value) => PopupMenuItem(value: value, child: Text(value))).toList())),
+                          )),
                     IconButton(
                       tooltip: _variantText('حذف','Remove','Supprimer'),
                       onPressed: _saving ? null : () => setState(() {
@@ -954,6 +1041,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   /// Size as stored: the size value plus any cm measurements the seller
   /// entered, e.g. "M (الطول 70 سم، الخصر 52 سم، الصدر 56 سم)".
+  /// When the seller types no new measurements, the measurements that came
+  /// with an edited listing ([_legacySizeMeasurements]) are kept, so
+  /// re-saving never drops them.
   String _composedSize() {
     final base = _size.text.trim();
     final parts = <String>[];
@@ -969,9 +1059,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (chest.isNotEmpty) {
       parts.add('${_formText('الصدر', 'Chest', 'Poitrine')} $chest ${_formText('سم', 'cm', 'cm')}');
     }
-    if (parts.isEmpty) return base;
-    final measurements = parts.join('، ');
-    return base.isEmpty ? measurements : '$base ($measurements)';
+    if (parts.isNotEmpty) {
+      final measurements = parts.join('، ');
+      return base.isEmpty ? measurements : '$base ($measurements)';
+    }
+    final legacy = _legacySizeMeasurements;
+    if (legacy == null || legacy.isEmpty) return base;
+    return base.isEmpty ? legacy : '$base ($legacy)';
   }
 
   Future<void> _save() async {
@@ -1232,20 +1326,38 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     onChanged: _saving ? null : (value) => setState(() => _condition = value),
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _size,
-                    decoration: InputDecoration(
-                      labelText: _formText('المقاس', 'Size', 'Taille'),
-                      hintText: _formText('مثال: M أو 42 أو 6 سنوات', 'e.g. M, 42, age 6', 'ex. M, 42, 6 ans'),
-                      suffixIcon: PopupMenuButton<String>(
-                        icon: const Icon(Icons.straighten),
-                        onSelected: (value) => setState(() => _size.text = value),
-                        itemBuilder: (_) => _suggestedSizes()
-                            .map((value) => PopupMenuItem(value: value, child: Text(value)))
-                            .toList(),
+                  // Categories with a size system get a forced dropdown of
+                  // that system's values (no free text); other categories
+                  // keep the free-text field with One size / Free size.
+                  if (_currentSizeSystem != null)
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      value: _sizeDropdownValue(),
+                      decoration: InputDecoration(
+                        labelText: _formText('المقاس', 'Size', 'Taille'),
+                        hintText: _formText('اختر المقاس', 'Choose a size', 'Choisissez une taille'),
+                      ),
+                      items: _sizeDropdownItems(),
+                      validator: (value) => value == null
+                          ? _formText('اختر المقاس', 'Choose a size', 'Choisissez une taille')
+                          : null,
+                      onChanged: _saving ? null : (value) => setState(() => _size.text = value ?? ''),
+                    )
+                  else
+                    TextFormField(
+                      controller: _size,
+                      decoration: InputDecoration(
+                        labelText: _formText('المقاس', 'Size', 'Taille'),
+                        hintText: _formText('مثال: M أو 42 أو 6 سنوات', 'e.g. M, 42, age 6', 'ex. M, 42, 6 ans'),
+                        suffixIcon: PopupMenuButton<String>(
+                          icon: const Icon(Icons.straighten),
+                          onSelected: (value) => setState(() => _size.text = value),
+                          itemBuilder: (_) => SizeSystems.oneSize
+                              .map((value) => PopupMenuItem(value: value, child: Text(value)))
+                              .toList(),
+                        ),
                       ),
                     ),
-                  ),
                   const SizedBox(height: 10),
                   Text(
                     _formText('المقاسات بالسنتيمتر (اختياري)', 'Measurements in cm (optional)', 'Mesures en cm (facultatif)'),
