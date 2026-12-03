@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kenza_hub_marketplace/screens/checkout_review_screen.dart';
+
+void main() {
+  testWidgets('Arabic checkout review shows order summary and test-only notice',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        home: const CheckoutReviewScreen(
+          productTitle: 'جاكيت شتوي',
+          unitPrice: 50,
+          quantity: 2,
+          variantLabel: 'أسود / L',
+          delivery: {
+            'address': 'شارع النصر، المعادي، عمارة 10',
+            'landmark': 'بجوار محطة المترو',
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('جاكيت شتوي'), findsOneWidget);
+    expect(find.text('أسود / L'), findsOneWidget);
+    expect(find.text('50 ج.م × 2'), findsOneWidget);
+    expect(find.text('100 ج.م'), findsOneWidget);
+    expect(find.text('شارع النصر، المعادي، عمارة 10'), findsOneWidget);
+    expect(
+      find.textContaining('لا يوجد دفع إلكتروني أو تحصيل أموال أو شحن فعلي'),
+      findsOneWidget,
+    );
+    expect(find.text('تأكيد الطلب التجريبي'), findsOneWidget);
+  });
+}
