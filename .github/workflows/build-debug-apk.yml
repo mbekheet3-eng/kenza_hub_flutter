@@ -1,4 +1,4 @@
-name: Build Debug APK (Test Backend)
+name: Build Debug APK
 
 on:
   workflow_dispatch:
@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out test-environment branch
+      - name: Check out implementation branch
         uses: actions/checkout@v4
         with:
-          ref: dev/supabase-test-environment
+          ref: ${{ github.sha }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -37,6 +37,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
@@ -47,19 +48,13 @@ jobs:
               if manifest_start < 0 or manifest_end < 0:
                   raise SystemExit("Could not locate Android manifest root.")
               text = text[:manifest_end + 1] + "\n    " + permission + text[manifest_end + 1:]
-          # TEST builds must always listen for the TEST OAuth scheme, even
-          # if flutter create preserved the production manifest.
-          text = text.replace(
-              'android:scheme="com.kenza.hub"',
-              'android:scheme="com.kenza.hub.test"',
-          )
           if 'android:host="login-callback"' not in text:
               callback = """
                       <intent-filter>
                           <action android:name="android.intent.action.VIEW" />
                           <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="com.kenza.hub.test" android:host="login-callback" />
+                          <data android:scheme="com.kenza.hub" android:host="login-callback" />
                       </intent-filter>"""
               launcher = '<category android:name="android.intent.category.LAUNCHER" />'
               if launcher not in text:
@@ -71,22 +66,19 @@ jobs:
               launcher_end += len("</intent-filter>")
               text = text[:launcher_end] + "\n" + callback + text[launcher_end:]
           manifest.write_text(text)
-          if 'android:scheme="com.kenza.hub.test"' not in text:
-              raise SystemExit("TEST OAuth scheme was not set in AndroidManifest.xml.")
-          if 'android:scheme="com.kenza.hub"' in text:
-              raise SystemExit("Production OAuth scheme is still present in AndroidManifest.xml.")
 
           gradle_files = list(Path("android/app").glob("build.gradle*"))
           if not gradle_files:
               raise SystemExit("Android app Gradle file was not generated.")
           gradle = gradle_files[0]
-          lines = gradle.read_text().splitlines()
+          gtext = gradle.read_text()
+          lines = gtext.splitlines()
           app_count = namespace_count = 0
           for index, line in enumerate(lines):
               stripped = line.strip()
               indent = line[:len(line) - len(line.lstrip())]
               if stripped.startswith("applicationId ") or stripped.startswith("applicationId="):
-                  lines[index] = indent + 'applicationId = "com.kenza.hub.test"'
+                  lines[index] = indent + 'applicationId = "com.kenza.hub"'
                   app_count += 1
               elif stripped.startswith("namespace ") or stripped.startswith("namespace="):
                   lines[index] = indent + 'namespace = "com.kenza.hub"'
@@ -98,46 +90,16 @@ jobs:
           gradle.write_text("\n".join(lines) + "\n")
           PY
 
-      - name: Install Firebase TEST configuration only
-        env:
-          KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -z "${KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
-            echo "Missing GitHub Actions secret KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64."
-            echo "Add the google-services.json downloaded from Firebase project kenza-hub-test, registered for com.kenza.hub.test."
-            exit 1
-          fi
-          printf '%s' "$KENZA_TEST_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          data = json.loads(Path("android/app/google-services.json").read_text())
-          project_id = data.get("project_info", {}).get("project_id")
-          packages = {
-              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
-              for c in data.get("client", [])
-          }
-          if project_id != "kenza-hub-test":
-              raise SystemExit(f"Refusing non-TEST Firebase project: {project_id!r}")
-          if "com.kenza.hub.test" not in packages:
-              raise SystemExit("Firebase TEST config is not registered for com.kenza.hub.test")
-          print("Firebase TEST project and Android application ID verified.")
-          PY
-
-      - name: Build internal testing APK (test backend only)
+      - name: Build internal testing APK
         run: >
           flutter build apk --debug
-          --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4
-          --dart-define=KENZA_ENABLE_BUNDLES=true
-          --dart-define=KENZA_AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
+          --dart-define=SUPABASE_URL=https://mxdcfewkajwvtwtjoeia.supabase.co
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_lQr0NWJLqKP6lPx44ZCxAw_CtGsmpE-
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: kenza-hub-test-backend-debug-apk
+          name: kenza-hub-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
