@@ -11,11 +11,12 @@
 -- does not yet have the Paymob tables/migration in its migration history.
 -- The exact v2.2 source file was NOT run verbatim on TEST.
 --
--- IMPORTANT MAIN DEPLOYMENT GATE (checked 2026-12-03): the main database
--- migration ledger is behind the repository by 12 migrations (latest DB
--- version 20261130001627; latest repo migration 20261203040000). Do not
--- apply this migration until that drift is reconciled and the pending
--- migrations have been reviewed/applied in order.
+-- IMPORTANT MAIN DEPLOYMENT GATE (checked 2026-12-03): migration history
+-- has diverged. The main DB is missing 12 migration files present in the
+-- repository, and contains 2 DB-only versions absent from the repository
+-- (20261130001622 and 20261130001627). Latest DB version is 20261130001627;
+-- latest repo migration is 20261203040000. Reconcile this drift before
+-- applying any new migration; do not simply push this file to main.
 --
 -- Scope: creates payments + webhook-event tables and two views, and adds
 -- payment-related columns to the existing public.product_orders table.
