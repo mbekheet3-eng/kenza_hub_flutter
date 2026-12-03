@@ -29,6 +29,7 @@ void main() {
     test('maps women dresses to numeric and blouses to letters', () {
       expect(
           SizeSystems.systemForSlug('clothes-women-dresses'), contains('42'));
+      expect(SizeSystems.systemForSlug('clothes-women-shorts'), contains('50'));
       expect(
           SizeSystems.systemForSlug('clothes-women-blouses'), contains('M'));
     });
@@ -38,6 +39,7 @@ void main() {
       expect(system, isNotNull);
       expect(system!.first, '0-3M');
       expect(system.last, '13-14Y');
+      expect(SizeSystems.labelFor('13-14Y', 'fr'), '13–14 ans');
     });
 
     test('returns null for categories without sizes', () {
