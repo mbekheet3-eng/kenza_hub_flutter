@@ -469,8 +469,6 @@
   "privacyIntro": "This policy explains the personal data Kenza may process, the purposes of processing, and how data is protected, retained and accessed. It is drafted for the phase-one product design with reference to Egyptian Personal Data Protection Law No. 151 of 2020 and Executive Regulations No. 816 of 2025. Applicable licences, permits and legal consents must still be obtained before operations where required.",
   "privacyDataTitle": "1. Information we handle",
   "privacyDataBody": "We may process basic account data such as display name, email address and the sign-in method you choose; profile details; listing content such as photos, descriptions, prices and categories; messages and reports you submit; and limited technical and security logs needed to operate and protect the service. We seek only data needed for the stated purpose. Do not include sensitive information in listings or chats.",
-  "privacyAnalyticsTitle": "Usage analytics",
-  "privacyAnalyticsBody": "Usage analytics (Google Analytics for Firebase): Kenza uses Google's analytics service to collect non-personal usage data such as the screens you visit and in-app actions (for example, viewing a product or sending an offer) to improve the app and measure its performance. This service does not collect your name, email address, phone number, or precise location, and we do not link analytics data to your account or identity. This data is subject to Google's privacy policy.",
   "privacyUseTitle": "2. How information is used",
   "privacyUseBody": "Data is used to create and manage accounts, authenticate sign-ins, enable browsing and publishing/editing/deleting listings, operate search and available communication features, respond to support requests and reports, protect accounts and systems, prevent fraud and meet legal obligations. We will not use data for an incompatible new purpose without a lawful basis and any required consent.",
   "privacyAiReviewTitle": "3. Automated product image review",
@@ -501,7 +499,6 @@
   "displayNameLabel": "Name shown to other members",
   "conversationTitle": "Conversation",
   "messageHint": "Write your message",
-  "messageDetailsTitle": "Message details",
   "startConversation": "Start the conversation by messaging the seller",
   "favoritesTitle": "Favorites",
   "favoriteRemoved": "Product removed from favorites",
@@ -509,8 +506,7 @@
   "favoriteHint": "Tap the heart on any product to save it here",
   "notificationsTitle": "Notifications",
   "readAll": "Mark all as read",
-  "notificationsEmptyTitle": "No notifications yet",
-  "notificationsEmptySubtitle": "When something happens for you, your notifications will appear here",
+  "emptyNotifications": "No notifications yet",
   "retryAction": "Try again",
   "searchTitle": "Search products",
   "searchHint": "Search for a product",
@@ -520,95 +516,9 @@
   "priceHighLabel": "Price: high to low",
   "noResults": "No matching results",
   "descriptionLabel": "Description",
-  "productConditionLabel": "Condition",
-  "productSizeLabel": "Size",
-  "productBrandLabel": "Brand",
-  "productMaterialLabel": "Material",
-  "productDefectsLabel": "Defects",
-  "productNoDefects": "None",
   "buyNowLabel": "Buy now",
   "offerLabel": "Make an offer",
   "contactSellerLabel": "Contact seller",
-  "timeJustNow": "Just now",
-  "timeLabel": "Time",
-  "timeOneMinuteAgo": "1 minute ago",
-  "timeTwoMinutesAgo": "2 minutes ago",
-  "timeMinutesAgo": "{count} minutes ago",
-  "@timeMinutesAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeMinutesAgoMany": "{count} minutes ago",
-  "@timeMinutesAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeOneHourAgo": "1 hour ago",
-  "timeTwoHoursAgo": "2 hours ago",
-  "timeHoursAgo": "{count} hours ago",
-  "@timeHoursAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeHoursAgoMany": "{count} hours ago",
-  "@timeHoursAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeOneDayAgo": "1 day ago",
-  "timeTwoDaysAgo": "2 days ago",
-  "timeDaysAgo": "{count} days ago",
-  "@timeDaysAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeDaysAgoMany": "{count} days ago",
-  "@timeDaysAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeLongAgo": "More than a month ago",
-  "askSellerLabel": "Ask seller",
-  "memberItemsTab": "Member's items",
-  "similarItemsTab": "Similar items",
-  "noMemberItems": "This seller has no other items",
-  "noSimilarItems": "No similar items",
-  "offerForVariantLabel": "Offer for: {variant}",
-  "@offerForVariantLabel": {
-    "placeholders": {
-      "variant": {
-        "type": "String"
-      }
-    }
-  },
-  "protectionTitle": "Shop and sell safely",
-  "protectionBody": "Every purchase is covered by our refund policy, secure transactions, and support.",
-  "protectionLearnMore": "How you're covered",
-  "totalInclFeeLabel": "Total incl. fees",
-  "shippingPricingTitle": "Shipping pricing",
-  "shippingPricingBody": "Add your address to see the shipping pricing.",
-  "addAddressLabel": "Add address",
-  "bundlesTitle": "Shop bundles",
-  "bundlesSubtitle": "Save when you buy more than one item from the same seller.",
-  "createBundleLabel": "Create bundle",
   "deleteLabel": "Delete",
   "cancelLabel": "Cancel",
   "editLabel": "Edit",
@@ -658,11 +568,9 @@
   "rejectedToast": "Rejected",
   "statusUpdateFailed": "Could not update the status. Please try again.",
   "inboxLoadError": "Could not load the data. Please try again.",
-  "messagesEmptyTitle": "No messages yet",
-  "messagesEmptySubtitle": "When someone sends you a message, it will appear here",
+  "noConversations": "No conversations yet",
   "noOffers": "No offers yet",
   "noPurchaseOrders": "No purchase orders yet",
-  "noOrdersOrOffers": "No orders or offers yet",
   "startConversationShort": "Start a conversation",
   "messagePreviewFallback": "Message",
   "sellerRole": "Seller",
@@ -676,9 +584,6 @@
   "purchaseOrdersTab": "Purchase orders",
   "sentPurchaseOrdersTab": "Requests sent",
   "receivedPurchaseOrdersTab": "Requests received",
-  "ordersAndOffersTitle": "My orders and offers",
-  "ordersIncomingTab": "Incoming",
-  "ordersOutgoingTab": "Outgoing",
   "messagesTab": "Messages",
   "favoriteAddedToast": "Product added to favorites",
   "priceRangeTitle": "Price range in EGP",
@@ -784,7 +689,6 @@
   "profileNamePrivacy": "Your full name, if provided, is visible only to you. Other members see your first name only.",
   "messagesOffersOrdersTitle": "Messages, offers and purchase requests",
   "messagesOffersOrdersSubtitle": "Your conversations and incoming and outgoing orders",
-  "ordersAndOffersSubtitle": "Your incoming and outgoing orders and offers",
   "reviewGenderRequests": "Review gender change requests",
   "registeredGender": "Registered gender",
   "genderChangeAdminOnly": "Gender change requests are handled by the administration only",
@@ -898,19 +802,6 @@
   "sellerLocationSaveFailed": "Could not update the location. Please try again.",
   "sellerNoReviews": "No reviews yet",
   "sellerReviewTitle": "Buyer reviews",
-  "sellerProductsTab": "Products",
-  "sellerReviewsTab": "Reviews",
-  "sellerAboutTab": "About the seller",
-  "sellerSoldCountLabel": "{count} items sold",
-  "@sellerSoldCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "sellerActiveToday": "Active today",
-  "sellerLastActiveLabel": "Last active",
   "verifiedPhoneBadge": "Phone confirmed",
   "verifiedIdentityBadge": "Identity verified",
   "verifiedStoreBadge": "Verified store",
@@ -951,5 +842,131 @@
   "confirmMarkDeliveredTitle": "Confirm delivery",
   "confirmMarkDeliveredBody": "Have you handed the product to the buyer? The buyer will be asked to confirm receipt.",
   "orderDeliveredToast": "Delivery recorded; the buyer has been notified.",
-  "notificationOrderDeliveredTitle": "Seller marked the product delivered"
+  "notificationOrderDeliveredTitle": "Seller marked the product delivered",
+  "otpVerificationTitle": "Verify your email",
+  "otpVerificationMessage": "We sent a 6-digit verification code to your email address. Enter it to continue.",
+  "otpCodeLabel": "6-digit verification code",
+  "verifyEmailCode": "Verify email",
+  "resendEmailCode": "Resend code",
+  "emailOtpResent": "A new verification code has been sent to your email.",
+  "emailOtpRequired": "Enter the 6-digit verification code.",
+  "emailOtpVerificationFailed": "The code is incorrect or has expired. Please try again.",
+  "emailOtpResendFailed": "Could not resend the code. Please try again shortly.",
+  "productConditionLabel": "Condition",
+  "productSizeLabel": "Size",
+  "productBrandLabel": "Brand",
+  "productMaterialLabel": "Material",
+  "productDefectsLabel": "Defects",
+  "productNoDefects": "None",
+  "noOrdersOrOffers": "No orders or offers yet",
+  "ordersAndOffersTitle": "My orders and offers",
+  "ordersIncomingTab": "Incoming",
+  "ordersOutgoingTab": "Outgoing",
+  "ordersAndOffersSubtitle": "Your incoming and outgoing orders and offers",
+  "messageDetailsTitle": "Message details",
+  "timeJustNow": "Just now",
+  "timeLabel": "Time",
+  "timeOneMinuteAgo": "1 minute ago",
+  "timeTwoMinutesAgo": "2 minutes ago",
+  "timeMinutesAgo": "{count} minutes ago",
+  "timeMinutesAgoMany": "{count} minutes ago",
+  "timeOneHourAgo": "1 hour ago",
+  "timeTwoHoursAgo": "2 hours ago",
+  "timeHoursAgo": "{count} hours ago",
+  "timeHoursAgoMany": "{count} hours ago",
+  "timeOneDayAgo": "1 day ago",
+  "timeTwoDaysAgo": "2 days ago",
+  "timeDaysAgo": "{count} days ago",
+  "timeDaysAgoMany": "{count} days ago",
+  "timeLongAgo": "More than a month ago",
+  "offerDetailsTitle": "Offer details",
+  "statusLabel": "Status",
+  "yourRoleLabel": "Your role",
+  "createdAtLabel": "Created",
+  "lastUpdatedLabel": "Last updated",
+  "offerMessageLabel": "Offer message",
+  "privacyAnalyticsTitle": "Usage analytics",
+  "privacyAnalyticsBody": "Usage analytics (Google Analytics for Firebase): Kenza uses Google's analytics service to collect non-personal usage data such as the screens you visit and in-app actions (for example, viewing a product or sending an offer) to improve the app and measure its performance. This service does not collect your name, email address, phone number, or precise location, and we do not link analytics data to your account or identity. This data is subject to Google's privacy policy.",
+  "notificationsEmptyTitle": "No notifications yet",
+  "notificationsEmptySubtitle": "When something happens for you, your notifications will appear here",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askSellerLabel": "Ask seller",
+  "memberItemsTab": "Member's items",
+  "similarItemsTab": "Similar items",
+  "noMemberItems": "This seller has no other items",
+  "noSimilarItems": "No similar items",
+  "offerForVariantLabel": "Offer for: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "Shop and sell safely",
+  "protectionBody": "Every purchase is covered by our refund policy, secure transactions, and support.",
+  "protectionLearnMore": "How you're covered",
+  "totalInclFeeLabel": "Total incl. fees",
+  "shippingPricingTitle": "Shipping pricing",
+  "shippingPricingBody": "Add your address to see the shipping pricing.",
+  "addAddressLabel": "Add address",
+  "bundlesTitle": "Shop bundles",
+  "bundlesSubtitle": "Save when you buy more than one item from the same seller.",
+  "createBundleLabel": "Create bundle",
+  "messagesEmptyTitle": "No messages yet",
+  "messagesEmptySubtitle": "When someone sends you a message, it will appear here",
+  "sellerProductsTab": "Products",
+  "sellerReviewsTab": "Reviews",
+  "sellerAboutTab": "About the seller",
+  "sellerSoldCountLabel": "{count} items sold",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "Active today",
+  "sellerLastActiveLabel": "Last active"
 }
