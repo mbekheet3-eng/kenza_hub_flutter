@@ -878,5 +878,11 @@
   "timeTwoDaysAgo": "منذ يومين",
   "timeDaysAgo": "منذ {count} أيام",
   "timeDaysAgoMany": "منذ {count} يومًا",
-  "timeLongAgo": "منذ أكثر من شهر"
+  "timeLongAgo": "منذ أكثر من شهر",
+  "offerDetailsTitle": "تفاصيل العرض",
+  "statusLabel": "الحالة",
+  "yourRoleLabel": "دورك",
+  "createdAtLabel": "تاريخ الإنشاء",
+  "lastUpdatedLabel": "آخر تحديث",
+  "offerMessageLabel": "رسالة العرض"
 }
