@@ -1,22 +1,22 @@
-# Supabase configuration for Kanza (kenza_hub_flutter).
+# Supabase configuration for Kenza (kenza_hub_flutter).
 #
-# This file documents the Edge Functions settings that used to live only
-# in the Supabase dashboard. `supabase functions deploy` reads it, so a
-# deploy from this repo now applies the settings below instead of relying
-# on whoever clicked last in the dashboard.
+# Deploys use --project-ref: TEST = zmsqdmctgmquxfnyzzvl,
+# MAIN = mxdcfewkajwvtwtjoeia. project_id is intentionally NOT set here.
 #
-# Deploys use --project-ref: test = kenza-hub-test, prod =
-# kenza-hub-marketplace. project_id is intentionally NOT set here: the same
-# repo deploys to both projects, and a hard-coded project_id would be
-# wrong for one of them.
-#
-# verify_jwt: true = Supabase checks the caller's JWT before the function
-# runs; false = the function does its own auth check (webhook credential).
-# The values below match the dashboard state verified 2026-11-28 for the
-# six original functions. The two functions marked UNVERIFIED were added
-# later; confirm their dashboard value before the first deploy that uses
-# this file — if the dashboard has one of them false, set false here
-# first, otherwise the deploy would change its auth behaviour.
+# Edge Function settings below match the dashboard state verified 2026-11-28
+# for the six original functions. The two functions marked UNVERIFIED were
+# added later; confirm their dashboard value before first deploy.
+
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Your Kenza verification code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Your Kenza sign-in code"
+content_path = "./supabase/templates/magic_link.html"
 
 [functions.check-delivery-distance]
 verify_jwt = true
