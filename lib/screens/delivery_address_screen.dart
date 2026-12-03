@@ -81,10 +81,10 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       });
     }
     try {
+      await setLocaleIdentifier(_ar ? 'ar_EG' : 'en_US');
       final placemarks = await placemarkFromCoordinates(
         latitude,
         longitude,
-        localeIdentifier: _ar ? 'ar_EG' : 'en_US',
       );
       if (!mounted) return;
       if (placemarks.isEmpty) {
