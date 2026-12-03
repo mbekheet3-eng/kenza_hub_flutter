@@ -240,11 +240,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final gridCategories = discoverCategories
         .where((category) => category.slug != 'miscellaneous')
         .toList();
-    // Store cards with no active stores are hidden; the card reappears
-    // automatically once a store of that type registers.
+    // Keep every discovery entry visible, even before a store of that
+    // type registers. Empty directories are still useful entry points and
+    // explain the Kenza sections to new users.
     final storeCards = _storeCardConfigs(languageCode)
-        .where((card) =>
-            _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
         .map(
           (card) => _DiscoverStoreCard(
             imageAsset: card.imageAsset,
