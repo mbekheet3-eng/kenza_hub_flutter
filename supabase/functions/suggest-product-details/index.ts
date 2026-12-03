@@ -2,6 +2,60 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type JsonRecord = Record<string, unknown>;
+type UsageClient = {
+  rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: any; error: any }>;
+};
+class AiQuotaError extends Error {
+  payload: Record<string, unknown>;
+  constructor(payload: Record<string, unknown>) {
+    super(String(payload.reason ?? "AI quota limit reached"));
+    this.payload = payload;
+  }
+}
+async function beginAiUsage(
+  client: UsageClient, service: string, requestId: string, attemptNo: number, model: string,
+): Promise<void> {
+  const { data, error } = await client.rpc("consume_ai_usage_attempt", {
+    p_service_key: service, p_request_id: requestId, p_attempt_no: attemptNo, p_model: model,
+  });
+  if (error) {
+    console.error("AI quota check failed", error.message ?? error);
+    throw new Error("Could not verify AI usage quota");
+  }
+  if (!data?.allowed) throw new AiQuotaError(data ?? { reason: "quota_check_failed" });
+}
+async function finishAiUsage(
+  client: UsageClient, service: string, requestId: string, attemptNo: number,
+  response: Response | null,
+): Promise<void> {
+  let inputTokens: number | null = null;
+  let outputTokens: number | null = null;
+  if (response) {
+    try {
+      const payload = await response.clone().json();
+      inputTokens = Number.isFinite(Number(payload?.usageMetadata?.promptTokenCount))
+        ? Number(payload.usageMetadata.promptTokenCount) : null;
+      outputTokens = Number.isFinite(Number(payload?.usageMetadata?.candidatesTokenCount))
+        ? Number(payload.usageMetadata.candidatesTokenCount) : null;
+    } catch { /* Provider errors may not contain JSON usage metadata. */ }
+  }
+  const { error } = await client.rpc("finish_ai_usage_attempt", {
+    p_service_key: service, p_request_id: requestId, p_attempt_no: attemptNo,
+    p_http_status: response?.status ?? null, p_succeeded: response?.ok ?? false,
+    p_input_tokens: inputTokens, p_output_tokens: outputTokens,
+  });
+  if (error) console.error("Could not finalize AI usage event", error.message ?? error);
+}
+function quotaErrorResponse(error: AiQuotaError) {
+  const daily = error.payload.reason === "daily_quota_exceeded";
+  return {
+    error_code: daily ? "daily_quota_exceeded" : "rate_limited",
+    message_ar: daily
+      ? "وصلت للحد اليومي لاستخدام هذه الخدمة. حاول مرة أخرى غدًا."
+      : "استخدمت الخدمة بسرعة. انتظر دقيقة ثم حاول مرة أخرى.",
+    ...error.payload,
+  };
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -161,58 +215,110 @@ Deno.serve(async (request: Request) => {
     parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
   }
 
+  const usageRequestId = crypto.randomUUID();
+  const usageAttemptCounter = { value: 0 };
+
   try {
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": geminiApiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            maxOutputTokens: 800,
-            thinkingConfig: {
-              // LOW is supported across the Gemini models used by Kenza.
-              thinkingLevel: "low",
+    const requestModel = async (model: string): Promise<Response | null> => {
+      const attemptNo = ++usageAttemptCounter.value;
+      await beginAiUsage(userClient, "product_suggestions", usageRequestId, attemptNo, model);
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiApiKey,
             },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                maxOutputTokens: 800,
+                thinkingConfig: {
+                  // MINIMAL is rejected by Gemini for gemini-3.8-flash; LOW is supported by both models.
+                  thinkingLevel: "low",
+                },
+              },
+            }),
+            signal: AbortSignal.timeout(25000),
           },
-        }),
-        signal: AbortSignal.timeout(60000),
-      },
-    );
+        );
+        await finishAiUsage(userClient, "product_suggestions", usageRequestId, attemptNo, response);
+        return response;
+      } catch (error) {
+        await finishAiUsage(userClient, "product_suggestions", usageRequestId, attemptNo, null);
+        console.error("Gemini product suggestion request failed:", model, error instanceof Error ? error.name : "UnknownError");
+        return null;
+      }
+    };
 
-    if (!response.ok) {
-      const detail = await response.text();
-      console.error("Gemini product suggestion HTTP error:", response.status, detail.slice(0, 300));
-      const status = response.status === 429 ? 429 : 503;
+    // Use the lightweight model first, then fall back to the stronger Flash model.
+    const models = [
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+    ];
+    let model = models[0];
+    let response: Response | null = null;
+    let parsed: JsonRecord | null = null;
+    let modelUsed = "";
+    let lastStatus = 0;
+    let lastDetail = "network error or timeout";
+
+    for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
+      model = models[modelIndex];
+      response = await requestModel(model);
+      if (response?.ok) {
+        try {
+          const payload = await response.json();
+          const rawText = payload?.candidates?.[0]?.content?.parts
+            ?.map((part: JsonRecord) => typeof part.text === "string" ? part.text : "")
+            .join("")
+            .trim();
+          if (typeof rawText !== "string" || !rawText) {
+            throw new Error("Gemini returned no suggestion");
+          }
+          parsed = JSON.parse(rawText) as JsonRecord;
+          modelUsed = model;
+          break;
+        } catch (error) {
+          lastStatus = 502;
+          lastDetail = error instanceof Error ? error.message : "Invalid Gemini response";
+          console.error("Gemini product suggestion response was invalid:", model, lastDetail.slice(0, 250));
+          response = null;
+        }
+      }
+
+      if (parsed) break;
+      if (response?.ok) break;
+
+      lastStatus = response?.status ?? lastStatus;
+      lastDetail = response ? await response.text() : "network error or timeout";
+      console.error("Gemini product suggestion model failed:", {
+        model, status: lastStatus, detail: lastDetail.slice(0, 300),
+      });
+
+      const modelSpecific403 = lastStatus === 403 &&
+        /MODEL_NOT_AVAILABLE|model.{0,30}(not available|not found|unavailable)/i.test(lastDetail);
+      const canFallback = ![400, 401].includes(lastStatus) &&
+        (lastStatus !== 403 || modelSpecific403) &&
+        (lastStatus === 0 || [403, 404, 408, 429, 500, 502, 503, 504].includes(lastStatus));
+
+      if (!canFallback || modelIndex === models.length - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+
+    if (!parsed) {
+      console.error("All Gemini product suggestion models failed:", lastStatus, lastDetail.slice(0, 300));
       return json({
-        error: status === 429
-          ? "AI suggestion limit reached. Please try again later."
-          : "AI suggestions are temporarily unavailable. Please try again.",
-        error_code: status === 429 ? "rate_limited" : "provider_unavailable",
-      }, status);
-    }
-
-    const payload = await response.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts
-      ?.map((part: JsonRecord) => typeof part.text === "string" ? part.text : "")
-      .join("")
-      .trim();
-
-    if (typeof rawText !== "string" || !rawText) {
-      return json({ error: "Gemini returned no suggestion" }, 503);
-    }
-
-    let parsed: JsonRecord;
-    try {
-      parsed = JSON.parse(rawText) as JsonRecord;
-    } catch {
-      console.error("Gemini returned invalid product suggestion JSON");
-      return json({ error: "Could not read AI suggestions. Please try again." }, 503);
+        error: language === "ar"
+          ? (lastStatus === 429 ? "وصلت خدمة الاقتراحات الذكية للحد المؤقت. حاول لاحقًا." : "خدمة الاقتراحات الذكية غير متاحة مؤقتًا. حاول مرة أخرى بعد قليل.")
+          : language === "fr"
+          ? (lastStatus === 429 ? "Limite temporaire atteinte. Veuillez réessayer plus tard." : "Les suggestions IA sont temporairement indisponibles. Veuillez réessayer.")
+          : (lastStatus === 429 ? "AI suggestion limit reached. Please try again later." : "AI suggestions are temporarily unavailable. Please try again."),
+        error_code: lastStatus === 429 ? "rate_limited" : "provider_unavailable",
+      }, lastStatus === 429 ? 429 : 503);
     }
 
     const byId = new Map(categories.map((item) => [item.id, item]));
@@ -256,10 +362,11 @@ Deno.serve(async (request: Request) => {
       price_confidence: confidence,
       missing_info: safeList(parsed.missing_info),
       note: cleanText(parsed.note, 300),
-      model: "gemini-3.5-flash-lite",
+      model: modelUsed,
       images_analyzed: images.length,
     });
   } catch (error) {
+    if (error instanceof AiQuotaError) return json(quotaErrorResponse(error), 429);
     console.error("Product suggestion request failed:", error instanceof Error ? error.name : "UnknownError");
     return json({ error: "AI suggestions are temporarily unavailable. Please try again." }, 503);
   }

@@ -10,6 +10,7 @@ import '../data/category_labels.dart';
 import '../l10n/app_strings.dart';
 import '../models/category.dart';
 import '../models/product.dart';
+import '../models/service_area.dart';
 
 class ImageSearchUnavailableException implements Exception {
   const ImageSearchUnavailableException();
@@ -56,8 +57,82 @@ class MarketplaceService {
   Future<AppStrings> _localizedStrings() =>
       AppStrings.delegate.load(AppLocale.notifier.value);
   Future<List<Category>>? _categoriesCache;
+  Future<List<ServiceArea>> getActiveServiceAreas() async {
+    final rows = await _client
+        .from('service_areas')
+        .select('id,governorate,city,name_ar,name_en,name_fr,max_road_distance_km')
+        .eq('is_active', true)
+        .order('governorate')
+        .order('city')
+        .order('name_ar');
+    return rows
+        .map((row) => ServiceArea.fromMap(Map<String, dynamic>.from(row)))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, double>?> getProductPickupPoint(String productId) async {
+    final response = await _client.rpc(
+      'get_product_pickup_point',
+      params: {'p_product_id': productId},
+    );
+    if (response is! List || response.isEmpty || response.first is! Map) {
+      return null;
+    }
+    final row = Map<String, dynamic>.from(response.first as Map);
+    final latitude = (row['latitude'] as num?)?.toDouble();
+    final longitude = (row['longitude'] as num?)?.toDouble();
+    if (latitude == null || longitude == null) return null;
+    return {'latitude': latitude, 'longitude': longitude};
+  }
+
+  Future<void> saveProductPickupPoint({
+    required String productId,
+    required double latitude,
+    required double longitude,
+  }) async {
+    await _client.rpc('set_product_pickup_point', params: {
+      'p_product_id': productId,
+      'p_latitude': latitude,
+      'p_longitude': longitude,
+    });
+  }
+
+  Future<void> removeProductPickupPoint(String productId) async {
+    await _client.rpc('clear_product_pickup_point', params: {
+      'p_product_id': productId,
+    });
+  }
   static const String bucket = 'product-images';
   static const int maxImageBytes = 10 * 1024 * 1024;
+  Future<bool> isActiveProSeller() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final row = await _client.from('account_roles').select('id')
+      .eq('user_id', user.id).eq('role', 'pro_seller')
+      .eq('is_active', true).maybeSingle();
+    return row != null;
+  }
+
+  Future<void> _syncProductVariants(String productId, List<ProductVariant> variants) async {
+    final current = await _client.from('product_variants').select('id').eq('product_id', productId);
+    final currentIds = current.map((r) => r['id'] as String).toSet();
+    final retained = variants.where((v) => v.id != null).map((v) => v.id!).toSet();
+    for (final v in variants) {
+      if (v.id == null) {
+        await _client.from('product_variants').insert(v.toInsertMap(productId));
+      } else {
+        await _client.from('product_variants').update({
+          'color': v.color, 'size': v.size, 'quantity': v.quantity,
+        }).eq('id', v.id!).eq('product_id', productId);
+      }
+    }
+    final removed = currentIds.difference(retained);
+    if (removed.isNotEmpty) {
+      await _client.from('product_variants').delete()
+        .eq('product_id', productId).inFilter('id', removed.toList());
+    }
+  }
+
   static const int maxImages = 8;
 
   Future<String?> getMyGender() async {
@@ -179,7 +254,7 @@ class MarketplaceService {
     var request = _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,status,created_at,product_images(id,storage_path,sort_order)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('status', 'published');
 
@@ -334,7 +409,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,status,created_at,product_images(id,storage_path,sort_order)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('owner_id', user.id)
         .order('created_at', ascending: false);
@@ -367,6 +442,9 @@ class MarketplaceService {
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  /// Counts of active stores per store type, keyed by the new type names.
+  /// Used to hide Discover store cards that have no stores yet; the card
+  /// reappears automatically once a store of that type registers.
   Future<Map<String, int>> getActiveStoreCountsByType() async {
     const legacyTypes = {
       'wekala_markets': 'wekala_corner',
@@ -401,7 +479,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,created_at,product_images(id,storage_path,sort_order)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('owner_id', sellerId)
         .eq('status', 'published')
@@ -427,7 +505,7 @@ class MarketplaceService {
     final rows = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,created_at,product_images(id,storage_path,sort_order)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .inFilter('id', productIds)
         .eq('status', 'published')
@@ -440,7 +518,7 @@ class MarketplaceService {
     final row = await _client
         .from('products')
         .select(
-          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,created_at,product_images(id,storage_path,sort_order)',
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('id', productId)
         .single();
@@ -451,6 +529,12 @@ class MarketplaceService {
   static const Duration _signedImageUrlSafetyWindow = Duration(minutes: 5);
   static const int _maxCachedSignedImageUrls = 500;
   static final Map<String, _CachedSignedImageUrl> _signedImageUrlCache = {};
+
+  /// Resolve Storage paths in the product-images bucket to signed URLs,
+  /// reusing the cached batch signer. Used for list thumbnails that do not
+  /// go through the full product mapper.
+  Future<Map<String, String>> signedImageUrls(List<String> paths) =>
+      _getSignedImageUrls(paths);
 
   Future<Map<String, String>> _getSignedImageUrls(List<String> paths) async {
     final uniquePaths = paths.toSet().toList();
@@ -579,8 +663,18 @@ class MarketplaceService {
     required double price,
     required List<File> images,
     required String audience,
+    required String condition,
+    String? location,
+    String? serviceAreaId,
+    String? size,
+    String? brand,
+    String? material,
+    String? defects,
+    int quantity = 1,
     String? customCategoryName,
     int primaryImageIndex = 0,
+    bool hasVariants = false,
+    List<ProductVariant> variants = const [],
   }) async {
     final strings = await _localizedStrings();
     final user = _client.auth.currentUser;
@@ -588,7 +682,10 @@ class MarketplaceService {
     if (images.isEmpty || images.length > maxImages) {
       throw Exception(strings.selectAtLeastOnePhoto);
     }
-    if (title.trim().isEmpty || price <= 0) {
+    if (hasVariants && (!await isActiveProSeller() || variants.isEmpty || variants.any((v) => v.quantity < 0 || ((v.color ?? '').trim().isEmpty && (v.size ?? '').trim().isEmpty)) || variants.map((v) => '${(v.color ?? '').trim().toLowerCase()}::${(v.size ?? '').trim().toLowerCase()}').toSet().length != variants.length)) {
+      throw Exception('Only active Pro Sellers can publish variants; add a valid stock row.');
+    }
+    if (title.trim().isEmpty || price <= 0 || !['new', 'used'].contains(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
       throw Exception(strings.productTitleAndPriceRequired);
     }
 
@@ -604,6 +701,15 @@ class MarketplaceService {
           'currency': 'EGP',
           'status': 'draft',
           'audience': audience,
+          'condition': condition,
+          'location': location?.trim().isEmpty == true ? null : location?.trim(),
+          'service_area_id': serviceAreaId,
+          'size': size?.trim().isEmpty == true ? null : size?.trim(),
+          'brand': brand?.trim().isEmpty == true ? null : brand?.trim(),
+          'material': material?.trim().isEmpty == true ? null : material?.trim(),
+          'defects': defects?.trim().isEmpty == true ? null : defects?.trim(),
+          'quantity': hasVariants ? 1 : quantity,
+          'has_variants': hasVariants,
         })
         .select('id')
         .single();
@@ -613,6 +719,7 @@ class MarketplaceService {
     var preserveDraft = false;
 
     try {
+      if (hasVariants) await _syncProductVariants(productId, variants);
       final imageRows = <Map<String, dynamic>>[];
 
       for (var index = 0; index < images.length; index++) {
@@ -728,10 +835,20 @@ class MarketplaceService {
     required double price,
     required String categoryId,
     required String audience,
+    required String condition,
+    String? location,
+    String? serviceAreaId,
+    String? size,
+    String? brand,
+    String? material,
+    String? defects,
+    int quantity = 1,
     String? customCategoryName,
     List<File> images = const [],
     List<String> removedImagePaths = const [],
     int primaryImageIndex = 0,
+    bool hasVariants = false,
+    List<ProductVariant> variants = const [],
   }) async {
     final strings = await _localizedStrings();
     final user = _client.auth.currentUser;
@@ -741,7 +858,7 @@ class MarketplaceService {
     final previous = await _client
         .from('products')
         .select(
-          'title,description,category_id,status,price,audience,custom_category_name',
+          'title,description,category_id,status,price,audience,custom_category_name,has_variants,condition,location,quantity,size,brand,material,defects,service_area_id',
         )
         .eq('id', productId)
         .eq('owner_id', user.id)
@@ -749,6 +866,13 @@ class MarketplaceService {
 
     if (previous == null) {
       throw Exception(strings.productNotFoundOrNoEditPermission);
+    }
+    if (!['new', 'used'].contains(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
+      throw Exception('Invalid product condition, location, or quantity.');
+    }
+
+    if (hasVariants && (!await isActiveProSeller() || variants.isEmpty || variants.any((v) => v.quantity < 0 || ((v.color ?? '').trim().isEmpty && (v.size ?? '').trim().isEmpty)) || variants.map((v) => '${(v.color ?? '').trim().toLowerCase()}::${(v.size ?? '').trim().toLowerCase()}').toSet().length != variants.length)) {
+      throw Exception('Only active Pro Sellers can manage variants; add a valid stock row.');
     }
 
     final currentImageRows = await _client
@@ -843,6 +967,15 @@ class MarketplaceService {
                 ? null
                 : customCategoryName?.trim(),
             'audience': audience,
+            'condition': condition,
+            'location': location?.trim().isEmpty == true ? null : location?.trim(),
+            'service_area_id': serviceAreaId,
+            'size': size?.trim().isEmpty == true ? null : size?.trim(),
+            'brand': brand?.trim().isEmpty == true ? null : brand?.trim(),
+            'material': material?.trim().isEmpty == true ? null : material?.trim(),
+            'defects': defects?.trim().isEmpty == true ? null : defects?.trim(),
+            'quantity': hasVariants ? 1 : quantity,
+            'has_variants': hasVariants,
             // Hide changed content until the image review approves it.
             if (needsImageReview) 'status': 'draft',
           })
@@ -853,6 +986,7 @@ class MarketplaceService {
       if (rows.isEmpty) {
         throw Exception(strings.productNotFoundOrNoEditPermission);
       }
+      await _syncProductVariants(productId, hasVariants ? variants : const []);
 
       // Apply the new primary-photo order before deleting any old image rows.
       // If any reorder fails, the old rows and files are still available.
@@ -911,6 +1045,14 @@ class MarketplaceService {
                 'category_id': previous['category_id'],
                 'custom_category_name': previous['custom_category_name'],
                 'audience': previous['audience'],
+                'condition': previous['condition'],
+                'location': previous['location'],
+                'service_area_id': previous['service_area_id'],
+                'size': previous['size'],
+                'brand': previous['brand'],
+                'material': previous['material'],
+                'defects': previous['defects'],
+                'quantity': previous['quantity'],
               })
               .eq('id', productId)
               .eq('owner_id', user.id);
