@@ -5,9 +5,14 @@ import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 
 class EmailOtpScreen extends StatefulWidget {
-  const EmailOtpScreen({super.key, required this.email});
+  const EmailOtpScreen({
+    super.key,
+    required this.email,
+    this.isPasswordRecovery = false,
+  });
 
   final String email;
+  final bool isPasswordRecovery;
 
   @override
   State<EmailOtpScreen> createState() => _EmailOtpScreenState();
@@ -36,10 +41,18 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
 
     setState(() => _busy = true);
     try {
-      await _auth.verifySignupEmailOtp(email: widget.email, token: token);
+      if (widget.isPasswordRecovery) {
+        await _auth.verifyPasswordRecoveryEmailOtp(
+          email: widget.email,
+          token: token,
+        );
+      } else {
+        await _auth.verifySignupEmailOtp(email: widget.email, token: token);
+      }
+
       if (mounted) {
-        // The verified OTP creates and persists the user's Supabase session.
-        // Return to the root AuthGate, which will now show the signed-in app.
+        // Recovery verification emits passwordRecovery. AuthGate then opens
+        // the new-password screen; signup verification opens the signed-in app.
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (_) {
@@ -57,7 +70,11 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
     final strings = AppStrings.of(context)!;
     setState(() => _busy = true);
     try {
-      await _auth.resendSignupEmailOtp(widget.email);
+      if (widget.isPasswordRecovery) {
+        await _auth.resendPasswordRecoveryEmailOtp(widget.email);
+      } else {
+        await _auth.resendSignupEmailOtp(widget.email);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.emailOtpResent)),
@@ -84,8 +101,11 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 28),
-            Icon(Icons.mark_email_read_outlined,
-                size: 64, color: Theme.of(context).colorScheme.primary),
+            Icon(
+              Icons.mark_email_read_outlined,
+              size: 64,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(height: 20),
             Text(
               strings.otpVerificationTitle,
