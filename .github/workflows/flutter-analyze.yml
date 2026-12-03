@@ -3,8 +3,7 @@ name: Flutter analyze
 on:
   push:
     branches:
-      - phase-1/implementation
-      - phase-1/prelaunch-critical-fixes
+      - main
     paths:
       - 'lib/**'
       - 'test/**'
@@ -17,6 +16,9 @@ on:
       - 'scripts/test_product_offer_inventory_migration.sh'
       - 'supabase/SCHEMA.md'
       - '.github/workflows/flutter-analyze.yml'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
