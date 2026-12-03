@@ -24,7 +24,7 @@ void main() {
     expect(find.text('جاكيت شتوي'), findsOneWidget);
     expect(find.text('أسود / L'), findsOneWidget);
     expect(find.text('50 ج.م × 2'), findsOneWidget);
-    expect(find.text('100 ج.م'), findsOneWidget);
+    expect(find.text('100 ج.م'), findsNWidgets(2));
     expect(find.text('شارع النصر، المعادي، عمارة 10'), findsOneWidget);
     expect(
       find.textContaining('لا يوجد دفع إلكتروني أو تحصيل أموال أو شحن فعلي'),
