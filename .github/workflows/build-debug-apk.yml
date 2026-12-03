@@ -1,9 +1,6 @@
 name: Build Debug APK
 
 on:
-  push:
-    branches:
-      - phase-1/prelaunch-critical-fixes
   workflow_dispatch:
 
 permissions:
@@ -17,7 +14,7 @@ jobs:
       - name: Check out implementation branch
         uses: actions/checkout@v4
         with:
-          ref: phase-1/prelaunch-critical-fixes
+          ref: ${{ github.sha }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
