@@ -914,8 +914,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               _hasVariants = value;
               if (value && _variantDrafts.isEmpty) _variantDrafts.add(_VariantDraft());
             }),
-            title: Text(_variantText('إدارة الألوان والمقاسات والمخزون','Manage colors, sizes and stock','Gérer couleurs, tailles et stock')),
-            subtitle: Text(_variantText('للتجار Pro Seller فقط. السعر واحد لكل الاختيارات.','For Pro Sellers only. One price for all options.','Réservé aux vendeurs Pro. Un seul prix pour toutes les options.')),
+            title: Text(_variantText('إدارة مخزون الألوان والمقاسات','Manage color and size stock','Gérer le stock par couleur et taille')),
+            subtitle: Text(_variantText('اختياري للتجار Pro فقط. كل سطر يمثل اختيارًا متاحًا وكمّيته. المقاس يمكن تركه فارغًا. السعر واحد لكل الاختيارات.','Optional for Pro Sellers. Each row is an available option and its quantity. Size may be left blank. One price applies to all options.','Facultatif pour les vendeurs Pro. Chaque ligne représente une option et sa quantité. La taille peut rester vide. Un seul prix pour toutes les options.')),
           ),
           if (_hasVariants) ...[
             const Divider(),
@@ -936,12 +936,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                             isExpanded: true,
                             value: _variantSizeValue(row),
                             decoration: InputDecoration(
-                              labelText: _variantText('المقاس', 'Size', 'Taille'),
+                              labelText: _variantText('المقاس (اختياري)', 'Size (optional)', 'Taille (facultatif)'),
                             ),
                             items: _variantSizeItems(row),
-                            validator: (value) => value == null || value.trim().isEmpty
-                                ? _variantText('اختر المقاس', 'Choose a size', 'Choisissez une taille')
-                                : null,
                             onChanged: _saving
                                 ? null
                                 : (value) => setState(() => row.size.text = value ?? ''),
@@ -1345,13 +1342,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       isExpanded: true,
                       value: _sizeDropdownValue(),
                       decoration: InputDecoration(
-                        labelText: _formText('المقاس', 'Size', 'Taille'),
-                        hintText: _formText('اختر المقاس', 'Choose a size', 'Choisissez une taille'),
+                        labelText: _formText('المقاس (اختياري)', 'Size (optional)', 'Taille (facultatif)'),
+                        hintText: _formText('اختره إذا كان معروفًا', 'Choose if known', 'Choisissez si connu'),
                       ),
                       items: _sizeDropdownItems(),
-                      validator: (value) => value == null
-                          ? _formText('اختر المقاس', 'Choose a size', 'Choisissez une taille')
-                          : null,
                       onChanged: _saving ? null : (value) => setState(() => _size.text = value ?? ''),
                     )
                   else
