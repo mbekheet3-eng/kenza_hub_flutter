@@ -21,10 +21,23 @@ class EmailOtpScreen extends StatefulWidget {
 class _EmailOtpScreenState extends State<EmailOtpScreen> {
   final _auth = AuthService();
   final _code = TextEditingController();
+  final _focusNode = FocusNode();
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -51,9 +64,11 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
       }
 
       if (mounted) {
-        // Recovery verification emits passwordRecovery. AuthGate then opens
-        // the new-password screen; signup verification opens the signed-in app.
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        // AuthGate is the root route. Once the recovery OTP emits the
+        // passwordRecovery auth event, AuthGate displays PasswordRecoveryScreen.
+        // Returning to that root avoids stacking a second recovery screen.
+        Navigator.of(context, rootNavigator: true)
+            .popUntil((route) => route.isFirst);
       }
     } catch (_) {
       if (mounted) {
@@ -75,7 +90,9 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
       } else {
         await _auth.resendSignupEmailOtp(widget.email);
       }
+      _code.clear();
       if (mounted) {
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.emailOtpResent)),
         );
@@ -89,6 +106,86 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _buildCodeBoxes(BuildContext context) {
+    final theme = Theme.of(context);
+    final code = _code.text;
+    return Semantics(
+      label: AppStrings.of(context)!.otpCodeLabel,
+      textField: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _busy ? null : () => _focusNode.requestFocus(),
+        child: SizedBox(
+          height: 62,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0,
+                  child: TextField(
+                    controller: _code,
+                    focusNode: _focusNode,
+                    enabled: !_busy,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _verify(),
+                  ),
+                ),
+              ),
+              IgnorePointer(
+                child: Row(
+                  textDirection: Directionality.of(context),
+                  children: List.generate(6, (index) {
+                    final hasDigit = index < code.length;
+                    final isCurrent = index == code.length && _focusNode.hasFocus;
+                    return Expanded(
+                      child: Container(
+                        height: 58,
+                        margin: EdgeInsetsDirectional.only(
+                          end: index == 5 ? 0 : 7,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isCurrent
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.outline,
+                            width: isCurrent ? 2 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          hasDigit ? code[index] : '',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -124,27 +221,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 28),
-            TextField(
-              controller: _code,
-              enabled: !_busy,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              textAlign: TextAlign.center,
-              maxLength: 6,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              decoration: InputDecoration(
-                labelText: strings.otpCodeLabel,
-                counterText: '',
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _verify(),
-            ),
+            _buildCodeBoxes(context),
             const SizedBox(height: 18),
             FilledButton(
               onPressed: _busy || _code.text.trim().length != 6
