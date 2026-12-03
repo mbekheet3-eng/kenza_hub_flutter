@@ -878,5 +878,11 @@
   "timeTwoDaysAgo": "2 days ago",
   "timeDaysAgo": "{count} days ago",
   "timeDaysAgoMany": "{count} days ago",
-  "timeLongAgo": "More than a month ago"
+  "timeLongAgo": "More than a month ago",
+  "offerDetailsTitle": "Offer details",
+  "statusLabel": "Status",
+  "yourRoleLabel": "Your role",
+  "createdAtLabel": "Created",
+  "lastUpdatedLabel": "Last updated",
+  "offerMessageLabel": "Offer message"
 }
