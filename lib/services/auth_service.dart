@@ -16,8 +16,7 @@ class AuthService {
 
   static bool get isPasswordRecoveryPending => _passwordRecoveryPending;
 
-  /// Capture recovery links as soon as Supabase is initialized. This prevents
-  /// the splash screen delay from swallowing the one-time passwordRecovery event.
+  /// Capture recovery events as soon as Supabase is initialized.
   static void initializeRecoveryListener() {
     _recoverySubscription ??=
         Supabase.instance.client.auth.onAuthStateChange.listen((state) {
@@ -110,11 +109,29 @@ class AuthService {
     );
   }
 
+  /// Sends the recovery email. The Supabase Reset Password template must use
+  /// {{ .Token }} so the email contains a six-digit code instead of a link.
   Future<void> resetPassword(String email) async {
-    await _client.auth.resetPasswordForEmail(
-      email.trim(),
-      redirectTo: _authRedirectUrl,
+    await _client.auth.resetPasswordForEmail(email.trim());
+  }
+
+  Future<void> verifyPasswordRecoveryEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    final response = await _client.auth.verifyOTP(
+      type: OtpType.recovery,
+      email: email.trim(),
+      token: token.trim(),
     );
+    if (response.session == null) {
+      throw StateError('Password recovery verification did not create a session.');
+    }
+  }
+
+  /// Requests a fresh recovery code using the same recovery email endpoint.
+  Future<void> resendPasswordRecoveryEmailOtp(String email) async {
+    await _client.auth.resetPasswordForEmail(email.trim());
   }
 
   Future<void> dismissEmailConfirmationNotice() async {
