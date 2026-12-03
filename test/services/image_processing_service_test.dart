@@ -36,7 +36,7 @@ bool _containsExif(Uint8List bytes) {
 
 void main() {
   test('strips EXIF and caps dimensions on product photos', () async {
-    final source = img.Image(width: 2000, height: 1000);
+    final source = img.Image(width: 2600, height: 1300);
     img.fill(source, color: img.ColorRgb8(0, 160, 0));
     source.exif.imageIfd.make = 'TestPhone';
     source.exif.imageIfd.model = 'TestModel';
@@ -53,8 +53,8 @@ void main() {
     expect(out, isNotNull);
     expect(_containsExif(out!), isFalse);
     final decoded = img.decodeImage(out)!;
-    expect(decoded.width, 1600);
-    expect(decoded.height, 800);
+    expect(decoded.width, 2200);
+    expect(decoded.height, 1100);
     // JPEG magic bytes.
     expect(out[0], 0xFF);
     expect(out[1], 0xD8);
