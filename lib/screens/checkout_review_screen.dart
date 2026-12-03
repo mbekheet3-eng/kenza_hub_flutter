@@ -21,8 +21,6 @@ class CheckoutReviewScreen extends StatelessWidget {
   final Map<String, dynamic> delivery;
   final String? variantLabel;
 
-  bool get _ar => true;
-
   @override
   Widget build(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
