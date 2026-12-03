@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kenza_hub_marketplace/l10n/kenza_localizations.dart';
 import 'package:kenza_hub_marketplace/screens/checkout_review_screen.dart';
 
@@ -33,6 +33,13 @@ void main() {
       find.textContaining('لا يوجد دفع إلكتروني أو تحصيل أموال أو شحن فعلي'),
       findsOneWidget,
     );
-    expect(find.text('تأكيد الطلب التجريبي'), findsOneWidget);
+
+    final confirmButton = find.text('تأكيد الطلب التجريبي');
+    await tester.scrollUntilVisible(
+      confirmButton,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(confirmButton, findsOneWidget);
   });
 }
