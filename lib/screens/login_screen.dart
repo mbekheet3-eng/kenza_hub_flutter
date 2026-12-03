@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import 'email_otp_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -47,17 +48,25 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _forgotPassword() async {
     final strings = AppStrings.of(context)!;
-    if (_email.text.trim().isEmpty) {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.emailFirst)),
       );
       return;
     }
+
+    setState(() => _busy = true);
     try {
-      await _auth.resetPassword(_email.text);
+      await _auth.resetPassword(email);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.resetEmailSent)),
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => EmailOtpScreen(
+              email: email,
+              isPasswordRecovery: true,
+            ),
+          ),
         );
       }
     } catch (error) {
@@ -66,6 +75,8 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(content: Text(strings.resetLinkFailedPrefix)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
