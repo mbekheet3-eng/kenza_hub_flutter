@@ -19,6 +19,8 @@ Color _categoryBackgroundForSlug(String slug) {
       return const Color(0xFFE8F5E9);
     case 'home-supplies':
       return const Color(0xFFFFF1D6);
+    case 'miscellaneous':
+      return const Color(0xFFEDE7F6);
     default:
       return const Color(0xFFF1EAFE);
   }
@@ -34,8 +36,21 @@ String _categoryImageForSlug(String slug) {
       return 'assets/icons/children_supplies.png';
     case 'home-supplies':
       return 'assets/icons/home_supplies.png';
+    case 'miscellaneous':
+      return 'assets/icons/miscellaneous.png';
     default:
       return 'assets/icons/clothing.png';
+  }
+}
+
+String _miscellaneousSubtitle(String languageCode) {
+  switch (languageCode) {
+    case 'ar':
+      return 'متنوع: ملابس، أحذية، ألعاب، كتب وأكثر';
+    case 'fr':
+      return 'Divers : vêtements, chaussures, jouets, livres et plus';
+    default:
+      return 'Mixed: clothes, shoes, toys, books and more';
   }
 }
 
@@ -52,12 +67,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     'shoes',
     'children-supplies',
     'home-supplies',
+    'miscellaneous',
   ];
 
   final _service = MarketplaceService();
   List<Category> _categories = [];
   bool _loading = true;
   String? _error;
+  // Active-store counts per store type (null = not loaded / load failed,
+  // in which case all store cards stay visible as before).
   Map<String, int>? _storeCounts;
 
   @override
@@ -73,6 +91,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
+      // Store counts are best-effort: on failure the store cards all
+      // stay visible, exactly as before.
       Map<String, int>? storeCounts;
       try {
         storeCounts = await _service.getActiveStoreCountsByType();
@@ -175,12 +195,30 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   List<({String imageAsset, String title, String storeType})>
-      _storeCardConfigs(String languageCode) => [
-            (imageAsset: 'assets/icons/1000206209.png', title: _storeName('wekala', languageCode), storeType: 'wekala_markets'),
-            (imageAsset: 'assets/icons/1000206206.png', title: _storeName('social', languageCode), storeType: 'social_stores'),
-            (imageAsset: 'assets/icons/1000206208.png', title: _storeName('stock', languageCode), storeType: 'kenza_stock'),
-            (imageAsset: 'assets/icons/1000206207.png', title: _storeName('local', languageCode), storeType: 'local_brands'),
-          ];
+      _storeCardConfigs(String languageCode) {
+    return [
+      (
+        imageAsset: 'assets/icons/1000206209.png',
+        title: _storeName('wekala', languageCode),
+        storeType: 'wekala_markets',
+      ),
+      (
+        imageAsset: 'assets/icons/1000206206.png',
+        title: _storeName('social', languageCode),
+        storeType: 'social_stores',
+      ),
+      (
+        imageAsset: 'assets/icons/1000206208.png',
+        title: _storeName('stock', languageCode),
+        storeType: 'kenza_stock',
+      ),
+      (
+        imageAsset: 'assets/icons/1000206207.png',
+        title: _storeName('local', languageCode),
+        storeType: 'local_brands',
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,13 +232,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .map((slug) => categoriesBySlug[slug])
         .whereType<Category>()
         .toList();
+    // Miscellaneous sits at the very bottom of the screen, full width with
+    // its own 3D image, instead of breaking the category grid in the middle.
+    final miscellaneousCategory = discoverCategories
+        .where((category) => category.slug == 'miscellaneous')
+        .firstOrNull;
+    final gridCategories = discoverCategories
+        .where((category) => category.slug != 'miscellaneous')
+        .toList();
+    // Store cards with no active stores are hidden; the card reappears
+    // automatically once a store of that type registers.
     final storeCards = _storeCardConfigs(languageCode)
-        .where((card) => _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
-        .map((card) => _DiscoverStoreCard(
-              imageAsset: card.imageAsset,
+        .where((card) =>
+            _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
+        .map(
+          (card) => _DiscoverStoreCard(
+            imageAsset: card.imageAsset,
+            title: card.title,
+            onTap: () => _openStoreDirectory(
+              storeType: card.storeType,
               title: card.title,
-              onTap: () => _openStoreDirectory(storeType: card.storeType, title: card.title),
-            ))
+            ),
+          ),
+        )
         .toList();
 
     return Scaffold(
@@ -255,7 +309,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         sliver: SliverGrid(
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
-                              final category = discoverCategories[index];
+                              final category = gridCategories[index];
                               return _DiscoverCategoryCard(
                                 category: category,
                                 languageCode: languageCode,
@@ -263,7 +317,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 onTap: () => _openCategory(category),
                               );
                             },
-                            childCount: discoverCategories.length,
+                            // With an odd number of categories the last tile
+                            // would sit alone in its row next to an empty
+                            // cell, so it is rendered full width below.
+                            childCount: gridCategories.length -
+                                (gridCategories.length.isOdd ? 1 : 0),
                           ),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
@@ -274,6 +332,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           ),
                         ),
                       ),
+                      if (gridCategories.length.isOdd)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final cellHeight =
+                                    (constraints.maxWidth - 10) / 2 / 1.05;
+                                return SizedBox(
+                                  height: cellHeight,
+                                  child: _DiscoverCategoryCard(
+                                    category: gridCategories.last,
+                                    languageCode: languageCode,
+                                    imageAsset: _categoryImageForSlug(
+                                        gridCategories.last.slug),
+                                    onTap: () =>
+                                        _openCategory(gridCategories.last),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       if (storeCards.isNotEmpty)
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -285,6 +366,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                               crossAxisSpacing: 10,
                               mainAxisSpacing: 10,
                               childAspectRatio: 1.05,
+                            ),
+                          ),
+                        ),
+                      if (miscellaneousCategory != null)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: _DiscoverWideCategoryCard(
+                              category: miscellaneousCategory,
+                              languageCode: languageCode,
+                              imageAsset: _categoryImageForSlug(
+                                  miscellaneousCategory.slug),
+                              subtitle:
+                                  _miscellaneousSubtitle(languageCode),
+                              onTap: () =>
+                                  _openCategory(miscellaneousCategory),
                             ),
                           ),
                         ),
@@ -328,14 +426,18 @@ class _DiscoverCategoryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 alignment: Alignment.center,
-                child: Image.asset(
-                  imageAsset,
-                  width: _discoverIconImageSize,
-                  height: _discoverIconImageSize,
-                  fit: BoxFit.contain,
-                ),
+                child: imageAsset.isEmpty
+                    ? const Icon(Icons.widgets_rounded, size: 64)
+                    : Image.asset(
+                        imageAsset,
+                        width: _discoverIconImageSize,
+                        height: _discoverIconImageSize,
+                        fit: BoxFit.contain,
+                      ),
               ),
               const SizedBox(height: 9),
+              // The name fits on one line (shrunk if needed) instead of
+              // wrapping awkwardly mid-word on narrow cards.
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -343,6 +445,82 @@ class _DiscoverCategoryCard extends StatelessWidget {
                   maxLines: 1,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscoverWideCategoryCard extends StatelessWidget {
+  const _DiscoverWideCategoryCard({
+    required this.category,
+    required this.languageCode,
+    required this.imageAsset,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final Category category;
+  final String languageCode;
+  final String imageAsset;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: _discoverIconBoxSize,
+                height: _discoverIconBoxSize,
+                decoration: BoxDecoration(
+                  color: _categoryBackgroundForSlug(category.slug),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                child: Image.asset(
+                  imageAsset,
+                  width: _discoverIconImageSize,
+                  height: _discoverIconImageSize,
+                  fit: BoxFit.contain,
+                  // The 3D asset is uploaded to the repo separately; fall
+                  // back to the clean icon until it lands.
+                  errorBuilder: (context, error, stackTrace) =>
+                      const Icon(Icons.widgets_rounded, size: 64),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.nameFor(languageCode),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
                 ),
               ),
             ],
