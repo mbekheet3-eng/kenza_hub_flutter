@@ -3,17 +3,23 @@ import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
 
 import '../services/notification_service.dart';
-import 'conversation_screen.dart';
-import 'messages_inbox_screen.dart';
+import 'main_navigation_screen.dart';
 
-class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+/// The notifications list, rendered by the standalone [NotificationsScreen]
+/// route.
+///
+/// Mark-as-read happens here. What happens after a tap is the caller's job:
+/// [onNotificationSelected] receives the tapped row.
+class NotificationsList extends StatefulWidget {
+  const NotificationsList({super.key, required this.onNotificationSelected});
+
+  final void Function(Map<String, dynamic> row) onNotificationSelected;
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
+  State<NotificationsList> createState() => _NotificationsListState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsListState extends State<NotificationsList> {
   final _service = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notifications;
 
@@ -23,45 +29,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _notifications = _service.watchNotifications();
   }
 
-  Future<void> _markAllRead() async {
-    try {
-      await _service.markAllAsRead();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)!.notificationsUpdateError)),
-      );
-    }
-  }
-
   Future<void> _openNotification(Map<String, dynamic> row) async {
     try {
       if (row['is_read'] != true) {
         await _service.markAsRead(row['id'] as String);
-      }
-      if (!mounted) return;
-      final rawData = row['data'];
-      final data = rawData is Map
-          ? Map<String, dynamic>.from(rawData)
-          : <String, dynamic>{};
-      final conversationId = data['conversation_id']?.toString();
-      if (conversationId != null && conversationId.isNotEmpty) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ConversationScreen(conversationId: conversationId),
-          ),
-        );
-      } else {
-        await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const MessagesInboxScreen()),
-        );
       }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppStrings.of(context)!.notificationOpenError)),
       );
+      return;
     }
+    if (!mounted) return;
+    widget.onNotificationSelected(row);
   }
 
   Widget _icon(String? type) {
@@ -69,8 +50,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'new_message' => 'assets/message.png',
       'new_offer' || 'offer_accepted' || 'offer_rejected' =>
         'assets/icons/1795220047615-removebg-preview.png',
-      'order_updated' => 'assets/delivery.png',
-      'new_order' || 'order_accepted' || 'order_rejected' => 'assets/orders.png',
+      'order_updated' || 'order_reminder' || 'order_expired' => 'assets/delivery.png',
+      'new_order' || 'order_accepted' || 'order_rejected' || 'order_delivered' || 'order_completed' => 'assets/orders.png',
       _ => 'assets/notification.png',
     };
     return KenzaAssetIcon(asset, size: 24, scale: 1.3);
@@ -93,8 +74,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return strings.notificationOrderAcceptedTitle;
       case 'order_rejected':
         return strings.notificationOrderRejectedTitle;
+      case 'order_delivered':
+        return strings.notificationOrderDeliveredTitle;
+      case 'order_completed':
+        return strings.notificationOrderCompletedTitle;
       case 'order_updated':
         return strings.notificationOrderUpdatedTitle;
+      case 'order_reminder':
+        return strings.notificationOrderReminderTitle;
+      case 'order_expired':
+        return strings.notificationOrderExpiredTitle;
       default:
         return row['title']?.toString() ?? strings.newNotification;
     }
@@ -109,6 +98,127 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _notifications,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(AppStrings.of(context)!.notificationsLoadError),
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, size: 56),
+                  const SizedBox(height: 12),
+                  Text(AppStrings.of(context)!.emptyNotifications),
+                ],
+              ),
+            ),
+          );
+        }
+        return ListView.separated(
+          itemCount: rows.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final row = rows[index];
+            final unread = row['is_read'] != true;
+            return ListTile(
+              onTap: () => _openNotification(row),
+              leading: CircleAvatar(
+                backgroundColor: unread
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: _icon(row['type']?.toString()),
+              ),
+              title: Text(
+                _notificationTitle(row),
+                style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
+              ),
+              subtitle: Text(
+                "${row['body'] ?? ''}\n${_date(row['created_at'])}",
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              isThreeLine: true,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (unread)
+                    Icon(Icons.circle, size: 10, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Standalone notifications route, opened by push taps and by the bell in
+/// the Messages screen AppBar.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final _service = NotificationService();
+
+  Future<void> _markAllRead() async {
+    try {
+      await _service.markAllAsRead();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.notificationsUpdateError)),
+      );
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> row) async {
+    try {
+      if (!mounted) return;
+      final rawData = row['data'];
+      final data = rawData is Map
+          ? Map<String, dynamic>.from(rawData)
+          : <String, dynamic>{};
+      final conversationId = data['conversation_id']?.toString();
+      // Close the notifications route — plain pop() works whether it was
+      // pushed on the root navigator (push taps) or the Messages tab
+      // navigator (inbox bell) — then let the shell route the user
+      // through the existing Messages tab navigator.
+      Navigator.of(context).pop();
+      await MainNavigationScreen.openMessagesFromNotification(
+        conversationId: conversationId,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.notificationOpenError)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(AppStrings.of(context)!.notificationsTitle),
@@ -119,75 +229,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _notifications,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(AppStrings.of(context)!.notificationsLoadError),
-              ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.notifications_none_rounded, size: 56),
-                    const SizedBox(height: 12),
-                    Text(AppStrings.of(context)!.emptyNotifications),
-                  ],
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              final unread = row['is_read'] != true;
-              return ListTile(
-                onTap: () => _openNotification(row),
-                leading: CircleAvatar(
-                  backgroundColor: unread
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: _icon(row['type']?.toString()),
-                ),
-                title: Text(
-                  _notificationTitle(row),
-                  style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
-                ),
-                subtitle: Text(
-                  "${row['body'] ?? ''}\n${_date(row['created_at'])}",
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                isThreeLine: true,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (unread)
-                      Icon(Icons.circle, size: 10, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-              );
-            },
-          );
-        },
-      ),
+      body: NotificationsList(onNotificationSelected: _openNotification),
     );
   }
 }

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - phase-1/implementation
+      - phase-1/prelaunch-critical-fixes
     paths:
       - 'pubspec.yaml'
       - '.github/workflows/resolve-flutter-dependencies.yml'
@@ -19,7 +20,7 @@ jobs:
       - name: Check out implementation branch
         uses: actions/checkout@v4
         with:
-          ref: phase-1/implementation
+          ref: ${{ github.ref_name }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -42,5 +43,5 @@ jobs:
             echo "pubspec.lock is already up to date."
           else
             git commit -m "chore: sync Flutter dependency lockfile"
-            git push origin HEAD:phase-1/implementation
+            git push origin HEAD:${{ github.ref_name }}
           fi

@@ -18,42 +18,251 @@ class MarketplaceTransactionService {
     return id;
   }
 
+  /// Maps gateway-level routing failures (for example HTTP 502) to the
+  /// same safe message used for explicit routing error codes.
+  Future<FunctionResponse> _invokeFunction(
+    String name, {
+    required Map<String, dynamic> body,
+    required String routingMessage,
+  }) async {
+    try {
+      return await _client.functions.invoke(name, body: body);
+    } on FunctionsHttpException catch (e) {
+      final code = e.details is Map
+          ? (e.details as Map)['error_code']?.toString()
+          : null;
+      if (e.status == 502 ||
+          code == 'routing_temporarily_unavailable' ||
+          code == 'routing_quota_exceeded') {
+        throw Exception(routingMessage);
+      }
+      rethrow;
+    }
+  }
+
+  /// Checks driving-road distance from an operational area center to the
+  /// buyer's delivery point. The center is resolved server-side.
+  Future<Map<String, dynamic>> checkDeliveryDistance({
+    required String serviceAreaId,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
+  }) async {
+    await _requireUserId();
+    final response = await _client.functions.invoke(
+      'check-delivery-distance',
+      body: {
+        'service_area_id': serviceAreaId,
+        'delivery_latitude': deliveryLatitude,
+        'delivery_longitude': deliveryLongitude,
+      },
+    );
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw Exception('Invalid delivery-distance response');
+  }
+
   Future<void> createOrder({
     required String productId,
     required String sellerId,
     required double price,
+    required String serviceAreaId,
+    required String deliveryAddress,
+    String? deliveryLandmark,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
+    String? variantId,
+    int quantity = 1,
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
     if (userId == sellerId) throw Exception(strings.ownProductCannotBuy);
-    await _client.from('product_orders').insert({
-      'product_id': productId,
-      'buyer_id': userId,
-      'seller_id': sellerId,
-      'agreed_price': price,
-      'currency': 'EGP',
-      'status': 'pending',
-    });
+    final activeOffer = await _client.from('product_offers').select('id')
+        .eq('product_id', productId).eq('buyer_id', userId).eq('status', 'pending').maybeSingle();
+    if (activeOffer != null) throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+        ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
+        : 'You already have a pending offer for this product.');
+    if (price <= 0) throw Exception(strings.priceMustBePositive);
+    final response = await _invokeFunction(
+      'create-delivery-order',
+      body: {
+        'product_id': productId, 'variant_id': variantId, 'quantity': quantity,
+        'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
+        'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
+        'delivery_longitude': deliveryLongitude,
+      },
+      routingMessage: AppLocale.notifier.value.languageCode == 'ar'
+          ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
+          : 'Road distance could not be verified. The order was not submitted.',
+    );
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 || data is! Map || data['success'] != true) {
+      final code = data is Map ? data['error_code']?.toString() : null;
+      if (code == 'outside_delivery_coverage') throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.' : 'This address is outside Kenza pilot delivery coverage.');
+      if (code == 'routing_temporarily_unavailable' || code == 'routing_quota_exceeded' || code == 'delivery_not_configured')
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
+      throw Exception(data is Map ? (data['error'] ?? data['error_code'] ?? 'Order could not be created').toString() : 'Invalid delivery-order response');
+    }
   }
 
   Future<void> createOffer({
     required String productId,
     required String sellerId,
     required double offeredPrice,
+    required String serviceAreaId,
+    required String deliveryAddress,
+    String? deliveryLandmark,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
     String? message,
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
     if (userId == sellerId) throw Exception(strings.cannotOfferOwnProduct);
     if (offeredPrice <= 0) throw Exception(strings.priceMustBePositive);
+    final coverage = await checkDeliveryDistance(
+      serviceAreaId: serviceAreaId,
+      deliveryLatitude: deliveryLatitude,
+      deliveryLongitude: deliveryLongitude,
+    );
+    if (coverage['eligible'] != true) {
+      throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.'
+          : 'This address is outside Kenza pilot delivery coverage.');
+    }
+    final roadKm = (coverage['road_distance_km'] as num).toDouble();
     await _client.from('product_offers').insert({
       'product_id': productId,
-      'buyer_id': userId,
-      'seller_id': sellerId,
       'offered_price': offeredPrice,
-      'currency': 'EGP',
-      'status': 'pending',
+      'delivery_service_area_id': serviceAreaId,
+      'delivery_address': deliveryAddress,
+      'delivery_landmark': deliveryLandmark,
+      'delivery_latitude': deliveryLatitude,
+      'delivery_longitude': deliveryLongitude,
+      'delivery_road_distance_km': roadKm,
       if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+    });
+  }
+
+  Future<void> acceptOffer(String offerId) async {
+    await _requireUserId();
+    final response = await _client.functions.invoke(
+      'accept-delivery-offer',
+      body: {'offer_id': offerId},
+    );
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 ||
+        data is! Map || data['success'] != true) {
+      final code = data is Map ? data['error_code']?.toString() : null;
+      if (code == 'offer_requires_delivery_address') {
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'العرض قديم ولا يحتوي على عنوان توصيل. اطلب من المشتري إرسال عرض جديد مع العنوان.'
+            : 'This offer has no delivery address. Ask the buyer to submit a new offer with delivery details.');
+      }
+      if (code == 'outside_delivery_coverage') {
+        throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+            ? 'عنوان المشتري خارج نطاق التوصيل التجريبي.'
+            : 'The buyer address is outside pilot delivery coverage.');
+      }
+      throw Exception(data is Map
+          ? (data['error'] ?? data['error_code'] ?? 'Offer could not be accepted').toString()
+          : 'Invalid offer-acceptance response');
+    }
+  }
+
+  Future<void> counterOffer({
+    required String offerId,
+    required double counterPrice,
+    String? message,
+  }) async {
+    await _requireUserId();
+    await _client.rpc('counter_product_offer', params: {
+      'p_offer_id': offerId,
+      'p_counter_price': counterPrice,
+      'p_counter_message': message?.trim().isEmpty == true ? null : message?.trim(),
+    });
+  }
+
+  Future<bool> hasPendingOffer(String productId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final offer = await _client
+        .from('product_offers')
+        .select('id')
+        .eq('product_id', productId)
+        .eq('buyer_id', userId)
+        .eq('status', 'pending')
+        .maybeSingle();
+    return offer != null;
+  }
+
+
+  Future<Map<String, dynamic>?> getMyProductRequestState(String productId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return null;
+
+    final offer = await _client
+        .from('product_offers')
+        .select('status,created_at')
+        .eq('product_id', productId)
+        .eq('buyer_id', userId)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    final order = await _client
+        .from('product_orders')
+        .select('status,created_at')
+        .eq('product_id', productId)
+        .eq('buyer_id', userId)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (offer == null && order == null) return null;
+    if (offer == null) return {'type': 'order', 'status': order!['status']};
+    if (order == null) return {'type': 'offer', 'status': offer['status']};
+
+    final offerDate = DateTime.tryParse(offer['created_at'] as String? ?? '');
+    final orderDate = DateTime.tryParse(order['created_at'] as String? ?? '');
+    if (offerDate != null && orderDate != null && orderDate.isAfter(offerDate)) {
+      return {'type': 'order', 'status': order['status']};
+    }
+    return {'type': 'offer', 'status': offer['status']};
+  }
+
+  Future<void> requestOrderPostponement({
+    required String orderId,
+    required DateTime requestedUntil,
+  }) async {
+    await _requireUserId();
+    await _client.rpc('request_order_postponement', params: {
+      'p_order_id': orderId,
+      'p_requested_until': requestedUntil.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> respondOrderPostponement({
+    required String orderId,
+    required bool approve,
+  }) async {
+    await _requireUserId();
+    await _client.rpc('respond_order_postponement', params: {
+      'p_order_id': orderId,
+      'p_approve': approve,
+    });
+  }
+
+  Future<void> cancelAcceptedOrder({
+    required String orderId,
+    required String reason,
+    String? note,
+  }) async {
+    await _requireUserId();
+    await _client.rpc('cancel_accepted_order', params: {
+      'p_order_id': orderId,
+      'p_reason': reason,
+      'p_note': note,
     });
   }
 

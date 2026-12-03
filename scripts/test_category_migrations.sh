@@ -33,8 +33,8 @@ SQL
 # Supabase applies each migration transactionally. Keep that behavior here because
 # the category expansion uses a temporary translation table with ON COMMIT DROP.
 for migration in \
-  supabase/migrations/20261110010000_add_french_category_names.sql \
-  supabase/migrations/20261110011000_require_all_category_translations.sql \
+  supabase/migrations/20261110200047_add_french_category_names.sql \
+  supabase/migrations/20261110200304_require_all_category_translations.sql \
   supabase/migrations/20261110233041_expand_marketplace_category_tree.sql \
   supabase/migrations/20261110233452_fix_category_tree_sort_order.sql
 do
@@ -44,6 +44,36 @@ do
     printf '\nCOMMIT;\n'
   } | psql -v ON_ERROR_STOP=1
 done
+
+# Validate the proposed Miscellaneous seed against the disposable database twice.
+# The second run proves the slug-based upserts are idempotent.
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261126220749_add_miscellaneous_category.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261126220749_add_miscellaneous_category.sql
+
+psql -v ON_ERROR_STOP=1 <<'SQL'
+do $$
+begin
+  if not exists (
+    select 1 from public.categories
+    where parent_id is null and slug = 'miscellaneous'
+      and name_ar = 'متفرقات' and name_en = 'Miscellaneous'
+      and name_fr = 'Divers'
+  ) then
+    raise exception 'Miscellaneous root category or translations are missing';
+  end if;
+
+  if (select count(*) from public.categories
+      where slug in (
+        'miscellaneous-books',
+        'miscellaneous-office-equipment',
+        'miscellaneous-tools-equipment',
+        'miscellaneous-other'
+      ) and parent_id = (select id from public.categories where slug = 'miscellaneous')) <> 4 then
+    raise exception 'Miscellaneous child categories are incomplete';
+  end if;
+end;
+$$;
+SQL
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 do $$

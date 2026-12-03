@@ -11,10 +11,12 @@ import '../models/product.dart';
 import '../models/category.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
+import '../utils/price_format.dart';
 import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
+import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -32,8 +34,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final _favoritesService = FavoritesService();
   late Future<Product> _product;
   late Future<List<Category>> _categories;
+  late Future<Map<String, dynamic>?> _myRequestState;
   bool _isFavorite = false;
   bool _favoriteLoading = false;
+  String? _selectedVariantId;
+  int _selectedQuantity = 1;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
 
   AppStrings get _l10n => AppStrings.of(context)!;
@@ -50,12 +55,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     super.initState();
     _product = _service.getProduct(widget.productId);
     _categories = _service.getCategories();
+    _myRequestState = _transactionService.getMyProductRequestState(widget.productId);
     _loadFavoriteStatus();
   }
 
   void _reload() => setState(() {
         _product = _service.getProduct(widget.productId);
         _categories = _service.getCategories();
+        _myRequestState = _transactionService.getMyProductRequestState(widget.productId);
       });
 
   Future<void> _loadFavoriteStatus() async {
@@ -98,7 +105,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareProduct(Product product) async {
-    final text = '${product.title}\n${product.price.toStringAsFixed(0)} ${_l10n.currency}\nKenza';
+    final text = '${product.title}\n${formatPrice(product.price)}\nKenza';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
@@ -150,9 +157,46 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return mounted && Supabase.instance.client.auth.currentUser != null;
   }
 
-  Future<void> _buy(Product product) async {
+  Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
+
+    // Check the buyer's pending offer before showing purchase confirmation.
+    try {
+      final hasPendingOffer =
+          await _transactionService.hasPendingOffer(product.id);
+      if (!mounted) return;
+      if (hasPendingOffer) {
+        final language = Localizations.localeOf(context).languageCode;
+        final message = language == 'ar'
+            ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
+            : language == 'fr'
+                ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut avant de passer une commande.'
+                : 'You already have a pending offer for this product. Check its status before placing an order.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      final language = Localizations.localeOf(context).languageCode;
+      final message = language == 'ar'
+          ? 'تعذر التحقق من حالة العرض. حاول مرة أخرى قبل الشراء.'
+          : language == 'fr'
+              ? 'Impossible de vérifier le statut de votre offre. Réessayez avant d’acheter.'
+              : 'Could not verify your offer status. Please try again before purchasing.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+    );
+    if (delivery == null || !mounted) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -170,6 +214,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         productId: product.id,
         sellerId: product.ownerId,
         price: product.price,
+        serviceAreaId: delivery['service_area_id'] as String,
+        deliveryAddress: delivery['address'] as String,
+        deliveryLandmark: delivery['landmark'] as String?,
+        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+        variantId: variantId,
+        quantity: quantity,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -178,9 +229,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_l10n.orderSendFailed}: $error')),
-        );
+        final language = Localizations.localeOf(context).languageCode;
+        final message = error.toString().contains('out_of_stock')
+            ? (language == 'ar' ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.' : language == 'fr' ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.' : 'The selected quantity is no longer available. Choose another option.')
+            : '${_l10n.orderSendFailed}: $error';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
@@ -188,7 +241,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _makeOffer(Product product) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
-    final priceController = TextEditingController(text: product.price.toStringAsFixed(2));
+    final priceController = TextEditingController();
     final noteController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final result = await showDialog<bool>(
@@ -203,7 +256,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               TextFormField(
                 controller: priceController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: _l10n.proposedPriceLabel),
+                decoration: InputDecoration(
+                  labelText: _l10n.proposedPriceLabel,
+                  hintText: product.price.toStringAsFixed(0),
+                ),
                 validator: (value) {
                   final price = double.tryParse((value ?? '').trim());
                   return price == null || price <= 0 ? _l10n.invalidPrice : null;
@@ -229,13 +285,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ),
     );
     if (result == true) {
-      try {
-        await _transactionService.createOffer(
-          productId: product.id,
-          sellerId: product.ownerId,
-          offeredPrice: double.parse(priceController.text.trim()),
-          message: noteController.text,
-        );
+      final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+        MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+      );
+      if (delivery != null && mounted) {
+        try {
+          await _transactionService.createOffer(
+            productId: product.id,
+            sellerId: product.ownerId,
+            offeredPrice: double.parse(priceController.text.trim()),
+            serviceAreaId: delivery['service_area_id'] as String,
+            deliveryAddress: delivery['address'] as String,
+            deliveryLandmark: delivery['landmark'] as String?,
+            deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+            deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+            message: noteController.text,
+          );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(_l10n.offerSent)),
@@ -246,6 +311,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('${_l10n.offerSendFailed}: $error')),
           );
+        }
         }
       }
     }
@@ -275,6 +341,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: TextStyle(color: Theme.of(context).colorScheme.secondary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -297,6 +388,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
           final product = snapshot.data!;
           final isOwner = userId != null && userId == product.ownerId;
+          ProductVariant? selectedVariant;
+          for (final variant in product.variants) {
+            if (variant.id == _selectedVariantId) { selectedVariant = variant; break; }
+          }
+          if (selectedVariant == null) {
+            for (final variant in product.variants) {
+              if (variant.quantity > 0) { selectedVariant = variant; break; }
+            }
+            selectedVariant ??= product.variants.isEmpty ? null : product.variants.first;
+          }
+          final selectedQuantity = selectedVariant == null
+              ? 1
+              : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
 
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -313,6 +417,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    FutureBuilder<Map<String, dynamic>?>(
+                      future: _myRequestState,
+                      builder: (context, stateSnapshot) {
+                        final state = stateSnapshot.data;
+                        if (state == null) return const SizedBox.shrink();
+                        final language = Localizations.localeOf(context).languageCode;
+                        final isOffer = state['type'] == 'offer';
+                        final status = state['status'] as String? ?? '';
+                        final statusText = switch (status) {
+                          'pending' => _l10n.statusPending,
+                          'accepted' => _l10n.statusAccepted,
+                          'rejected' => _l10n.statusRejected,
+                          'cancelled' => _l10n.statusCancelled,
+                          'completed' => _l10n.statusCompleted,
+                          'delivered' => _l10n.statusDelivered,
+                          'expired' => _l10n.statusExpired,
+                          _ => status,
+                        };
+                        final prefix = language == 'ar'
+                            ? (isOffer ? 'حالة عرضك: ' : 'حالة طلبك: ')
+                            : language == 'fr'
+                                ? (isOffer ? 'Votre offre : ' : 'Votre demande : ')
+                                : (isOffer ? 'Your offer: ' : 'Your request: ');
+                        final color = status == 'accepted' || status == 'completed'
+                            ? Colors.green
+                            : status == 'rejected' || status == 'cancelled' || status == 'expired'
+                                ? Theme.of(context).colorScheme.error
+                                : Theme.of(context).colorScheme.primary;
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Chip(
+                              avatar: Icon(Icons.info_outline, size: 17, color: color),
+                              label: Text('$prefix$statusText'),
+                              side: BorderSide(color: color.withValues(alpha: 0.35)),
+                              backgroundColor: color.withValues(alpha: 0.08),
+                              labelStyle: TextStyle(color: color, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     Text(product.title, style: Theme.of(context).textTheme.headlineSmall),
                     if (product.customCategoryName?.isNotEmpty == true) ...[
                       const SizedBox(height: 6),
@@ -320,17 +467,118 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ],
                     const SizedBox(height: 10),
                     Text(
-                      '${product.price.toStringAsFixed(2)} ${_l10n.currency}',
+                      formatPrice(product.price),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold,
                           ),
                     ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (product.condition != null)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              product.condition == 'new'
+                                  ? (Localizations.localeOf(context).languageCode == 'ar' ? 'جديد' : Localizations.localeOf(context).languageCode == 'fr' ? 'Neuf' : 'New')
+                                  : (Localizations.localeOf(context).languageCode == 'ar' ? 'مستعمل' : Localizations.localeOf(context).languageCode == 'fr' ? 'Occasion' : 'Used'),
+                            ),
+                          ),
+                        if (!product.hasVariants)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              Localizations.localeOf(context).languageCode == 'ar'
+                                  ? 'الكمية المتاحة: ${product.availableQuantity}'
+                                  : Localizations.localeOf(context).languageCode == 'fr'
+                                      ? 'Disponible : ${product.availableQuantity}'
+                                      : 'Available: ${product.availableQuantity}',
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (product.location?.trim().isNotEmpty == true) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 18),
+                          const SizedBox(width: 4),
+                          Expanded(child: Text(product.location!.trim())),
+                        ],
+                      ),
+                    ],
+                    // Structured listing details. Rows with no value are
+                    // hidden; defects always shows, as "لا يوجد" when empty.
+                    const SizedBox(height: 14),
+                    if (product.condition != null)
+                      _detailRow(
+                        _l10n.productConditionLabel,
+                        product.condition == 'new'
+                            ? (Localizations.localeOf(context).languageCode == 'ar' ? 'جديد' : Localizations.localeOf(context).languageCode == 'fr' ? 'Neuf' : 'New')
+                            : (Localizations.localeOf(context).languageCode == 'ar' ? 'مستعمل' : Localizations.localeOf(context).languageCode == 'fr' ? 'Occasion' : 'Used'),
+                      ),
+                    if (product.size?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productSizeLabel, product.size!.trim()),
+                    if (product.brand?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productBrandLabel, product.brand!.trim()),
+                    if (product.material?.trim().isNotEmpty == true)
+                      _detailRow(_l10n.productMaterialLabel, product.material!.trim()),
+                    _detailRow(
+                      _l10n.productDefectsLabel,
+                      product.defects?.trim().isNotEmpty == true
+                          ? product.defects!.trim()
+                          : _l10n.productNoDefects,
+                    ),
+                    if (product.hasVariants) ...[
+                      const SizedBox(height: 14),
+                      if (product.variants.isEmpty || product.availableQuantity == 0)
+                        Text(Localizations.localeOf(context).languageCode == 'ar' ? 'نفد المخزون' : Localizations.localeOf(context).languageCode == 'fr' ? 'Épuisé' : 'Out of stock', style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold))
+                      else ...[
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedVariant?.id,
+                          decoration: InputDecoration(labelText: Localizations.localeOf(context).languageCode == 'ar' ? 'اللون / المقاس' : Localizations.localeOf(context).languageCode == 'fr' ? 'Couleur / taille' : 'Color / size'),
+                          items: product.variants.map((v) => DropdownMenuItem<String>(
+                            value: v.id,
+                            enabled: v.quantity > 0,
+                            child: Text('${v.color == null ? '—' : v.colorLabel(Localizations.localeOf(context).languageCode)} / ${v.size ?? '—'}  •  ${Localizations.localeOf(context).languageCode == 'ar' ? 'متاح' : Localizations.localeOf(context).languageCode == 'fr' ? 'Disponible' : 'Available'} ${v.quantity}'),
+                          )).toList(),
+                          onChanged: (id) => setState(() { _selectedVariantId = id; _selectedQuantity = 1; }),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Text(Localizations.localeOf(context).languageCode == 'ar' ? 'الكمية' : Localizations.localeOf(context).languageCode == 'fr' ? 'Quantité' : 'Quantity'),
+                            const Spacer(),
+                            IconButton(
+                              onPressed: selectedVariant == null || selectedQuantity <= 1
+                                  ? null : () => setState(() => _selectedQuantity = selectedQuantity - 1),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                            Text('$selectedQuantity', style: Theme.of(context).textTheme.titleMedium),
+                            IconButton(
+                              onPressed: selectedVariant == null || selectedQuantity >= selectedVariant.quantity
+                                  ? null : () => setState(() => _selectedQuantity = selectedQuantity + 1),
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text('${Localizations.localeOf(context).languageCode == 'ar' ? 'المتاح' : Localizations.localeOf(context).languageCode == 'fr' ? 'Disponible' : 'Available'}: ${selectedVariant?.quantity ?? 0}'),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${Localizations.localeOf(context).languageCode == 'ar' ? 'الإجمالي' : Localizations.localeOf(context).languageCode == 'fr' ? 'Total' : 'Total'}: ${formatPrice(product.price * selectedQuantity)}',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ],
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
                       children: [
-                        OutlinedButton.icon(
+                        if (!isOwner) OutlinedButton.icon(
                           onPressed: _favoriteLoading ? null : () => _toggleFavorite(product),
                           icon: _favoriteLoading
                               ? const SizedBox(
@@ -417,7 +665,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: () => _buy(product),
+                          onPressed: product.hasVariants && (selectedVariant == null || selectedVariant.quantity == 0) ? null : () => _buy(product, variantId: selectedVariant?.id, quantity: product.hasVariants ? selectedQuantity : 1),
                           icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
                           label: Text(_l10n.buyNowLabel),
                         ),
@@ -425,7 +673,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(
+                          if (!product.hasVariants) Expanded(
                             child: OutlinedButton.icon(
                               onPressed: () => _makeOffer(product),
                               icon: const Icon(Icons.local_offer_outlined),
