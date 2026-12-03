@@ -46,7 +46,8 @@ class SizeSystems {
 
   /// Men's trousers and jeans: waist in inches.
   static const List<String> menWaist = [
-    '28', '30', '32', '34', '36', '38', '40', '42', '44',
+    '28', '29', '30', '31', '32', '33', '34', '35', '36',
+    '37', '38', '39', '40', '41', '42', '43', '44',
   ];
 
   /// Women's dresses, skirts, trousers, jeans, abayas and outerwear:
@@ -55,9 +56,9 @@ class SizeSystems {
     '32', '34', '36', '38', '40', '42', '44', '46', '48', '50', '52', '54',
   ];
 
-  /// Kids clothing, stored as compact age codes. The EU numeric size is the
-  /// child's height in cm (e.g. `104` ≈ 3–4 years); see [labelFor] for the
-  /// display label in the app language.
+  /// Kids clothing, stored as compact age-range codes. The displayed labels
+  /// are localized by [labelFor]; age ranges are practical seller-facing
+  /// choices and are not interchangeable with EU height-in-cm numeric sizes.
   static const List<String> kidsAge = [
     '0-3M', '3-6M', '6-9M', '9-12M', '12-18M', '18-24M',
     '2-3Y', '3-4Y', '4-5Y', '5-6Y', '6-7Y', '7-8Y', '8-9Y',
@@ -73,13 +74,16 @@ class SizeSystems {
     if (slug.startsWith('shoes-kids')) return shoesKids;
     if (slug.startsWith('shoes')) return shoesAdult;
     if (slug == 'clothes-men-suits') return menSuits;
-    if (slug == 'clothes-men-trousers' || slug == 'clothes-men-jeans') {
+    if (slug == 'clothes-men-trousers' ||
+        slug == 'clothes-men-jeans' ||
+        slug == 'clothes-men-shorts') {
       return menWaist;
     }
     if (slug.startsWith('clothes-men')) return intlMen;
     if (slug == 'clothes-women-dresses' ||
         slug == 'clothes-women-evening-dresses' ||
         slug == 'clothes-women-skirts' ||
+        slug == 'clothes-women-shorts' ||
         slug == 'clothes-women-trousers' ||
         slug == 'clothes-women-jeans' ||
         slug == 'clothes-women-abayas' ||
