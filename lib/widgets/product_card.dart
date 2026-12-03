@@ -50,6 +50,8 @@ class ProductCard extends StatelessWidget {
                       : Image.network(
                           product.primaryImage!,
                           fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          gaplessPlayback: true,
                           cacheWidth: imageDecodeSize,
                           cacheHeight: (imageDecodeSize * 5 / 4).round(),
                           errorBuilder: (_, __, ___) => const ColoredBox(
