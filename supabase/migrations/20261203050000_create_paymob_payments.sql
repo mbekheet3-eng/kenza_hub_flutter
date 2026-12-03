@@ -55,12 +55,9 @@
 --   (8) Re-run safety made real (see below) — the v1 "Idempotent"
 --       claim was not true for constraints and column types.
 --
--- Historical changes in v2.1 (review corrections, 2026-12-02; superseded
--- where noted by v2.3 below):
--- (the v2.1 draft was never applied)
--- Changes originally made in v2.1 (review corrections, 2026-12-02 — found while verifying
--- the v2 draft against the 8 points before delivery; the v2 draft itself
--- was never applied or delivered):
+-- Historical changes in v2.1 (review corrections, 2026-12-02; the v2.1
+-- draft was never applied or delivered, and changes superseded by v2.3
+-- are identified below):
 --   (a) v2.1 originally used DROP VIEW + CREATE VIEW. v2.3 below replaces
 --       that with CREATE OR REPLACE + ALTER VIEW SET to avoid dependency
 --       failures while still explicitly setting security options.
