@@ -469,8 +469,6 @@
   "privacyIntro": "توضح هذه السياسة البيانات الشخصية التي قد تعالجها كنزا، وأغراض المعالجة، وطرق الحماية والاحتفاظ وممارسة الحقوق. صيغت وفق تصميم المرحلة الأولى وبالاستناد إلى قانون حماية البيانات الشخصية رقم 151 لسنة 2020 ولائحته التنفيذية رقم 816 لسنة 2025. وتظل متطلبات الترخيص والتصاريح والموافقات القانونية واجبة الاستيفاء قبل التشغيل بحسب الحالة.",
   "privacyDataTitle": "1. البيانات التي نتعامل معها",
   "privacyDataBody": "قد نعالج بيانات الحساب الأساسية مثل الاسم الظاهر والبريد الإلكتروني وبيانات تسجيل الدخول أو مزود الدخول الذي تختاره، وبيانات الملف الشخصي، ومحتوى إعلاناتك مثل الصور والوصف والسعر والتصنيف، والمراسلات والبلاغات التي تقدمها، وبعض البيانات التقنية وسجلات الأمان اللازمة لتشغيل الخدمة وحمايتها. نطلب البيانات اللازمة للغرض المحدد فقط، ولا تطلب إدخال بيانات حساسة في الإعلان أو المحادثة.",
-  "privacyAnalyticsTitle": "تحليلات الاستخدام",
-  "privacyAnalyticsBody": "تحليلات الاستخدام (Google Analytics for Firebase): يستخدم كنزا خدمة تحليلات جوجل لجمع بيانات استخدام غير شخصية، مثل الشاشات التي تزورها والإجراءات داخل التطبيق (كمشاهدة منتج أو إرسال عرض)، لتحسين التطبيق وقياس أدائه. هذه الخدمة لا تجمع اسمك أو بريدك الإلكتروني أو رقم هاتفك أو موقعك الدقيق، ولا نربط بيانات التحليلات بحسابك أو هويتك. وتخضع هذه البيانات لسياسة خصوصية جوجل.",
   "privacyUseTitle": "2. كيف نستخدم البيانات",
   "privacyUseBody": "نستخدم البيانات لإنشاء الحساب وإدارته، والتحقق من تسجيل الدخول، وإتاحة تصفح المنتجات ونشرها وتعديلها وحذفها، وتشغيل البحث والتواصل والخصائص المتاحة، والرد على الدعم والبلاغات، وحماية الحسابات والأنظمة، ومنع الاحتيال، والامتثال للالتزامات القانونية. لا نستخدم البيانات لغرض جديد غير متوافق دون أساس قانوني واستيفاء الموافقات المطلوبة.",
   "privacyAiReviewTitle": "3. مراجعة صور المنتجات آليًا",
@@ -501,7 +499,6 @@
   "displayNameLabel": "الاسم الذي سيظهر للآخرين",
   "conversationTitle": "المحادثة",
   "messageHint": "اكتب رسالتك",
-  "messageDetailsTitle": "تفاصيل الرسالة",
   "startConversation": "ابدأ المحادثة برسالة للبائع",
   "favoritesTitle": "المفضلة",
   "favoriteRemoved": "تمت إزالة المنتج من المفضلة",
@@ -509,8 +506,7 @@
   "favoriteHint": "اضغط على القلب في صورة أي منتج لحفظه هنا",
   "notificationsTitle": "الإشعارات",
   "readAll": "قراءة الكل",
-  "notificationsEmptyTitle": "لا توجد إشعارات بعد",
-  "notificationsEmptySubtitle": "عندما يحدث شيء يخصك، ستظهر إشعاراتك هنا",
+  "emptyNotifications": "لا توجد إشعارات حتى الآن",
   "retryAction": "إعادة المحاولة",
   "searchTitle": "البحث عن المنتجات",
   "searchHint": "ابحث عن منتج",
@@ -520,95 +516,9 @@
   "priceHighLabel": "السعر: الأعلى أولاً",
   "noResults": "لا توجد نتائج مطابقة",
   "descriptionLabel": "الوصف",
-  "productConditionLabel": "الحالة",
-  "productSizeLabel": "المقاس",
-  "productBrandLabel": "الماركة",
-  "productMaterialLabel": "الخامة",
-  "productDefectsLabel": "العيوب",
-  "productNoDefects": "لا يوجد",
   "buyNowLabel": "شراء الآن",
   "offerLabel": "قدم عرض",
   "contactSellerLabel": "التواصل مع البائع",
-  "timeJustNow": "الآن",
-  "timeLabel": "الوقت",
-  "timeOneMinuteAgo": "منذ دقيقة",
-  "timeTwoMinutesAgo": "منذ دقيقتين",
-  "timeMinutesAgo": "منذ {count} دقائق",
-  "@timeMinutesAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeMinutesAgoMany": "منذ {count} دقيقة",
-  "@timeMinutesAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeOneHourAgo": "منذ ساعة",
-  "timeTwoHoursAgo": "منذ ساعتين",
-  "timeHoursAgo": "منذ {count} ساعات",
-  "@timeHoursAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeHoursAgoMany": "منذ {count} ساعة",
-  "@timeHoursAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeOneDayAgo": "منذ يوم",
-  "timeTwoDaysAgo": "منذ يومين",
-  "timeDaysAgo": "منذ {count} أيام",
-  "@timeDaysAgo": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeDaysAgoMany": "منذ {count} يومًا",
-  "@timeDaysAgoMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "timeLongAgo": "منذ أكثر من شهر",
-  "askSellerLabel": "اسأل البائع",
-  "memberItemsTab": "منتجات البائع",
-  "similarItemsTab": "منتجات مشابهة",
-  "noMemberItems": "لا توجد منتجات أخرى لهذا البائع",
-  "noSimilarItems": "لا توجد منتجات مشابهة",
-  "offerForVariantLabel": "العرض على: {variant}",
-  "@offerForVariantLabel": {
-    "placeholders": {
-      "variant": {
-        "type": "String"
-      }
-    }
-  },
-  "protectionTitle": "تسوّق وبيع بأمان",
-  "protectionBody": "كل عملية شراء مشمولة بسياسة الاسترداد والمعاملات الآمنة والدعم.",
-  "protectionLearnMore": "اعرف كيف تتم حمايتك",
-  "totalInclFeeLabel": "الإجمالي شامل الرسوم",
-  "shippingPricingTitle": "سعر الشحن",
-  "shippingPricingBody": "أضف عنوانك لعرض سعر الشحن.",
-  "addAddressLabel": "إضافة عنوان",
-  "bundlesTitle": "تسوّق الباندلز",
-  "bundlesSubtitle": "وفّر عند شراء أكثر من قطعة من نفس البائع.",
-  "createBundleLabel": "إنشاء باندل",
   "deleteLabel": "حذف",
   "cancelLabel": "إلغاء",
   "editLabel": "تعديل",
@@ -658,11 +568,9 @@
   "rejectedToast": "تم الرفض",
   "statusUpdateFailed": "تعذر تحديث الحالة. حاول مرة أخرى.",
   "inboxLoadError": "تعذر تحميل البيانات. حاول مرة أخرى.",
-  "messagesEmptyTitle": "لا توجد رسائل بعد",
-  "messagesEmptySubtitle": "عندما يرسل لك أحدهم رسالة، ستظهر هنا",
+  "noConversations": "لا توجد محادثات حتى الآن",
   "noOffers": "لا توجد عروض حتى الآن",
   "noPurchaseOrders": "لا توجد طلبات شراء حتى الآن",
-  "noOrdersOrOffers": "لا توجد طلبات أو عروض حتى الآن",
   "startConversationShort": "ابدأ المحادثة",
   "messagePreviewFallback": "رسالة",
   "sellerRole": "البائع",
@@ -676,9 +584,6 @@
   "purchaseOrdersTab": "طلبات الشراء",
   "sentPurchaseOrdersTab": "طلبات أرسلتها",
   "receivedPurchaseOrdersTab": "طلبات وصلتك",
-  "ordersAndOffersTitle": "طلباتي وعروضي",
-  "ordersIncomingTab": "واردة",
-  "ordersOutgoingTab": "صادرة",
   "messagesTab": "الرسائل",
   "favoriteAddedToast": "تمت إضافة المنتج للمفضلة",
   "priceRangeTitle": "نطاق السعر بالجنيه المصري",
@@ -784,7 +689,6 @@
   "profileNamePrivacy": "الاسم الكامل، إذا كتبته، يظهر لك وحدك. الأعضاء الآخرون يرون الاسم الأول فقط.",
   "messagesOffersOrdersTitle": "الرسائل والعروض وطلبات الشراء",
   "messagesOffersOrdersSubtitle": "محادثاتك والطلبات الواردة والصادرة",
-  "ordersAndOffersSubtitle": "طلباتك وعروضك الواردة والصادرة",
   "reviewGenderRequests": "مراجعة طلبات تغيير النوع",
   "registeredGender": "النوع المسجل",
   "genderChangeAdminOnly": "طلب تغيير النوع من خلال الإدارة فقط",
@@ -898,19 +802,6 @@
   "sellerLocationSaveFailed": "تعذر تحديث المنطقة. حاول مرة أخرى.",
   "sellerNoReviews": "لا توجد تقييمات بعد",
   "sellerReviewTitle": "آراء المشترين",
-  "sellerProductsTab": "المنتجات",
-  "sellerReviewsTab": "المراجعات",
-  "sellerAboutTab": "نبذة عن البائع",
-  "sellerSoldCountLabel": "{count} قطعة مباعة",
-  "@sellerSoldCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "sellerActiveToday": "نشط اليوم",
-  "sellerLastActiveLabel": "آخر نشاط",
   "verifiedPhoneBadge": "رقم الهاتف مؤكد",
   "verifiedIdentityBadge": "هوية موثقة",
   "verifiedStoreBadge": "متجر موثق",
@@ -951,5 +842,131 @@
   "confirmMarkDeliveredTitle": "تأكيد تسليم المنتج",
   "confirmMarkDeliveredBody": "هل سلّمت المنتج للمشتري بالفعل؟ بعد التأكيد سيُطلب من المشتري تأكيد الاستلام.",
   "orderDeliveredToast": "تم تسجيل التسليم وإخطار المشتري",
-  "notificationOrderDeliveredTitle": "البائع أكد تسليم المنتج"
+  "notificationOrderDeliveredTitle": "البائع أكد تسليم المنتج",
+  "otpVerificationTitle": "تأكيد البريد الإلكتروني",
+  "otpVerificationMessage": "أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى بريدك الإلكتروني. أدخل الرمز للمتابعة.",
+  "otpCodeLabel": "رمز التحقق المكوّن من 6 أرقام",
+  "verifyEmailCode": "تأكيد البريد الإلكتروني",
+  "resendEmailCode": "إعادة إرسال الرمز",
+  "emailOtpResent": "تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني.",
+  "emailOtpRequired": "أدخل رمز التحقق المكوّن من 6 أرقام.",
+  "emailOtpVerificationFailed": "الرمز غير صحيح أو انتهت صلاحيته. حاول مرة أخرى.",
+  "emailOtpResendFailed": "تعذر إعادة إرسال الرمز. حاول بعد قليل.",
+  "productConditionLabel": "الحالة",
+  "productSizeLabel": "المقاس",
+  "productBrandLabel": "الماركة",
+  "productMaterialLabel": "الخامة",
+  "productDefectsLabel": "العيوب",
+  "productNoDefects": "لا يوجد",
+  "noOrdersOrOffers": "لا توجد طلبات أو عروض حتى الآن",
+  "ordersAndOffersTitle": "طلباتي وعروضي",
+  "ordersIncomingTab": "واردة",
+  "ordersOutgoingTab": "صادرة",
+  "ordersAndOffersSubtitle": "طلباتك وعروضك الواردة والصادرة",
+  "messageDetailsTitle": "تفاصيل الرسالة",
+  "timeJustNow": "الآن",
+  "timeLabel": "الوقت",
+  "timeOneMinuteAgo": "منذ دقيقة",
+  "timeTwoMinutesAgo": "منذ دقيقتين",
+  "timeMinutesAgo": "منذ {count} دقائق",
+  "timeMinutesAgoMany": "منذ {count} دقيقة",
+  "timeOneHourAgo": "منذ ساعة",
+  "timeTwoHoursAgo": "منذ ساعتين",
+  "timeHoursAgo": "منذ {count} ساعات",
+  "timeHoursAgoMany": "منذ {count} ساعة",
+  "timeOneDayAgo": "منذ يوم",
+  "timeTwoDaysAgo": "منذ يومين",
+  "timeDaysAgo": "منذ {count} أيام",
+  "timeDaysAgoMany": "منذ {count} يومًا",
+  "timeLongAgo": "منذ أكثر من شهر",
+  "offerDetailsTitle": "تفاصيل العرض",
+  "statusLabel": "الحالة",
+  "yourRoleLabel": "دورك",
+  "createdAtLabel": "تاريخ الإنشاء",
+  "lastUpdatedLabel": "آخر تحديث",
+  "offerMessageLabel": "رسالة العرض",
+  "privacyAnalyticsTitle": "تحليلات الاستخدام",
+  "privacyAnalyticsBody": "تحليلات الاستخدام (Google Analytics for Firebase): يستخدم كنزا خدمة تحليلات جوجل لجمع بيانات استخدام غير شخصية، مثل الشاشات التي تزورها والإجراءات داخل التطبيق (كمشاهدة منتج أو إرسال عرض)، لتحسين التطبيق وقياس أدائه. هذه الخدمة لا تجمع اسمك أو بريدك الإلكتروني أو رقم هاتفك أو موقعك الدقيق، ولا نربط بيانات التحليلات بحسابك أو هويتك. وتخضع هذه البيانات لسياسة خصوصية جوجل.",
+  "notificationsEmptyTitle": "لا توجد إشعارات بعد",
+  "notificationsEmptySubtitle": "عندما يحدث شيء يخصك، ستظهر إشعاراتك هنا",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askSellerLabel": "اسأل البائع",
+  "memberItemsTab": "منتجات البائع",
+  "similarItemsTab": "منتجات مشابهة",
+  "noMemberItems": "لا توجد منتجات أخرى لهذا البائع",
+  "noSimilarItems": "لا توجد منتجات مشابهة",
+  "offerForVariantLabel": "العرض على: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "تسوّق وبيع بأمان",
+  "protectionBody": "كل عملية شراء مشمولة بسياسة الاسترداد والمعاملات الآمنة والدعم.",
+  "protectionLearnMore": "اعرف كيف تتم حمايتك",
+  "totalInclFeeLabel": "الإجمالي شامل الرسوم",
+  "shippingPricingTitle": "سعر الشحن",
+  "shippingPricingBody": "أضف عنوانك لعرض سعر الشحن.",
+  "addAddressLabel": "إضافة عنوان",
+  "bundlesTitle": "تسوّق الباندلز",
+  "bundlesSubtitle": "وفّر عند شراء أكثر من قطعة من نفس البائع.",
+  "createBundleLabel": "إنشاء باندل",
+  "messagesEmptyTitle": "لا توجد رسائل بعد",
+  "messagesEmptySubtitle": "عندما يرسل لك أحدهم رسالة، ستظهر هنا",
+  "sellerProductsTab": "المنتجات",
+  "sellerReviewsTab": "المراجعات",
+  "sellerAboutTab": "نبذة عن البائع",
+  "sellerSoldCountLabel": "{count} قطعة مباعة",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "نشط اليوم",
+  "sellerLastActiveLabel": "آخر نشاط"
 }
