@@ -66,11 +66,8 @@ The app uses the existing private `product-images` bucket. It uploads JPEG, PNG,
 The active Supabase project uses the Edge Function `review-product-images` to review every uploaded listing image before publication.
 
 - The function requires a signed-in member JWT and verifies that the member owns the draft product.
-- It downloads the product images from the private `product-images` bucket on the server and sends them to Google Gemini using the Supabase Edge Function secret `GEMINI_API_KEY`.
-- Current model order in source: `review-product-images` uses `gemini-3.8-flash` with `gemini-3.5-flash-lite` fallback; `suggest-product-details` tries `gemini-3.5-flash-lite` then `gemini-3.8-flash`; `visual-product-search` tries `gemini-4-hydrogen`, then `gemini-3.8-flash`, then `gemini-3.5-flash-lite`.
-- These are the model identifiers currently configured in the Edge Functions, not a guarantee that every model is enabled for every Gemini API key. Verify availability and pricing against the production Gemini project before launch; keep the fallback behavior and fail-closed moderation path.
+- It downloads the product images from the private `product-images` bucket on the server and sends them to Google Gemini 2.5 Flash using the Supabase Edge Function secret `GEMINI_API_KEY`.
 - The Gemini key and Supabase service-role key are server-only. Never place either key in Flutter, GitHub source, build arguments, or client logs.
-- AI requests are metered server-side through the shared usage/quota functions. Do not move Gemini calls or API keys into Flutter; keep quota enforcement and cost tracking on the server.
 - The function records its decision in the private `product_moderation` table. Only the service role can access that table.
 - A database trigger blocks publication unless the server has recorded an approved result. Changing listing title, description, category, or product images resets the approval and returns a published product to draft before another review.
 - Clear prohibited content or an unmistakably unrelated image may be rejected. Uncertain cases and poor image quality must go to review/retry rather than being treated as prohibited. Service failures keep the product unpublished; there is no automatic approval fallback.

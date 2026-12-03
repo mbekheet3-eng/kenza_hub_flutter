@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
+import 'image_processing_service.dart';
 
 class ImageSearchUnavailableException implements Exception {
   const ImageSearchUnavailableException();
@@ -49,10 +50,12 @@ class _CachedSignedImageUrl {
 }
 
 class MarketplaceService {
-  MarketplaceService({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  MarketplaceService({SupabaseClient? client, ImageProcessingService? imageProcessing})
+      : _client = client ?? Supabase.instance.client,
+        _imageProcessing = imageProcessing ?? ImageProcessingService();
 
   final SupabaseClient _client;
+  final ImageProcessingService _imageProcessing;
 
   Future<AppStrings> _localizedStrings() =>
       AppStrings.delegate.load(AppLocale.notifier.value);
@@ -149,9 +152,40 @@ class MarketplaceService {
   Future<Map<String, dynamic>?> getPublicMemberProfile(String memberId) async {
     return _client
         .from('member_public_profiles')
-        .select('first_name,avatar_url')
+        .select('first_name,avatar_url,last_active_at')
         .eq('id', memberId)
         .maybeSingle();
+  }
+
+  /// Orders this seller actually sold (delivered + completed).
+  /// Best-effort: returns 0 if the RPC is unavailable.
+  Future<int> getSellerSoldCount(String sellerId) async {
+    final response = await _client.rpc(
+      'get_seller_sold_count',
+      params: {'p_seller_id': sellerId},
+    );
+    return (response as num?)?.toInt() ?? 0;
+  }
+
+  /// Refreshes the signed-in user's public "last active" timestamp.
+  /// Best-effort: silently does nothing for guests or on failure.
+  /// Public favorite count for a product. Returns 0 for unpublished or
+  /// never-favorited products, and on any failure. Never throws.
+  Future<int> getFavoriteCount(String productId) async {
+    try {
+      final response = await _client.rpc(
+        'get_favorite_count',
+        params: {'p_product_id': productId},
+      );
+      return (response as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> touchLastActive() async {
+    if (_client.auth.currentUser == null) return;
+    await _client.rpc('touch_last_active');
   }
 
   Future<Map<String, dynamic>> getSellerPublicDetails(String sellerId) async {
@@ -723,28 +757,22 @@ class MarketplaceService {
       final imageRows = <Map<String, dynamic>>[];
 
       for (var index = 0; index < images.length; index++) {
-        final file = images[index];
-        final bytes = await file.readAsBytes();
-        if (bytes.length > maxImageBytes) {
+        // EXIF stripped, capped at 1600px, watermarked on every photo.
+        // Sanitizing always outputs JPEG, whatever the picked format was.
+        final sanitized = await _imageProcessing.sanitizeProductImage(images[index]);
+        final bytes = await sanitized.readAsBytes();
+        if (bytes.isEmpty || bytes.length > maxImageBytes) {
           throw Exception(strings.imageTooLarge);
         }
 
-        final extension = file.path.split('.').last.toLowerCase();
-        final contentType = switch (extension) {
-          'jpg' || 'jpeg' => 'image/jpeg',
-          'png' => 'image/png',
-          'webp' => 'image/webp',
-          _ => throw Exception(strings.unsupportedImageFormat),
-        };
-
         final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.$extension';
+            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.jpg';
 
         await _client.storage.from(bucket).uploadBinary(
               path,
               bytes,
-              fileOptions: FileOptions(
-                contentType: contentType,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
                 upsert: false,
               ),
             );
@@ -919,25 +947,21 @@ class MarketplaceService {
       final imageRows = <Map<String, dynamic>>[];
 
       for (final file in images) {
-        final bytes = await file.readAsBytes();
+        // Same treatment as on create: EXIF stripped, capped at 1600px,
+        // watermarked on every photo, always stored as JPEG.
+        final sanitized = await _imageProcessing.sanitizeProductImage(file);
+        final bytes = await sanitized.readAsBytes();
         if (bytes.isEmpty || bytes.length > maxImageBytes) {
           throw Exception(strings.imageTooLarge);
         }
 
-        final extension = file.path.split('.').last.toLowerCase();
-        final contentType = switch (extension) {
-          'jpg' || 'jpeg' => 'image/jpeg',
-          'png' => 'image/png',
-          'webp' => 'image/webp',
-          _ => throw Exception(strings.unsupportedImageFormat),
-        };
         final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$nextSortOrder.$extension';
+            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$nextSortOrder.jpg';
 
         await _client.storage.from(bucket).uploadBinary(
               path,
               bytes,
-              fileOptions: FileOptions(contentType: contentType, upsert: false),
+              fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
             );
         uploadedPaths.add(path);
         insertedPaths.add(path);

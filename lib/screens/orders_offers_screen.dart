@@ -5,6 +5,7 @@ import '../models/product.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'conversation_screen.dart';
+import 'bundle_order_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
@@ -18,7 +19,11 @@ import '../utils/price_format.dart';
 /// MessagesInboxScreen; only the presentation (cards with product thumbnails)
 /// is new.
 class OrdersOffersScreen extends StatefulWidget {
-  const OrdersOffersScreen({super.key});
+  const OrdersOffersScreen({super.key, this.initialTab = 0});
+
+  /// The tab to open on: 0 = واردة (received), 1 = صادرة (sent).
+  /// Used when a notification deep-links to a specific order or offer.
+  final int initialTab;
 
   @override
   State<OrdersOffersScreen> createState() => _OrdersOffersScreenState();
@@ -35,7 +40,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 1),
+    );
     _reload();
   }
 
@@ -97,11 +106,30 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     return _attachOtherMemberNames(rows);
   }
 
+  Future<List<Map<String, dynamic>>> _loadBundles() async {
+    final rows = await _client.from('bundle_orders')
+        .select('id,buyer_id,seller_id,total_price,currency,status,created_at,expires_at,hold_expires_at,bundle_order_items(product_id,products(title))')
+        .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
+        .order('created_at', ascending: false);
+    return _attachOtherMemberNames(rows);
+  }
+
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
-    final results = await Future.wait([_loadOffers(), _loadOrders()]);
+    final results = await Future.wait([_loadOffers(), _loadOrders(), _loadBundles()]);
     final rows = <Map<String, dynamic>>[
       for (final row in results[0]) {...row, '_kind': 'offer'},
       for (final row in results[1]) {...row, '_kind': 'order'},
+      for (final row in results[2])
+        {
+          ...row,
+          '_kind': 'bundle',
+          'products': {
+            'title': Localizations.localeOf(context).languageCode == 'ar'
+                ? 'طلب مجموعة (${(row['bundle_order_items'] as List? ?? const []).length} منتجات)'
+                : 'Bundle order (${(row['bundle_order_items'] as List? ?? const []).length} products)',
+            'product_images': const [],
+          },
+        },
     ];
     rows.sort((a, b) => (b['created_at'] ?? '')
         .toString()
@@ -576,11 +604,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final row = visibleRows[index];
         // Each row carries its own kind, so prices, labels and actions
         // resolve per row rather than per tab.
+        final isBundle = row['_kind'] == 'bundle';
         final isOffer = row['_kind'] == 'offer';
         final table = isOffer ? 'product_offers' : 'product_orders';
         final isSeller = row['seller_id'] == _userId;
         final pending = row['status'] == 'pending';
-        final price = row[isOffer ? 'offered_price' : 'agreed_price'];
+        final price = row[isBundle ? 'total_price' : isOffer ? 'offered_price' : 'agreed_price'];
         final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
         final counterPrice = row['counter_price'];
         final counterPriceText =
@@ -600,7 +629,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             ? '\n${language == 'ar' ? 'طلب التأجيل حتى' : language == 'fr' ? 'Demande jusqu’au' : 'Requested until'}: ${_dateTime(row['postponement_requested_until'])}'
             : '';
         Widget? trailing;
-        if (isSeller && pending) {
+        if (isBundle) {
+          trailing = null;
+        } else if (isSeller && pending) {
           trailing = PopupMenuButton<String>(
             tooltip: AppStrings.of(context)!.actionTooltipLabel,
             onSelected: (value) {
@@ -737,6 +768,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               ],
             ),
             trailing: trailing,
+            onTap: isBundle ? () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => BundleOrderDetailsScreen(bundleOrderId: row['id'] as String),
+            )).then((_) => _refresh()) : null,
           ),
         );
       },
@@ -760,11 +794,26 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              AppStrings.of(context)!.ordersAndOffersSubtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+              ],
+            ),
+          ),
         ],
       ),
     );

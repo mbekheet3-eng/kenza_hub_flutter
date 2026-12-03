@@ -3,15 +3,18 @@ import '../widgets/kenza_asset_icon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 
 import '../widgets/member_avatar.dart';
+import '../widgets/product_card.dart';
 
 import '../models/product.dart';
 import '../models/category.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
 import '../utils/price_format.dart';
+import '../utils/relative_time.dart';
 import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
@@ -37,6 +40,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late Future<Map<String, dynamic>?> _myRequestState;
   bool _isFavorite = false;
   bool _favoriteLoading = false;
+  int _favoriteCount = 0;
   String? _selectedVariantId;
   int _selectedQuantity = 1;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
@@ -47,6 +51,110 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return _publicMemberProfiles.putIfAbsent(
       memberId,
       () => _service.getPublicMemberProfile(memberId),
+    );
+  }
+
+  final Map<String, Future<Map<String, dynamic>>> _sellerDetails = {};
+
+  Future<Map<String, dynamic>> _sellerDetailsFor(String sellerId) {
+    return _sellerDetails.putIfAbsent(
+      sellerId,
+      () => _service.getSellerPublicDetails(sellerId),
+    );
+  }
+
+  final Map<String, Future<Map<String, dynamic>>> _sellerCardData = {};
+
+  /// Name, avatar and review summary for the seller card, loaded together.
+  Future<Map<String, dynamic>> _sellerCardFor(String sellerId) {
+    return _sellerCardData.putIfAbsent(sellerId, () async {
+      final results = await Future.wait<dynamic>([
+        _publicProfileFor(sellerId),
+        _sellerDetailsFor(sellerId),
+      ]);
+      final profile = results[0] as Map<String, dynamic>?;
+      final details = results[1] as Map<String, dynamic>;
+      final summary = details['summary'] as Map<String, dynamic>?;
+      final firstName = profile?['first_name'] as String?;
+      return {
+        'name': firstName?.trim().isNotEmpty == true ? firstName!.trim() : null,
+        'avatar_url': profile?['avatar_url'] as String?,
+        'average_rating': (summary?['average_rating'] as num?)?.toDouble(),
+        'review_count': (summary?['review_count'] as num?)?.toInt() ?? 0,
+      };
+    });
+  }
+
+  /// Condition word for the meta line under the title (new/used only).
+  String _conditionWord(String condition, String language) {
+    if (condition == 'new') {
+      return language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New';
+    }
+    return language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used';
+  }
+
+  /// One-line meta under the title: size • condition • brand • uploaded time.
+  String _metaLine(Product product, String language) {
+    final parts = <String>[];
+    final size = product.size?.trim();
+    if (size != null && size.isNotEmpty) parts.add(size);
+    if (product.condition != null) {
+      parts.add(_conditionWord(product.condition!, language));
+    }
+    final brand = product.brand?.trim();
+    if (brand != null && brand.isNotEmpty) parts.add(brand);
+    parts.add(formatRelativeTime(product.createdAt, _l10n));
+    return parts.join(' • ');
+  }
+
+  /// "Color / Size" label for the selected variant, as shown in the dropdown.
+  String _variantLabel(ProductVariant variant, String language) {
+    final color = variant.colorLabel(language);
+    final size = variant.size;
+    if (color.isNotEmpty && size != null && size.isNotEmpty) {
+      return '$color / $size';
+    }
+    if (color.isNotEmpty) return color;
+    return size ?? '';
+  }
+
+  /// Sticky bottom action bar: Make an offer + Buy now (non-owners only).
+  Widget _stickyActionBar(
+    Product product,
+    ProductVariant? selectedVariant,
+    int selectedQuantity,
+  ) {
+    final outOfStock = product.hasVariants &&
+        (selectedVariant == null || selectedVariant.quantity == 0);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _makeOffer(product, variant: selectedVariant),
+                icon: const Icon(Icons.local_offer_outlined),
+                label: Text(_l10n.offerLabel),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: outOfStock
+                    ? null
+                    : () => _buy(
+                          product,
+                          variantId: selectedVariant?.id,
+                          quantity: product.hasVariants ? selectedQuantity : 1,
+                        ),
+                icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
+                label: Text(_l10n.buyNowLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -66,6 +174,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       });
 
   Future<void> _loadFavoriteStatus() async {
+    // The public count loads for everyone, including guests; it hides
+    // when 0 or if the RPC fails. The toggle state is for signed-in
+    // users only and never blocks the product details.
+    final count = await _service.getFavoriteCount(widget.productId);
+    if (mounted) setState(() => _favoriteCount = count);
     if (Supabase.instance.client.auth.currentUser == null) return;
     try {
       final ids = await _favoritesService.getFavoriteProductIds();
@@ -73,6 +186,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     } catch (_) {
       // Favorite status is optional; product details remain available.
     }
+  }
+
+  String _favoriteLabel() {
+    final action = _isFavorite
+        ? _l10n.removeFavoriteTooltip
+        : _l10n.addFavoriteTooltip;
+    return _favoriteCount > 0 ? '$action ($_favoriteCount)' : action;
   }
 
   Future<void> _toggleFavorite(Product product) async {
@@ -87,7 +207,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         await _favoritesService.addFavorite(product.id);
       }
       if (!mounted) return;
-      setState(() => _isFavorite = !currentlyFavorite);
+      setState(() {
+        _isFavorite = !currentlyFavorite;
+        // Keep the public count in sync with this user's toggle.
+        if (currentlyFavorite) {
+          if (_favoriteCount > 0) _favoriteCount--;
+        } else {
+          _favoriteCount++;
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_isFavorite ? _l10n.favoriteAddedToast : _l10n.favoriteRemoved),
@@ -238,7 +366,137 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  Future<void> _makeOffer(Product product) async {
+
+  Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
+    final rows = await Supabase.instance.client.from('seller_bundle_tiers')
+        .select('id,min_items,discount_percent')
+        .eq('seller_id', sellerId).eq('is_active', true).order('min_items');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _manageBundleTiers(Product product) async {
+    if (!await _ensureLogin() || !mounted) return;
+    final client = Supabase.instance.client;
+    final language = Localizations.localeOf(context).languageCode;
+    final minController = TextEditingController(text: '2');
+    final discountController = TextEditingController(text: '5');
+    var tiers = await _activeBundleTiers(product.ownerId);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(language == 'ar' ? 'إعداد خصم الشراء الجماعي' : 'Bundle discount settings'),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(language == 'ar'
+                    ? 'الميزة اختيارية. أضف شرائح الخصم التي تناسب منتجاتك.'
+                    : 'This is optional. Add discount tiers for your products.'),
+                const SizedBox(height: 8),
+                ...tiers.map((tier) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${tier['min_items']} ${language == 'ar' ? 'قطع فأكثر' : 'items or more'}'),
+                  subtitle: Text('${tier['discount_percent']}% ${language == 'ar' ? 'خصم' : 'discount'}'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      await client.from('seller_bundle_tiers')
+                          .update({'is_active': false}).eq('id', tier['id']);
+                      final refreshed = await _activeBundleTiers(product.ownerId);
+                      if (dialogContext.mounted) setDialogState(() => tiers = refreshed);
+                    },
+                  ),
+                )),
+                TextField(
+                  controller: minController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: language == 'ar' ? 'الحد الأدنى للقطع (2–99)' : 'Minimum items (2–99)'),
+                ),
+                TextField(
+                  controller: discountController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: language == 'ar' ? 'نسبة الخصم (حتى 50%)' : 'Discount (up to 50%)'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: Text(language == 'ar' ? 'إغلاق' : 'Close')),
+            FilledButton(
+              onPressed: tiers.length >= 5 ? null : () async {
+                final minimum = int.tryParse(minController.text.trim());
+                final discount = double.tryParse(discountController.text.trim());
+                if (minimum == null || minimum < 2 || minimum > 99 ||
+                    discount == null || discount <= 0 || discount > 50) return;
+                try {
+                  await client.from('seller_bundle_tiers').upsert({
+                    'seller_id': product.ownerId,
+                    'min_items': minimum,
+                    'discount_percent': discount,
+                    'is_active': true,
+                  }, onConflict: 'seller_id,min_items');
+                  final refreshed = await _activeBundleTiers(product.ownerId);
+                  if (dialogContext.mounted) setDialogState(() => tiers = refreshed);
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text(error.toString())),
+                    );
+                  }
+                }
+              },
+              child: Text(language == 'ar' ? 'حفظ الشريحة' : 'Save tier'),
+            ),
+          ],
+        ),
+      ),
+    );
+    minController.dispose();
+    discountController.dispose();
+  }
+
+  Future<void> _startBundleOrder(Product product, {required int minItems}) async {
+    if (!await _ensureLogin() || !mounted) return;
+    final items = await showDialog<List<Map<String, dynamic>>>(
+      context: context,
+      builder: (_) => _BundleProductPickerDialog(
+        sellerId: product.ownerId,
+        initialProductId: product.id,
+        minItems: minItems,
+      ),
+    );
+    if (items == null || !mounted) return;
+    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+    );
+    if (delivery == null || !mounted) return;
+    try {
+      await _transactionService.createBundleOrder(
+        sellerId: product.ownerId,
+        items: items,
+        serviceAreaId: delivery['service_area_id'] as String,
+        deliveryAddress: delivery['address'] as String,
+        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(Localizations.localeOf(context).languageCode == 'ar'
+              ? 'تم إرسال طلب المجموعة للبائع.' : 'Bundle request sent to the seller.'),
+        ));
+        _reload();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
     final priceController = TextEditingController();
@@ -253,6 +511,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Offers are per product; the selected variant is shown as
+              // context only, because createOffer takes no variant id.
+              if (variant != null) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _l10n.offerForVariantLabel(
+                      _variantLabel(
+                        variant,
+                        Localizations.localeOf(ctx).languageCode,
+                      ),
+                    ),
+                    style: TextStyle(
+                      color: Theme.of(ctx).colorScheme.secondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               TextFormField(
                 controller: priceController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -369,40 +646,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    return Scaffold(
-      appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
-      body: FutureBuilder<Product>(
-        future: _product,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(
+    return FutureBuilder<Product>(
+      future: _product,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+            body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text('${_l10n.productLoadError}: ${snapshot.error ?? ''}'),
               ),
-            );
-          }
+            ),
+          );
+        }
 
-          final product = snapshot.data!;
-          final isOwner = userId != null && userId == product.ownerId;
-          ProductVariant? selectedVariant;
+        final product = snapshot.data!;
+        final isOwner = userId != null && userId == product.ownerId;
+        ProductVariant? selectedVariant;
+        for (final variant in product.variants) {
+          if (variant.id == _selectedVariantId) { selectedVariant = variant; break; }
+        }
+        if (selectedVariant == null) {
           for (final variant in product.variants) {
-            if (variant.id == _selectedVariantId) { selectedVariant = variant; break; }
+            if (variant.quantity > 0) { selectedVariant = variant; break; }
           }
-          if (selectedVariant == null) {
-            for (final variant in product.variants) {
-              if (variant.quantity > 0) { selectedVariant = variant; break; }
-            }
-            selectedVariant ??= product.variants.isEmpty ? null : product.variants.first;
-          }
-          final selectedQuantity = selectedVariant == null
-              ? 1
-              : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
+          selectedVariant ??= product.variants.isEmpty ? null : product.variants.first;
+        }
+        final selectedQuantity = selectedVariant == null
+            ? 1
+            : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
 
-          return ListView(
+        return Scaffold(
+          appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+          bottomNavigationBar: isOwner
+              ? null
+              : _stickyActionBar(product, selectedVariant, selectedQuantity),
+          body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               if (product.imageUrls.isNotEmpty)
@@ -461,6 +747,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       },
                     ),
                     Text(product.title, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 6),
+                    Text(
+                      _metaLine(product, Localizations.localeOf(context).languageCode),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                    ),
                     if (product.customCategoryName?.isNotEmpty == true) ...[
                       const SizedBox(height: 6),
                       Text('${_l10n.customCategoryLabel}: ${product.customCategoryName}'),
@@ -473,6 +767,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
+                    // Total incl. buyer fee: hidden until the fee model is live.
+                    if (FeatureFlags.buyerFeeEnabled) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_l10n.totalInclFeeLabel}: ${formatPrice(product.price * (1 + FeatureFlags.buyerFeePercent / 100))}',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -587,7 +892,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : KenzaAssetIcon('assets/favorite.png', size: 22, scale: 1.3),
-                          label: Text(_isFavorite ? _l10n.removeFavoriteTooltip : _l10n.addFavoriteTooltip),
+                          label: Text(_favoriteLabel()),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _shareProduct(product),
@@ -597,23 +902,43 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    FutureBuilder<Map<String, dynamic>?>(
-                      future: _publicProfileFor(product.ownerId),
+                    FutureBuilder<Map<String, dynamic>>(
+                      future: _sellerCardFor(product.ownerId),
                       builder: (context, snapshot) {
-                        final publicProfile = snapshot.data;
+                        final data = snapshot.data;
+                        final name = data?['name'] as String? ?? _l10n.memberFallbackName;
+                        final average = data?['average_rating'] as double?;
+                        final reviewCount = data?['review_count'] as int? ?? 0;
+                        Widget subtitle;
+                        if (snapshot.connectionState == ConnectionState.waiting ||
+                            snapshot.hasError) {
+                          subtitle = Text(_l10n.seller);
+                        } else if (average == null) {
+                          subtitle = Text(_l10n.sellerNoReviews);
+                        } else {
+                          subtitle = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star, size: 16, color: Colors.amber),
+                              const SizedBox(width: 4),
+                              Text(average.toStringAsFixed(1)),
+                              const SizedBox(width: 4),
+                              Text('($reviewCount)'),
+                            ],
+                          );
+                        }
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: MemberAvatar(
-                            avatarUrl: publicProfile?['avatar_url'] as String?,
+                            avatarUrl: data?['avatar_url'] as String?,
                             radius: 23,
                           ),
-                          title: Text(
-                            (publicProfile?['first_name'] as String?)?.isNotEmpty == true
-                                ? publicProfile!['first_name'] as String
-                                : _l10n.memberFallbackName,
+                          title: Text(name),
+                          subtitle: subtitle,
+                          trailing: OutlinedButton(
+                            onPressed: () => _contactSeller(product),
+                            child: Text(_l10n.askSellerLabel),
                           ),
-                          subtitle: Text(_l10n.seller),
-                          trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => SellerProfileScreen(sellerId: product.ownerId),
@@ -660,37 +985,95 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
 
-                    if (!isOwner) ...[
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: product.hasVariants && (selectedVariant == null || selectedVariant.quantity == 0) ? null : () => _buy(product, variantId: selectedVariant?.id, quantity: product.hasVariants ? selectedQuantity : 1),
-                          icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
-                          label: Text(_l10n.buyNowLabel),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                    // Buyer protection: built but hidden until the payment
+                    // gateway goes live. Final copy is set at activation.
+                    if (FeatureFlags.buyerProtectionEnabled) ...[
+                      const SizedBox(height: 20),
                       Row(
                         children: [
-                          if (!product.hasVariants) Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _makeOffer(product),
-                              icon: const Icon(Icons.local_offer_outlined),
-                              label: Text(_l10n.offerLabel),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
+                          const Icon(Icons.verified_user_outlined, size: 22),
+                          const SizedBox(width: 8),
                           Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _contactSeller(product),
-                              icon: KenzaAssetIcon('assets/message.png', size: 22, scale: 1.3),
-                              label: Text(_l10n.contactSellerLabel),
+                            child: Text(
+                              _l10n.protectionTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      Text(_l10n.protectionBody),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          // Disabled until the buyer-protection policy screen exists.
+                          onPressed: null,
+                          child: Text(_l10n.protectionLearnMore),
+                        ),
+                      ),
                     ],
+
+                    // Shipping pricing: hidden until the shipping partner is live.
+                    if (FeatureFlags.shippingPricingEnabled) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          const Icon(Icons.local_shipping_outlined, size: 22),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _l10n.shippingPricingTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(_l10n.shippingPricingBody),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton(
+                          // Disabled until shipping pricing is live.
+                          onPressed: null,
+                          child: Text(_l10n.addAddressLabel),
+                        ),
+                      ),
+                    ],
+
+                    // Optional bundles: sellers configure tiers; buyers order
+                    // multiple published products from the same seller.
+                    if (FeatureFlags.bundlesEnabled) ...[
+                      const SizedBox(height: 20),
+                      if (isOwner)
+                        OutlinedButton.icon(
+                          onPressed: () => _manageBundleTiers(product),
+                          icon: const Icon(Icons.tune),
+                          label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'إعداد خصم الشراء الجماعي' : 'Set bundle discounts'),
+                        )
+                      else
+                        FutureBuilder<List<Map<String, dynamic>>>(
+                          future: _activeBundleTiers(product.ownerId),
+                          builder: (context, tierSnapshot) {
+                            final tiers = tierSnapshot.data ?? const [];
+                            if (tierSnapshot.connectionState == ConnectionState.waiting ||
+                                tierSnapshot.hasError || tiers.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return OutlinedButton.icon(
+                              onPressed: () => _startBundleOrder(product, minItems: (tiers.first['min_items'] as num).toInt()),
+                              icon: const Icon(Icons.groups_outlined),
+                              label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                                  ? 'اطلب ضمن مجموعة' : 'Order as a bundle'),
+                            );
+                          },
+                        ),
+                    ],
+
+                    _RelatedItemsSection(product: product, service: _service),
+
                     if (isOwner) ...[
                       const SizedBox(height: 24),
                       Row(
@@ -717,9 +1100,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -908,4 +1291,308 @@ class _FullScreenProductGalleryState extends State<_FullScreenProductGallery> {
       ),
     );
   }
+}
+
+/// Member's items / Similar items tabs below the product description.
+/// Loads the seller's other published products and same-category products;
+/// hides itself entirely when both lists are empty.
+class _RelatedItemsSection extends StatefulWidget {
+  const _RelatedItemsSection({required this.product, required this.service});
+
+  final Product product;
+  final MarketplaceService service;
+
+  @override
+  State<_RelatedItemsSection> createState() => _RelatedItemsSectionState();
+}
+
+class _RelatedItemsSectionState extends State<_RelatedItemsSection>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  late final Future<List<List<Product>>> _allItems;
+  int _tabIndex = 0;
+
+  bool get _hasSimilarTab => widget.product.categoryId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: _hasSimilarTab ? 2 : 1,
+      vsync: this,
+    );
+    final memberItems = widget.service
+        .getPublishedProductsBySeller(widget.product.ownerId, limit: 8)
+        .then((items) =>
+            items.where((item) => item.id != widget.product.id).toList())
+        .catchError((_) => <Product>[]);
+    final similarItems = _hasSimilarTab
+        ? widget.service
+            .getPublishedProducts(
+              categoryId: widget.product.categoryId,
+              limit: 8,
+            )
+            .then((items) =>
+                items.where((item) => item.id != widget.product.id).toList())
+            .catchError((_) => <Product>[])
+        : null;
+    _allItems = Future.wait([
+      memberItems,
+      if (similarItems != null) similarItems,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context)!;
+    return FutureBuilder<List<List<Product>>>(
+      future: _allItems,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final lists = snapshot.data ?? const <List<Product>>[];
+        final memberItems = lists.isNotEmpty ? lists[0] : const <Product>[];
+        final similarItems =
+            lists.length > 1 ? lists[1] : const <Product>[];
+        if (memberItems.isEmpty && similarItems.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final showingSimilar = _hasSimilarTab && _tabIndex == 1;
+        final items = showingSimilar ? similarItems : memberItems;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 20),
+            TabBar(
+              controller: _tabController,
+              onTap: (index) => setState(() => _tabIndex = index),
+              tabs: [
+                Tab(text: strings.memberItemsTab),
+                if (_hasSimilarTab) Tab(text: strings.similarItemsTab),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  showingSimilar
+                      ? strings.noSimilarItems
+                      : strings.noMemberItems,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.50,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return ProductCard(
+                    product: item,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ProductDetailScreen(productId: item.id),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+class _BundleProductPickerDialog extends StatefulWidget {
+  const _BundleProductPickerDialog({required this.sellerId, required this.initialProductId, required this.minItems});
+  final String sellerId;
+  final String initialProductId;
+  final int minItems;
+
+  @override
+  State<_BundleProductPickerDialog> createState() => _BundleProductPickerDialogState();
+}
+
+class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> {
+  late final Future<List<Map<String, dynamic>>> _products;
+  final Map<String, bool> _selected = {};
+  final Map<String, String?> _variants = {};
+  final Map<String, int> _quantities = {};
+  bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
+
+  @override
+  void initState() {
+    super.initState();
+    _products = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final rows = await Supabase.instance.client.from('products')
+        .select('id,title,quantity,has_variants,product_variants(id,color,size,quantity)')
+        .eq('owner_id', widget.sellerId).eq('status', 'published')
+        .order('created_at', ascending: false).limit(100);
+    final products = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    for (final p in products) {
+      final id = p['id'] as String;
+      _quantities[id] = 1;
+      final variants = (p['product_variants'] as List? ?? const [])
+          .map((v) => Map<String, dynamic>.from(v as Map))
+          .where((v) => ((v['quantity'] as num?)?.toInt() ?? 0) > 0).toList();
+      if (variants.isNotEmpty) _variants[id] = variants.first['id'] as String;
+      final hasStock = p['has_variants'] == true
+          ? variants.isNotEmpty
+          : ((p['quantity'] as num?)?.toInt() ?? 0) > 0;
+      _selected[id] = id == widget.initialProductId && hasStock;
+    }
+    return products;
+  }
+
+  List<Map<String, dynamic>> _variantsFor(Map<String, dynamic> p) =>
+      (p['product_variants'] as List? ?? const [])
+          .map((v) => Map<String, dynamic>.from(v as Map))
+          .where((v) => ((v['quantity'] as num?)?.toInt() ?? 0) > 0).toList();
+
+  int _available(Map<String, dynamic> p) {
+    if (p['has_variants'] == true) {
+      final found = _variantsFor(p).where((v) => v['id'] == _variants[p['id']]).toList();
+      return found.isEmpty ? 0 : (found.first['quantity'] as num).toInt();
+    }
+    return (p['quantity'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_ar ? 'اختيار منتجات المجموعة' : 'Choose bundle products'),
+    content: SizedBox(
+      width: 420,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _products,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.hasError) return Text(_ar ? 'تعذر تحميل المنتجات.' : 'Could not load products.');
+          final products = snapshot.data ?? const [];
+          if (products.length < 2) return Text(_ar
+              ? 'يحتاج الباندل إلى منتجين متاحين على الأقل من نفس البائع.'
+              : 'A bundle needs at least two available products from this seller.');
+          return SizedBox(
+            height: 360,
+            child: ListView(children: products.map((p) {
+              final id = p['id'] as String;
+              final variants = _variantsFor(p);
+              final selected = _selected[id] == true;
+              final available = _available(p);
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Column(children: [
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: selected,
+                      onChanged: available == 0 ? null : (v) {
+                        if (v == true && _selected.values.where((value) => value).length >= 20) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(_ar ? 'الحد الأقصى 20 منتجًا في طلب المجموعة.' : 'A bundle can contain up to 20 products.'),
+                          ));
+                          return;
+                        }
+                        setState(() => _selected[id] = v == true);
+                      },
+                      title: Text(p['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${_ar ? 'المتاح' : 'Available'}: $available'),
+                    ),
+                    if (selected && p['has_variants'] == true && variants.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        value: _variants[id],
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: _ar ? 'اللون / المقاس' : 'Color / size'),
+                        items: variants.map((v) {
+                          final label = [v['color']?.toString(), v['size']?.toString()]
+                              .where((x) => x != null && x.isNotEmpty).join(' / ');
+                          return DropdownMenuItem<String>(
+                            value: v['id'] as String,
+                            child: Text(label.isEmpty ? (_ar ? 'اختيار' : 'Option') : label),
+                          );
+                        }).toList(),
+                        onChanged: (v) => setState(() { _variants[id] = v; _quantities[id] = 1; }),
+                      ),
+                    if (selected && available > 0)
+                      Row(children: [
+                        Text(_ar ? 'الكمية' : 'Quantity'),
+                        const Spacer(),
+                        DropdownButton<int>(
+                          value: (_quantities[id] ?? 1).clamp(1, available.clamp(1, 99)).toInt(),
+                          items: List.generate(available.clamp(0, 99).toInt(), (i) => i + 1)
+                              .map((q) => DropdownMenuItem(value: q, child: Text('$q'))).toList(),
+                          onChanged: available == 0 ? null : (v) => setState(() => _quantities[id] = v ?? 1),
+                        ),
+                      ]),
+                  ]),
+                ),
+              );
+            }).toList()),
+          );
+        },
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(_ar ? 'إلغاء' : 'Cancel')),
+      FilledButton(
+        onPressed: () async {
+          final products = await _products;
+          final chosen = products.where((p) => _selected[p['id']] == true).toList();
+          final totalPieces = chosen.fold<int>(0, (sum, p) => sum + (_quantities[p['id']] ?? 1));
+          if (chosen.length < 2 || totalPieces < widget.minItems || totalPieces > 99) {
+            final message = totalPieces > 99
+                ? (_ar ? 'الحد الأقصى 99 قطعة في طلب المجموعة.' : 'A bundle can contain up to 99 pieces.')
+                : (_ar
+                    ? 'اختر منتجين على الأقل وبإجمالي لا يقل عن ${widget.minItems} قطع.'
+                    : 'Select at least two products and at least ${widget.minItems} pieces in total.');
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+            return;
+          }
+          final items = <Map<String, dynamic>>[];
+          for (final p in chosen) {
+            final id = p['id'] as String;
+            if (p['has_variants'] == true && _variants[id] == null) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(_ar ? 'اختر اللون أو المقاس لكل منتج.' : 'Choose a variant for each selected product.'),
+              ));
+              return;
+            }
+            items.add({'product_id': id, 'variant_id': _variants[id], 'quantity': _quantities[id] ?? 1});
+          }
+          if (mounted) Navigator.pop(context, items);
+        },
+        child: Text(_ar ? 'متابعة' : 'Continue'),
+      ),
+    ],
+  );
 }

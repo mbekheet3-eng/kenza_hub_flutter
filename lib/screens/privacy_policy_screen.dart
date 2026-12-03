@@ -10,6 +10,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
     final s = AppStrings.of(context)!;
     final sections = <(String, String)>[
       (s.privacyDataTitle, s.privacyDataBody),
+      (s.privacyAnalyticsTitle, s.privacyAnalyticsBody),
       (s.privacyUseTitle, s.privacyUseBody),
       (s.privacyAiReviewTitle, s.privacyAiReviewBody),
       (s.privacyPhoneTitle, s.privacyPhoneBody),

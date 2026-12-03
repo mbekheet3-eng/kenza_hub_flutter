@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/product.dart';
+import '../services/image_processing_service.dart';
 import '../services/marketplace_service.dart';
 import 'product_detail_screen.dart';
 
@@ -20,6 +21,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   final _client = Supabase.instance.client;
   final _marketplace = MarketplaceService();
   final _picker = ImagePicker();
+  final _imageProcessing = ImageProcessingService();
   final _name = TextEditingController();
   final _description = TextEditingController();
   Map<String, dynamic>? _store;
@@ -110,25 +112,20 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         imageQuality: 85,
       );
       if (picked == null) return;
-      final bytes = await File(picked.path).readAsBytes();
+      // EXIF stripped, capped at 2000px; store media is never watermarked.
+      // Sanitizing always outputs JPEG, whatever the picked format was.
+      final sanitized = await _imageProcessing.sanitizeStoreImage(File(picked.path));
+      final bytes = await sanitized.readAsBytes();
       if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
         throw Exception(_t('حجم الصورة يجب ألا يتجاوز 10 ميجابايت', 'Image must not exceed 10 MB', 'L’image ne doit pas dépasser 10 Mo'));
       }
-      final extension = picked.path.split('.').last.toLowerCase();
-      final mime = switch (extension) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        'jpg' || 'jpeg' => 'image/jpeg',
-        _ => throw Exception(_t('صيغة الصورة غير مدعومة', 'Unsupported image format', 'Format d’image non pris en charge')),
-      };
-      final safeExtension = extension == 'jpeg' ? 'jpg' : extension;
       final previousUrl = store[field] as String?;
-      final path = '${user.id}/${store['id']}/${field}_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      final path = '${user.id}/${store['id']}/${field}_${DateTime.now().microsecondsSinceEpoch}.jpg';
       setState(() => _saving = true);
       await _client.storage.from('store-media').uploadBinary(
         path,
         bytes,
-        fileOptions: FileOptions(contentType: mime, upsert: false),
+        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
       );
       final url = _client.storage.from('store-media').getPublicUrl(path);
       await _client.from('stores').update({field: url})

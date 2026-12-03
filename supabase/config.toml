@@ -1,0 +1,48 @@
+# Supabase configuration for Kanza (kenza_hub_flutter).
+#
+# This file documents the Edge Functions settings that used to live only
+# in the Supabase dashboard. `supabase functions deploy` reads it, so a
+# deploy from this repo now applies the settings below instead of relying
+# on whoever clicked last in the dashboard.
+#
+# Deploys use --project-ref: test = kenza-hub-test, prod =
+# kenza-hub-marketplace. project_id is intentionally NOT set here: the same
+# repo deploys to both projects, and a hard-coded project_id would be
+# wrong for one of them.
+#
+# verify_jwt: true = Supabase checks the caller's JWT before the function
+# runs; false = the function does its own auth check (webhook credential).
+# The values below match the dashboard state verified 2026-11-28 for the
+# six original functions. The two functions marked UNVERIFIED were added
+# later; confirm their dashboard value before the first deploy that uses
+# this file — if the dashboard has one of them false, set false here
+# first, otherwise the deploy would change its auth behaviour.
+
+[functions.check-delivery-distance]
+verify_jwt = true
+
+[functions.create-delivery-order]
+verify_jwt = true
+
+[functions.review-product-images]
+verify_jwt = true
+
+[functions.send-push-notification]
+# Called by a database webhook with its own credential, not a user JWT.
+verify_jwt = false
+
+[functions.suggest-product-details]
+verify_jwt = true
+
+[functions.visual-product-search]
+verify_jwt = true
+
+# UNVERIFIED (added after 2026-11-28; dashboard value not confirmed):
+# - accept-delivery-offer: app-invoked by the seller; expected true.
+# - create-delivery-bundle-order: app-invoked by the buyer and does its own
+#   Bearer check in code; expected true.
+# Confirm on the dashboard, then add the two sections below uncommented.
+# [functions.accept-delivery-offer]
+# verify_jwt = true
+# [functions.create-delivery-bundle-order]
+# verify_jwt = true

@@ -46,16 +46,18 @@ class TransactionDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings.of(context)!;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final isBuyer = transaction['buyer_id'] == currentUserId;
     final product = transaction['products'];
     final productTitle = product is Map && product['title'] is String
         ? product['title'] as String
-        : strings.productFallback;
+        : (isArabic ? 'منتج' : 'Product');
     final price = transaction[isOffer ? 'offered_price' : 'agreed_price'];
     final priceText = price is num ? formatPrice(price.toDouble()) : '—';
     final status = transaction['status']?.toString() ?? '';
-    final title = isOffer ? strings.offerDetailsTitle : strings.orderDetails;
+    final title = isOffer
+        ? (isArabic ? 'تفاصيل العرض' : 'Offer details')
+        : (isArabic ? 'تفاصيل الطلب' : 'Order details');
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -72,15 +74,17 @@ class TransactionDetailsScreen extends StatelessWidget {
           Text(productTitle, textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
-          _detailRow(context, strings.priceLabel, priceText),
-          _detailRow(context, strings.statusLabel, _status(context, status)),
-          _detailRow(context, strings.yourRoleLabel, isBuyer ? strings.buyerRole : strings.sellerRole),
-          _detailRow(context, strings.createdAtLabel, _date(transaction['created_at'])),
+          _detailRow(context, isArabic ? 'السعر' : 'Price', priceText),
+          _detailRow(context, isArabic ? 'الحالة' : 'Status', _status(context, status)),
+          _detailRow(context, isArabic ? 'دورك' : 'Your role', isBuyer
+              ? (isArabic ? 'المشتري' : 'Buyer')
+              : (isArabic ? 'البائع' : 'Seller')),
+          _detailRow(context, isArabic ? 'تاريخ الإنشاء' : 'Created', _date(transaction['created_at'])),
           if (transaction['updated_at'] != null)
-            _detailRow(context, strings.lastUpdatedLabel, _date(transaction['updated_at'])),
+            _detailRow(context, isArabic ? 'آخر تحديث' : 'Last updated', _date(transaction['updated_at'])),
           if (isOffer && (transaction['message']?.toString().trim().isNotEmpty ?? false)) ...[
             const SizedBox(height: 18),
-            Text(strings.offerMessageLabel,
+            Text(isArabic ? 'رسالة العرض' : 'Offer message',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             DecoratedBox(

@@ -62,7 +62,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       Text(t('حدد منطقة التشغيل الأقرب لعنوانك','Choose the operational area for your address'),style:Theme.of(context).textTheme.titleMedium),
       const SizedBox(height:10),
       DropdownButtonFormField<String>(
-        isExpanded: true,
+        isExpanded:true,
         value:_areaId,decoration:InputDecoration(labelText:t('منطقة التشغيل','Operational area'),border:const OutlineInputBorder()),
         items:_areas.map((a)=>DropdownMenuItem<String>(value:a['id'] as String,child:Text((_ar?a['name_ar']:(a['name_en']??a['name_ar'])).toString()))).toList(),
         onChanged:(v)=>setState(()=>_areaId=v)),
