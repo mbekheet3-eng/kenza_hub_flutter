@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/product.dart';
 import '../l10n/app_strings.dart';
+import '../utils/price_format.dart';
 
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -20,6 +21,14 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
+    final language = Localizations.localeOf(context).languageCode;
+    // Decode grid thumbnails near their rendered physical size instead of
+    // keeping the full-resolution upload in memory for every visible card.
+    final imageDecodeSize =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context) /
+                2)
+            .round();
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -27,7 +36,7 @@ class ProductCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: 4 / 5,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Stack(
@@ -41,6 +50,8 @@ class ProductCard extends StatelessWidget {
                       : Image.network(
                           product.primaryImage!,
                           fit: BoxFit.cover,
+                          cacheWidth: imageDecodeSize,
+                          cacheHeight: (imageDecodeSize * 5 / 4).round(),
                           errorBuilder: (_, __, ___) => const ColoredBox(
                             color: Color(0xFFEDEDF4),
                             child: Icon(Icons.broken_image_outlined, size: 42),
@@ -84,9 +95,42 @@ class ProductCard extends StatelessWidget {
               height: 1.25,
             ),
           ),
+          if (product.condition != null || product.size?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 4),
+            Text(
+              _conditionSizeLine(product, language),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.secondary,
+              ),
+            ),
+          ],
+          if (product.hasVariants) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 2,
+              children: product.variants.map((v) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text('${v.colorLabel(language)}${v.color != null && v.size != null ? ' / ' : ''}${v.size ?? ''}', style: const TextStyle(fontSize: 10)),
+              )).toList(),
+            ),
+            Text(
+              product.availableQuantity == 0
+                  ? (language == 'ar' ? 'نفد المخزون' : language == 'fr' ? 'Épuisé' : 'Out of stock')
+                  : '${language == 'ar' ? 'المتاح' : language == 'fr' ? 'Disponible' : 'Available'}: ${product.availableQuantity}',
+              style: TextStyle(fontSize: 11, color: product.availableQuantity == 0 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.secondary),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
-            '${product.price.toStringAsFixed(0)} ${strings.currency}',
+            formatPrice(product.price),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -97,5 +141,24 @@ class ProductCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Condition and size as shown on the card, e.g. "مستعمل • مقاس M".
+  String _conditionSizeLine(Product product, String language) {
+    final parts = <String>[];
+    if (product.condition != null) {
+      parts.add(product.condition == 'new'
+          ? (language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New')
+          : (language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used'));
+    }
+    final size = product.size?.trim();
+    if (size != null && size.isNotEmpty) {
+      parts.add(language == 'ar'
+          ? 'مقاس $size'
+          : language == 'fr'
+              ? 'Taille $size'
+              : 'Size $size');
+    }
+    return parts.join(' • ');
   }
 }

@@ -3,9 +3,12 @@ import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/notification_service.dart';
 import 'conversation_screen.dart';
-import '../services/marketplace_transaction_service.dart';
+import 'notifications_screen.dart';
 
+/// Messages only. Notifications live on their own screen, opened from the
+/// bell in the AppBar. Orders and offers moved to OrdersOffersScreen.
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({super.key});
 
@@ -13,33 +16,25 @@ class MessagesInboxScreen extends StatefulWidget {
   State<MessagesInboxScreen> createState() => _MessagesInboxScreenState();
 }
 
-class _MessagesInboxScreenState extends State<MessagesInboxScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   final _client = Supabase.instance.client;
+  final _notificationService = NotificationService();
   late Future<List<Map<String, dynamic>>> _conversations;
-  late Future<List<Map<String, dynamic>>> _offers;
-  late Future<List<Map<String, dynamic>>> _orders;
+  late Stream<List<Map<String, dynamic>>> _notificationStream;
 
   String get _userId => _client.auth.currentUser!.id;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _notificationStream = _client.auth.currentUser == null
+        ? Stream.value(const <Map<String, dynamic>>[])
+        : _notificationService.watchNotifications();
     _reload();
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
   }
 
   void _reload() {
     _conversations = _loadConversations();
-    _offers = _loadOffers();
-    _orders = _loadOrders();
   }
 
   Future<List<Map<String, dynamic>>> _attachOtherMemberNames(
@@ -82,22 +77,6 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     return _attachOtherMemberNames(rows);
   }
 
-  Future<List<Map<String, dynamic>>> _loadOffers() async {
-    final rows = await _client.from('product_offers')
-        .select('id,product_id,buyer_id,seller_id,offered_price,currency,status,message,created_at,products(title)')
-        .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
-        .order('created_at', ascending: false);
-    return _attachOtherMemberNames(rows);
-  }
-
-  Future<List<Map<String, dynamic>>> _loadOrders() async {
-    final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,created_at,products(title)')
-        .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
-        .order('created_at', ascending: false);
-    return _attachOtherMemberNames(rows);
-  }
-
   String _otherMemberName(Map<String, dynamic> row) {
     final name = row['_other_member_name'] as String?;
     return name?.trim().isNotEmpty == true
@@ -109,7 +88,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     setState(() {
       _reload();
     });
-    await Future.wait([_conversations, _offers, _orders]);
+    await _conversations;
   }
 
   String _productTitle(Map<String, dynamic> row) {
@@ -125,72 +104,52 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  String _status(dynamic value) {
-    switch (value) {
-      case 'pending': return AppStrings.of(context)!.statusPending;
-      case 'accepted': return AppStrings.of(context)!.statusAccepted;
-      case 'rejected': return AppStrings.of(context)!.statusRejected;
-      case 'cancelled': return AppStrings.of(context)!.statusCancelled;
-      case 'completed': return AppStrings.of(context)!.statusCompleted;
-      default: return value?.toString() ?? '';
-    }
-  }
-
-  Future<void> _updateStatus({
-    required String table,
-    required String id,
-    required String status,
-  }) async {
-    try {
-      await _client.from(table).update({'status': status}).eq('id', id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(status == 'accepted' ? AppStrings.of(context)!.acceptedToast : AppStrings.of(context)!.rejectedToast)),
-      );
-      await _refresh();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)!.statusUpdateFailed)),
-      );
-    }
-  }
-
-  Future<void> _contactSellerForAcceptedOrder(Map<String, dynamic> row) async {
-    try {
-      final service = MarketplaceTransactionService();
-      final conversationId = await service.getOrCreateConversation(
-        productId: row['product_id'] as String,
-        sellerId: row['seller_id'] as String,
-      );
-      final title = _productTitle(row);
-      final price = row['agreed_price'];
-      final currency = row['currency'] ?? 'EGP';
-      final language = Localizations.localeOf(context).languageCode;
-      final message = switch (language) {
-        'fr' => 'Bonjour, je souhaite finaliser l’achat de « $title » au prix de $price $currency.',
-        'en' => 'Hello, I would like to complete the purchase of "$title" at $price $currency.',
-        _ => 'مرحبًا، أرغب في استكمال طلب شراء "$title" بسعر $price $currency.',
-      };
-
-      final existingMessages = await service.getMessages(conversationId);
-      final alreadySent = existingMessages.any((item) => item['body'] == message);
-      if (!alreadySent) {
-        await service.sendMessage(conversationId, message);
-      }
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ConversationScreen(conversationId: conversationId),
-        ),
-      );
-      if (mounted) await _refresh();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)!.conversationOpenFailed)),
-      );
-    }
+  /// Bell opening the standalone notifications screen, with the same
+  /// unread-notifications badge the bottom-nav Messages tab shows
+  /// (same stream, same unread count).
+  Widget _notificationsBell() {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _notificationStream,
+      builder: (context, snapshot) {
+        final unreadCount = (snapshot.data ?? const [])
+            .where((notification) => notification['is_read'] != true)
+            .length;
+        return IconButton(
+          tooltip: AppStrings.of(context)!.notificationsTitle,
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Icon(Icons.notifications_outlined),
+              if (unreadCount > 0)
+                PositionedDirectional(
+                  top: -4,
+                  end: -4,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.error,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onError,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+          ),
+        );
+      },
+    );
   }
 
   Widget _empty(String message) => ListView(
@@ -252,101 +211,17 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     );
   }
 
-  Widget _transactionList(
-    List<Map<String, dynamic>> rows, {
-    required bool isOffer,
-    bool? sellerSide,
-  }) {
-    final visibleRows = sellerSide == null
-        ? rows
-        : rows.where((row) => (row['seller_id'] == _userId) == sellerSide).toList();
-    if (visibleRows.isEmpty) return _empty(isOffer ? AppStrings.of(context)!.noOffers : AppStrings.of(context)!.noPurchaseOrders);
-    final table = isOffer ? 'product_offers' : 'product_orders';
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: visibleRows.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final row = visibleRows[index];
-        final isSeller = row['seller_id'] == _userId;
-        final pending = row['status'] == 'pending';
-        final price = row[isOffer ? 'offered_price' : 'agreed_price'];
-        final currency = row['currency'] ?? 'EGP';
-        return ListTile(
-          isThreeLine: true,
-          leading: CircleAvatar(
-            child: isOffer
-                ? KenzaAssetIcon('assets/icons/1795220047615-removebg-preview.png', size: 24, scale: 1.3)
-                : KenzaAssetIcon('assets/orders.png', size: 24, scale: 1.3),
-          ),
-          title: Text(_productTitle(row), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            '${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $price $currency\n'
-            '${_otherMemberName(row)} • ${_status(row['status'])} • ${_date(row['created_at'])}',
-          ),
-          trailing: isSeller && pending
-              ? PopupMenuButton<String>(
-                  tooltip: AppStrings.of(context)!.actionTooltipLabel,
-                  onSelected: (value) => _updateStatus(table: table, id: row['id'] as String, status: value),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'accepted', child: Text(AppStrings.of(context)!.acceptLabel)),
-                    PopupMenuItem(value: 'rejected', child: Text(AppStrings.of(context)!.rejectLabel)),
-                  ],
-                )
-              : (!isOffer && !isSeller && row['status'] == 'accepted'
-                  ? TextButton(
-                      onPressed: () => _contactSellerForAcceptedOrder(row),
-                      child: Text(AppStrings.of(context)!.contactSellerLabel),
-                    )
-                  : null),
-        );
-      },
-    );
-  }
-
-  Widget _tab(Future<List<Map<String, dynamic>>> future, Widget Function(List<Map<String, dynamic>>) content) {
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: _loadList(future, content),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppStrings.of(context)!.messagesOrdersTitle),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabs: [
-            Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220040859-removebg-preview.png', size: 28, scale: 1.3),
-              text: AppStrings.of(context)!.messagesTab,
-            ),
-            Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220047615-removebg-preview.png', size: 28, scale: 1.3),
-              text: AppStrings.of(context)!.offersTab,
-            ),
-            Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 28, scale: 1.3),
-              text: AppStrings.of(context)!.sentPurchaseOrdersTab,
-            ),
-            Tab(
-              icon: KenzaAssetIcon('assets/icons/1795220032715-removebg-preview.png', size: 28, scale: 1.3),
-              text: AppStrings.of(context)!.receivedPurchaseOrdersTab,
-            ),
-          ],
-        ),
+        centerTitle: true,
+        title: Text(AppStrings.of(context)!.messagesTab),
+        actions: [_notificationsBell()],
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _tab(_conversations, _conversationList),
-          _tab(_offers, (rows) => _transactionList(rows, isOffer: true)),
-          _tab(_orders, (rows) => _transactionList(rows, isOffer: false, sellerSide: false)),
-          _tab(_orders, (rows) => _transactionList(rows, isOffer: false, sellerSide: true)),
-        ],
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: _loadList(_conversations, _conversationList),
       ),
     );
   }

@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../services/notification_service.dart';
 import 'categories_screen.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 import '../widgets/kenza_asset_icon.dart';
 import 'messages_inbox_screen.dart';
+import 'conversation_screen.dart';
 import 'product_form_screen.dart';
 import 'profile_screen.dart';
 
@@ -19,23 +22,37 @@ import 'profile_screen.dart';
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
+  static Future<void> Function(String?)? _notificationMessageHandler;
+
+  /// Public entry point used by notification taps to open the Messages tab.
+  static Future<void> openMessagesFromNotification({String? conversationId}) async {
+    await _notificationMessageHandler?.call(conversationId);
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
+  int _returnIndex = 0;
+  bool _openingSell = false;
+  final _notificationService = NotificationService();
+  late Stream<List<Map<String, dynamic>>> _notificationStream;
   late final StreamSubscription<AuthState> _authSubscription;
   late final List<GlobalKey<NavigatorState>> _navigatorKeys;
 
   @override
   void initState() {
     super.initState();
+    MainNavigationScreen._notificationMessageHandler = _openMessagesFromNotification;
     _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
+    _notificationStream = _currentNotificationStream();
     _authSubscription =
         Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
       setState(() {
+        _notificationStream = _currentNotificationStream();
         if (state.session == null) {
           _selectedIndex = 0;
           // Recreate the authenticated tab navigators so a later sign-in
@@ -52,8 +69,56 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   void dispose() {
+    MainNavigationScreen._notificationMessageHandler = null;
     _authSubscription.cancel();
     super.dispose();
+  }
+
+  Stream<List<Map<String, dynamic>>> _currentNotificationStream() {
+    return Supabase.instance.client.auth.currentUser == null
+        ? Stream.value(const <Map<String, dynamic>>[])
+        : _notificationService.watchNotifications();
+  }
+
+  /// Messages tab icon with the live unread-notifications badge.
+  /// Notifications no longer have a bell in the home header.
+  Widget _messagesIcon(double iconSize) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _notificationStream,
+      builder: (context, snapshot) {
+        final unreadCount = (snapshot.data ?? const [])
+            .where((notification) => notification['is_read'] != true)
+            .length;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            KenzaAssetIcon('assets/icons/message_icon.png', size: iconSize, scale: 1.0),
+            if (unreadCount > 0)
+              PositionedDirectional(
+                top: -4,
+                end: -6,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.error,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    unreadCount > 99 ? '99+' : '$unreadCount',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onError,
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   Future<bool> _ensureSignedIn() async {
@@ -77,21 +142,57 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Future<void> _openSell() async {
+    // Reuse the current form only while it is still on the Sell tab's stack.
+    // A stale flag must never prevent the user from reopening Add Product.
+    final sellNavigator = _navigatorKeys[2].currentState;
+    if (sellNavigator?.canPop() == true) {
+      if (mounted) setState(() => _selectedIndex = 2);
+      return;
+    }
+
+    // Avoid opening multiple sign-in sheets/routes from rapid repeated taps.
+    if (_openingSell) return;
+    _openingSell = true;
+
+    try {
+      if (!await _ensureSignedIn() || !mounted) return;
+
+      final navigator = _navigatorKeys[2].currentState;
+      if (navigator == null) return;
+
+      setState(() => _selectedIndex = 2);
+      await navigator.push<void>(
+        MaterialPageRoute<void>(builder: (_) => const ProductFormScreen()),
+      );
+    } finally {
+      _openingSell = false;
+      if (mounted) {
+        setState(() => _selectedIndex = _returnIndex);
+      }
+    }
+  }
+
+  Future<void> _openMessagesFromNotification(String? conversationId) async {
     if (!await _ensureSignedIn() || !mounted) return;
 
-    final previousIndex = _selectedIndex;
-    final navigator = _navigatorKeys[2].currentState;
+    setState(() {
+      _returnIndex = 3;
+      _selectedIndex = 3;
+    });
+
+    final navigator = _navigatorKeys[3].currentState;
     if (navigator == null) return;
 
-    setState(() => _selectedIndex = 2);
+    // Keep the inbox as the root of the Messages tab and open the selected
+    // conversation inside that tab, not on the app-level navigator.
     navigator.popUntil((route) => route.isFirst);
-    await navigator.push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ProductFormScreen()),
-    );
+    if (conversationId == null || conversationId.isEmpty) return;
 
-    if (mounted) {
-      setState(() => _selectedIndex = previousIndex == 2 ? 0 : previousIndex);
-    }
+    await navigator.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationScreen(conversationId: conversationId),
+      ),
+    );
   }
 
   Future<void> _selectDestination(int index) async {
@@ -104,7 +205,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (!await _ensureSignedIn() || !mounted) return;
     }
 
-    if (mounted) setState(() => _selectedIndex = index);
+    if (mounted) {
+      setState(() {
+        _returnIndex = index;
+        _selectedIndex = index;
+      });
+    }
   }
 
   Widget _tabNavigator(int index, Widget initialPage) {
@@ -120,6 +226,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
     final signedIn = Supabase.instance.client.auth.currentUser != null;
+    // Keep the bottom navigation usable with Android's large-font settings.
+    // At larger scales, show only the selected label to avoid five labels
+    // competing for the narrow width of each destination.
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textScale = textScaler.scale(1.0);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final labelSize = languageCode == 'ar' ? 12.0 : 10.5;
+    final scaledLabelSize = textScaler.scale(labelSize);
+    final iconSize = textScale >= 1.2 ? 28.0 : 36.0;
+    final navigationBarHeight = math.max(
+      92.0,
+      iconSize + (scaledLabelSize * 1.3) + 36.0,
+    ).toDouble();
     final destinations = <Widget>[
       _tabNavigator(0, const HomeScreen()),
       _tabNavigator(1, const CategoriesScreen()),
@@ -140,18 +259,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         children: destinations,
       ),
       bottomNavigationBar: NavigationBar(
-        height: 92,
+        height: navigationBarHeight,
         backgroundColor: Theme.of(context).colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         indicatorColor: Colors.transparent,
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectDestination,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelBehavior: textScale >= 1.3
+            ? NavigationDestinationLabelBehavior.onlyShowSelected
+            : NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
           final isSelected = states.contains(WidgetState.selected);
-          final languageCode = Localizations.localeOf(context).languageCode;
-          final labelSize = languageCode == 'ar' ? 12.0 : 10.5;
           return TextStyle(
             fontSize: labelSize,
             height: 1.0,
@@ -160,28 +279,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         }),
         destinations: [
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/home_icone.png', size: 36, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/home_icone.png', size: 36, scale: 1.0),
+            icon: KenzaAssetIcon('assets/icons/home_icone.png', size: iconSize, scale: 1.0),
+            selectedIcon: KenzaAssetIcon('assets/icons/home_icone.png', size: iconSize, scale: 1.0),
             label: strings.mainHome,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/discover_icon.png', size: 36, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/discover_icon.png', size: 36, scale: 1.0),
+            icon: KenzaAssetIcon('assets/icons/discover_icon.png', size: iconSize, scale: 1.0),
+            selectedIcon: KenzaAssetIcon('assets/icons/discover_icon.png', size: iconSize, scale: 1.0),
             label: strings.discoverTitle,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/Add_icon.png', size: 36, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/Add_icon.png', size: 38, scale: 1.0),
+            icon: KenzaAssetIcon('assets/icons/Add_icon.png', size: iconSize, scale: 1.0),
+            selectedIcon: KenzaAssetIcon('assets/icons/Add_icon.png', size: iconSize, scale: 1.0),
             label: strings.addProduct,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/message_icon.png', size: 36, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/message_icon.png', size: 36, scale: 1.0),
+            icon: _messagesIcon(iconSize),
+            selectedIcon: _messagesIcon(iconSize),
             label: strings.messages,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/profile_icon.png', size: 36, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/profile_icon.png', size: 36, scale: 1.0),
+            icon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
+            selectedIcon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
             label: strings.accountTab,
           ),
         ],
