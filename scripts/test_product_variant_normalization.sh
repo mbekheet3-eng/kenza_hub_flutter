@@ -16,7 +16,7 @@ insert into public.product_variants (id, product_id, color, size) values
   ('33333333-3333-4333-8333-333333333333','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',null,'M');
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203050000_normalize_product_variant_options.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204133119_normalize_product_variant_options.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 do $verify$
