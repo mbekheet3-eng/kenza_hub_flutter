@@ -829,6 +829,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             color: Theme.of(context).colorScheme.secondary,
                           ),
                     ),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'الإجمالي المتوقع للكمية المختارة: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
+                          : Localizations.localeOf(context).languageCode == 'fr'
+                              ? 'Total estimé pour la quantité choisie : ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
+                              : 'Estimated total for selected quantity: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                    ),
                     // Optional legacy total line remains controlled by Remote Config.
                     if (FeatureFlags.buyerFeeEnabled) ...[
                       const SizedBox(height: 4),
