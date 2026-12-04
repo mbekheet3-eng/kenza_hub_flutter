@@ -7,6 +7,7 @@ import '../services/notification_service.dart';
 import 'conversation_screen.dart';
 import 'notifications_screen.dart';
 import 'bundle_order_details_screen.dart';
+import 'orders_offers_screen.dart';
 
 /// Messages and notifications in one place: two tabs under the bottom-nav
 /// الرسائل destination. Tab 0 is the conversation list (the default);
@@ -140,9 +141,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     }
   }
 
-  /// A notification row tapped inside the الإشعارات tab: switch to the
-  /// conversation list and, when the notification carries a conversation,
-  /// open it there.
+  /// Route notifications to the screen that owns the referenced item.
+  /// The orders screen resolves the correct incoming/outgoing tab from the
+  /// actual buyer/seller role, including counteroffers and shared expiries.
   void _openNotificationFromTab(Map<String, dynamic> row) {
     final rawData = row['data'];
     final data = rawData is Map
@@ -160,6 +161,27 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
           .then((_) => _refresh());
       return;
     }
+
+    final orderId = data['order_id']?.toString();
+    final offerId = data['offer_id']?.toString();
+    if ((orderId != null && orderId.isNotEmpty) ||
+        (offerId != null && offerId.isNotEmpty)) {
+      final isOffer = orderId == null || orderId.isEmpty;
+      final targetId = isOffer ? offerId! : orderId!;
+      _tabs.animateTo(0);
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => OrdersOffersScreen(
+                targetTransactionId: targetId,
+                targetIsOffer: isOffer,
+              ),
+            ),
+          )
+          .then((_) => _refresh());
+      return;
+    }
+
     final conversationId = data['conversation_id']?.toString();
     _tabs.animateTo(0);
     if (conversationId == null || conversationId.isEmpty) return;
