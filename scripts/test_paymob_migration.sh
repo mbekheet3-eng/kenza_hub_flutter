@@ -392,7 +392,7 @@ RESET ROLE;
 
 -- T10 cleanup must leave no unknown rows before the isolated T-M1-H check.
 SET ROLE service_role;
-DO $
+DO $tm1h_cleanup$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.payments WHERE creation_state='unknown';
@@ -400,7 +400,7 @@ BEGIN
     RAISE EXCEPTION 'T10 cleanup left % unknown rows before T-M1-H', v_count;
   END IF;
 END;
-$;
+$tm1h_cleanup$;
 
 -- Leave one unknown attempt for the server-only review-view grant assertion.
 INSERT INTO public.payments
