@@ -22,6 +22,23 @@ import 'login_screen.dart';
 import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
 
+Widget _checkoutPriceLine(String label, String value, {bool bold = false}) {
+  final style = bold
+      ? const TextStyle(fontWeight: FontWeight.bold)
+      : null;
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: 12),
+        Text(value, style: style),
+      ],
+    ),
+  );
+}
+
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, required this.productId});
 
@@ -329,7 +346,42 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_l10n.confirmPurchaseTitle),
-        content: Text(_l10n.purchaseConfirmMessage),
+        content: Builder(
+          builder: (dialogContext) {
+            final language = Localizations.localeOf(dialogContext).languageCode;
+            final itemTotal = product.price * quantity;
+            final protectionFee = itemTotal * FeatureFlags.buyerFeePercent / 100;
+            const shippingFee = FeatureFlags.shippingFeeEgpPerShipment;
+            final grandTotal = itemTotal + protectionFee + shippingFee;
+            final labels = language == 'ar'
+                ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي المتوقع']
+                : language == 'fr'
+                    ? ['Articles', 'Protection acheteur (8 %)', 'Livraison (par envoi)', 'Total estimé']
+                    : ['Items subtotal', 'Buyer protection (8%)', 'Shipping (per shipment)', 'Estimated total'];
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_l10n.purchaseConfirmMessage),
+                const SizedBox(height: 14),
+                _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
+                _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
+                _checkoutPriceLine(labels[2], formatPrice(shippingFee.toDouble())),
+                const Divider(height: 18),
+                _checkoutPriceLine(labels[3], formatPrice(grandTotal), bold: true),
+                const SizedBox(height: 8),
+                Text(
+                  language == 'ar'
+                      ? 'السعر النهائي ظاهر قبل تأكيد الطلب. الشحن ٧٠ جنيهًا مرة واحدة لكل شحنة، حتى لو الشحنة تضم أكثر من منتج.'
+                      : language == 'fr'
+                          ? 'Le prix final est affiché avant confirmation. Les frais de livraison sont de 70 EGP par envoi, même si plusieurs articles sont regroupés.'
+                          : 'The full price is shown before confirmation. Shipping is EGP 70 once per shipment, including a shipment with multiple items.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+            );
+          },
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
@@ -767,7 +819,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
-                    // Total incl. buyer fee: hidden until the fee model is live.
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'تضاف حماية المشتري ٨٪ + شحن ٧٠ جنيهًا لكل شحنة'
+                          : Localizations.localeOf(context).languageCode == 'fr'
+                              ? 'Protection acheteur 8 % + livraison 70 EGP par envoi'
+                              : 'Buyer protection 8% + EGP 70 shipping per shipment',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.secondary,
+                          ),
+                    ),
+                    // Optional legacy total line remains controlled by Remote Config.
                     if (FeatureFlags.buyerFeeEnabled) ...[
                       const SizedBox(height: 4),
                       Text(
