@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'conversation_screen.dart';
 import 'bundle_order_details_screen.dart';
+import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
@@ -19,11 +20,18 @@ import '../utils/price_format.dart';
 /// MessagesInboxScreen; only the presentation (cards with product thumbnails)
 /// is new.
 class OrdersOffersScreen extends StatefulWidget {
-  const OrdersOffersScreen({super.key, this.initialTab = 0});
+  const OrdersOffersScreen({
+    super.key,
+    this.initialTab = 0,
+    this.targetTransactionId,
+    this.targetIsOffer = false,
+  });
 
   /// The tab to open on: 0 = واردة (received), 1 = صادرة (sent).
   /// Used when a notification deep-links to a specific order or offer.
   final int initialTab;
+  final String? targetTransactionId;
+  final bool targetIsOffer;
 
   @override
   State<OrdersOffersScreen> createState() => _OrdersOffersScreenState();
@@ -34,6 +42,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   late final TabController _tabs;
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _transactions;
+  bool _targetTabResolved = false;
 
   String get _userId => _client.auth.currentUser!.id;
 
@@ -55,7 +64,25 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   void _reload() {
-    _transactions = _loadTransactions();
+    final future = _loadTransactions();
+    _transactions = future;
+    final targetId = widget.targetTransactionId;
+    if (targetId == null || targetId.isEmpty || _targetTabResolved) return;
+
+    future.then((rows) {
+      if (!mounted || _targetTabResolved) return;
+      final expectedKind = widget.targetIsOffer ? 'offer' : 'order';
+      for (final row in rows) {
+        if (row['id'] == targetId && row['_kind'] == expectedKind) {
+          _targetTabResolved = true;
+          final targetTab = row['seller_id'] == _userId ? 0 : 1;
+          if (_tabs.index != targetTab) _tabs.animateTo(targetTab);
+          return;
+        }
+      }
+    }).catchError((_) {
+      // Keep the default tab if the transaction cannot be loaded.
+    });
   }
 
   Future<List<Map<String, dynamic>>> _attachOtherMemberNames(
@@ -768,9 +795,18 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               ],
             ),
             trailing: trailing,
-            onTap: isBundle ? () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => BundleOrderDetailsScreen(bundleOrderId: row['id'] as String),
-            )).then((_) => _refresh()) : null,
+            onTap: () {
+              final route = MaterialPageRoute<void>(
+                builder: (_) => isBundle
+                    ? BundleOrderDetailsScreen(bundleOrderId: row['id'] as String)
+                    : TransactionDetailsScreen(
+                        transaction: row,
+                        isOffer: isOffer,
+                        currentUserId: _userId,
+                      ),
+              );
+              Navigator.of(context).push(route).then((_) => _refresh());
+            },
           ),
         );
       },
