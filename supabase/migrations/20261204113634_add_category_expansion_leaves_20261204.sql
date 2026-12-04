@@ -45,7 +45,7 @@ do $$
 declare
   missing text;
 begin
-  select string_agg(a.slug, ', ' order by a.slug)
+  select string_agg(expected.slug, ', ' order by expected.slug)
     into missing
   from (values
     ('clothes-women-jumpsuits', 'clothes-women'),
