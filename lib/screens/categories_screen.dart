@@ -92,10 +92,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Category> _categories = [];
   bool _loading = true;
   String? _error;
-  // Active-store counts per store type (null = not loaded / load failed,
-  // in which case all store cards stay visible as before).
-  Map<String, int>? _storeCounts;
-
   @override
   void initState() {
     super.initState();
@@ -109,19 +105,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
-      // Store counts are best-effort: on failure the store cards all
-      // stay visible, exactly as before.
-      Map<String, int>? storeCounts;
-      try {
-        storeCounts = await _service.getActiveStoreCountsByType();
-      } catch (_) {
-        storeCounts = null;
-      }
       if (!mounted) return;
-      setState(() {
-        _categories = categories;
-        _storeCounts = storeCounts;
-      });
+      setState(() => _categories = categories);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -257,11 +242,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final gridCategories = discoverCategories
         .where((category) => category.slug != 'miscellaneous')
         .toList();
-    // Store cards with no active stores are hidden; the card reappears
-    // automatically once a store of that type registers.
+    // Keep store-directory cards visible before the first store registers,
+    // so Wekala Corner and stock sellers can discover the onboarding path.
     final storeCards = _storeCardConfigs(languageCode)
-        .where((card) =>
-            _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
         .map(
           (card) => _DiscoverStoreCard(
             imageAsset: card.imageAsset,
