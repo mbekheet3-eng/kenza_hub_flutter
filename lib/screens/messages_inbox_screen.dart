@@ -141,8 +141,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     }
   }
 
-  /// Route each notification to the screen that can actually handle it:
-  /// bundle details, incoming/outgoing orders and offers, or a conversation.
+  /// Route notifications to the screen that owns the referenced item.
+  /// The orders screen resolves the correct tab from the actual participants;
+  /// notification type alone is ambiguous for counteroffers and expiries.
   void _openNotificationFromTab(Map<String, dynamic> row) {
     final rawData = row['data'];
     final data = rawData is Map
@@ -165,14 +166,16 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     final offerId = data['offer_id']?.toString();
     if ((orderId != null && orderId.isNotEmpty) ||
         (offerId != null && offerId.isNotEmpty)) {
-      final type = row['type']?.toString();
-      final initialTab =
-          (type == 'new_order' || type == 'new_offer') ? 0 : 1;
+      final isOffer = orderId == null || orderId.isEmpty;
+      final targetId = isOffer ? offerId! : orderId!;
       _tabs.animateTo(0);
       Navigator.of(context)
           .push(
             MaterialPageRoute(
-              builder: (_) => OrdersOffersScreen(initialTab: initialTab),
+              builder: (_) => OrdersOffersScreen(
+                targetTransactionId: targetId,
+                targetIsOffer: isOffer,
+              ),
             ),
           )
           .then((_) => _refresh());
@@ -182,13 +185,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     final conversationId = data['conversation_id']?.toString();
     _tabs.animateTo(0);
     if (conversationId == null || conversationId.isEmpty) return;
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute(
-            builder: (_) => ConversationScreen(conversationId: conversationId),
-          ),
-        )
-        .then((_) => _refresh());
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: conversationId)),
+    ).then((_) => _refresh());
   }
 
   /// Vinted-style empty state: big centered 3D illustration, bold title,
