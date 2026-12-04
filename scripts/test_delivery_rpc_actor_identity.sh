@@ -16,6 +16,8 @@ begin
 end;
 $$;
 
+drop function if exists public.accept_product_offer_with_delivery(uuid, uuid, numeric);
+drop function if exists public.create_delivery_product_order(uuid, uuid, uuid, integer, uuid, text, text, double precision, double precision, numeric);
 create schema if not exists auth;
 
 create or replace function auth.jwt()
