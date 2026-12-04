@@ -783,35 +783,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         return Card(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            isThreeLine: true,
-            leading: _thumbnail(row, isOffer),
-            title: Text(_productTitle(row), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $priceText'),
-                if (isOffer && row['counter_price'] != null)
-                  Text('${language == 'ar' ? 'عرض البائع المضاد' : language == 'fr' ? 'Contre-offre du vendeur' : 'Seller counteroffer'}: $counterPriceText'),
-                if (isOffer && row['counter_message'] is String && (row['counter_message'] as String).isNotEmpty)
-                  Text(row['counter_message'] as String),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(_status(status)),
-                    side: BorderSide(color: statusColor.withValues(alpha: 0.35)),
-                    backgroundColor: statusColor.withValues(alpha: 0.08),
-                    labelStyle: TextStyle(color: statusColor, fontWeight: FontWeight.w600),
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-                Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary'),
-              ],
-            ),
-            trailing: trailing,
+          child: InkWell(
             onTap: () {
               final route = isBundle
                   ? MaterialPageRoute<void>(
@@ -828,6 +800,53 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                     );
               Navigator.of(context).push(route).then((_) => _refresh());
             },
+            child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _thumbnail(row, isOffer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _productTitle(row),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $priceText'),
+                      if (isOffer && row['counter_price'] != null)
+                        Text('${language == 'ar' ? 'عرض البائع المضاد' : language == 'fr' ? 'Contre-offre du vendeur' : 'Seller counteroffer'}: $counterPriceText'),
+                      if (isOffer && row['counter_message'] is String && (row['counter_message'] as String).isNotEmpty)
+                        Text(row['counter_message'] as String),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(_status(status)),
+                          side: BorderSide(color: statusColor.withValues(alpha: 0.35)),
+                          backgroundColor: statusColor.withValues(alpha: 0.08),
+                          labelStyle: TextStyle(color: statusColor, fontWeight: FontWeight.w600),
+                          padding: EdgeInsets.zero,
+                        ),
+                      ),
+                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary'),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
+              ],
+            ),
+          ),
           ),
         );
       },
