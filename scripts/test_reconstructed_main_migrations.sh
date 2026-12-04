@@ -10,6 +10,8 @@ begin
 end;
 $roles$;
 
+drop table if exists public.products cascade;
+drop table if exists public.messages cascade;
 create table public.products (id uuid primary key);
 create table public.messages (
   id uuid primary key,
