@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MIGRATION_PATH="supabase/migrations/20261204120000_secure_delivery_rpc_actor_identity.sql"
+MIGRATION_PATH="supabase/migrations/20261204133122_secure_delivery_rpc_actor_identity.sql"
 if [[ ! -f "$MIGRATION_PATH" ]]; then
   echo "Missing migration: $MIGRATION_PATH" >&2
   exit 1

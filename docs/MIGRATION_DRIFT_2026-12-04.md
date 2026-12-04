@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-This is a read-only audit of GitHub `main` and the Supabase MAIN project, followed by source-control hygiene on a feature branch. No Supabase migration was applied, no Edge Function was deployed, and no TEST project was accessed.
+This document preserves the baseline read-only audit and source-control reconciliation. After that snapshot, four pending MAIN migrations and Paymob Migration 1 were applied to Supabase MAIN on 2026-12-04 in the recorded order below. No TEST project was accessed and no Paymob Edge Function was deployed.
 
 The live migration ledger remains authoritative for what is deployed. Reconstructed source files below are explicitly labeled as reconstructed; they are not claimed to be byte-for-byte copies of the original SQL.
 
@@ -47,7 +47,7 @@ The live migration ledger remains authoritative for what is deployed. Reconstruc
 - `product_variants`: one row; no normalized duplicate groups were found.
 - Bundle-order tables/RPCs are absent from MAIN. The app feature flag defaults bundle orders off.
 - `pg_cron` is installed, but bundle migrations/scheduling are not approved for MAIN.
-- MAIN has no Paymob payment tables/views or payment-related columns. The existing `product_orders` base fields needed by the candidate (buyer_id, seller_id, agreed_price) exist.
+- At the baseline audit, MAIN had no Paymob payment tables/views or payment-related columns. Migration 1 has since created them; the required `product_orders` base fields (buyer_id, seller_id, agreed_price) were present.
 - The two delivery RPCs `create_delivery_product_order` and `accept_product_offer_with_delivery` are SECURITY DEFINER and currently executable only by service_role. Their Edge Functions validate the end-user JWT before invoking them. The SQL function bodies themselves do not independently compare the supplied actor/buyer ID with `auth.uid()`; the new targeted migration adds that defense-in-depth while preserving the service_role backend path.
 
 ## Source-control cleanup prepared on this branch
@@ -59,17 +59,18 @@ The live migration ledger remains authoritative for what is deployed. Reconstruc
 - Added `20261204120000_secure_delivery_rpc_actor_identity.sql`, a narrower MAIN-compatible hardening migration for the two existing delivery RPCs. It does not reference the absent bundle RPC and does not grant authenticated direct execution.
 - Added a disposable-PostgreSQL test script for the new identity guard and included it in Flutter analyze workflow's migration test job.
 
-### Expected migration state after this branch is merged
+### Actual migration state after production application
 
-The repository should have four pending versions relative to the current MAIN ledger:
+The four pending migration sources and Paymob Migration 1 were applied to Supabase MAIN in this order. Supabase generated the actual ledger versions below; the repository source filenames and test-script paths are reconciled to these versions in the follow-up source-control PR.
 
-1. `20261201014759_restrict_backend_only_moderation_and_push_tables` — intended live privileges already match.
-2. `20261203040000_restrict_private_delivery_route_rpcs` — intended live execute grants already match.
-3. `20261203050000_normalize_product_variant_options` — no normalized duplicates or blank option rows found in the current MAIN data.
-4. `20261204120000_secure_delivery_rpc_actor_identity` — new hardening migration; CI validation is required before any production application.
+1. `20261204133105_restrict_backend_only_moderation_and_push_tables`
+2. `20261204133113_restrict_private_delivery_route_rpcs`
+3. `20261204133119_normalize_product_variant_options`
+4. `20261204133122_secure_delivery_rpc_actor_identity`
+5. `20261204133128_create_paymob_payments`
 
-The four previously DB-only versions will have matching reconstructed source files. This improves source reproducibility but does not alter the live ledger or database.
+The four earlier migrations aligned existing grants, tightened route RPC access, normalized product-variant uniqueness/nonblank options, and added delivery RPC actor/session checks. Paymob Migration 1 created the payment and webhook tables, payment columns, constraints, triggers, indexes and views.
 
 ## Deployment boundary
 
-Do not run `supabase db push` or apply these pending migrations to MAIN as part of repository cleanup. First merge/review this source-only PR, inspect the resulting migration list, then request a separate explicit approval for any live MAIN migration application. The Paymob candidate in draft PR #52 remains outside `main` and must stay unapplied until its own gates are satisfied.
+The five migrations above are now recorded in the MAIN ledger and their source files are being aligned to the generated versions. Do not replay them manually or run `supabase db push` until the repository and live migration ledger are confirmed aligned. Paymob schema installation does not activate checkout: T-S1 (a real Paymob Sandbox callback) remains outstanding, and no Paymob Edge Function or secrets have been deployed.

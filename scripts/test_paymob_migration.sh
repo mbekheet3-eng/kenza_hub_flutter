@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MIGRATION="supabase/migrations/20261204150000_create_paymob_payments.sql"
+MIGRATION="supabase/migrations/20261204133128_create_paymob_payments.sql"
 if [[ ! -f "$MIGRATION" ]]; then
   echo "Missing Paymob migration candidate: $MIGRATION" >&2
   exit 1
