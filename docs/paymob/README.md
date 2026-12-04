@@ -1,31 +1,34 @@
-# Kenza Paymob Migration 1 — deployment notes
+# Kenza Paymob Migration 1 — MAIN deployment record
 
-> Review branch rebased on current MAIN; deployment remains explicitly gated.
+<badge>Applied to Supabase MAIN</badge>
 
-## Files
+## Applied migration
 
-- `supabase/migrations/20261204150000_create_paymob_payments.sql` — v2.3 main-project candidate. This is the only executable migration in this set.
-- Original v2.2 source — preserved verbatim in the separate archive PR #42; historical reference only.
-- TEST-only test pack v2.4 was supplied separately; it is not committed in this PR and was not executed.
+- `supabase/migrations/20261204133128_create_paymob_payments.sql` — Paymob Migration 1 v2.3.
+- Applied on 2026-12-04 after the four older pending migrations were applied in chronological order.
+- The original v2.2 SQL reference remains historical under `docs/paymob/`.
+- The supplied T1-T13 v2.4 SQL pack contains TEST fixture IDs. It was not run on MAIN and must never be run there.
 
-## What was checked (2026-12-04)
+## Preceding MAIN migrations
 
-- MAIN has no Paymob payment tables/views or payment-related columns yet.
-- The required base `product_orders` fields (`buyer_id`, `seller_id`, `agreed_price`) exist.
-- Read-only MAIN privilege inspection confirmed `service_role` can SELECT/INSERT webhook events and UPDATE only `processing_outcome` and `processed_at`; it cannot update raw payload or delete webhook rows. It cannot delete payment rows.
-- The disposable-PostgreSQL harness `scripts/test_paymob_migration.sh` uses synthetic fixture IDs and does not connect to Supabase MAIN or TEST. Its final run on this PR passed in GitHub Actions (run `47339810899`), alongside Flutter analyze/tests, Edge Function tests, and the reconstructed migration/variant regression checks.
-- The user-supplied T1-T13 v2.4 SQL pack contains TEST fixture IDs and was not executed. It must never be run on MAIN. The disposable harness covers the core database assertions but is not a substitute for the live Paymob callback test.
-- PR #55 and follow-up PR #58 have reconciled the repository migration sources: four versions already recorded in MAIN have reconstructed source files; eight TEST-only/unapproved files are under `supabase/test-only/migrations`; two obsolete drafts are archived; disposable regression tests cover the reconstructed sources and variant normalization. The current drift report is `docs/MIGRATION_DRIFT_2026-12-04.md`.
-- After PR #55, four existing migration versions remain pending against the MAIN ledger. If this Paymob candidate is later merged, it will be an additional pending migration (five total); none has been applied by this PR.
-- The candidate has a unique version `20261204150000`, after the current MAIN ledger's latest version `20261204113650`. The previous `20261203050000` candidate filename collided with the existing product-variant migration and was replaced.
+| MAIN ledger version | Migration |
+|---|---|
+| `20261204133105` | Restrict backend-only moderation and push tables |
+| `20261204133113` | Restrict private delivery route RPCs |
+| `20261204133119` | Normalize product variant options |
+| `20261204133122` | Secure delivery RPC actor identity |
+| `20261204133128` | Create Paymob payments |
 
-## Deployment gate
+## Verification
 
-**Keep this PR as a draft; do not merge or apply Migration 1 to MAIN yet.**
+- GitHub Actions run `47340123688` passed Flutter analyze/tests, Edge Function tests, category/reconstructed-migration/variant checks, and the Paymob migration harness on disposable PostgreSQL 16. It did not connect to Supabase MAIN or TEST.
+- MAIN verification confirmed both payment tables and both views exist; RLS is enabled on both raw tables with no client policies; buyer/seller summary view is owned by postgres; authenticated can read the summary view but cannot read raw payment or webhook tables; service_role can update only webhook processing metadata and cannot delete payment history.
+- Both payment tables contain zero rows immediately after installation.
+- The normalized product variant index and nonblank color/size constraint are installed.
+- The delivery RPC actor/session guards are installed; anon/authenticated cannot execute those RPCs directly.
 
-- The disposable-PostgreSQL validation passed, but the original T-S1 check still requires a real Paymob Sandbox callback. That callback has not been run.
-- No Supabase TEST database was accessed, and no migration was applied to Supabase MAIN.
-- Do not run `supabase db push`: the four pre-existing pending MAIN migrations must be reviewed and explicitly approved in order, and this Paymob candidate would be the fifth pending migration after it is merged.
-- Any Paymob Sandbox callback against the MAIN Supabase project would create test payment records in production data; it requires separate explicit approval and a controlled cleanup plan.
-- Do not merge or apply this candidate to MAIN until the Paymob callback test, migration-order review, and separate explicit production approval are complete.
+## Remaining before enabling real checkout
 
+- T-S1 still requires a real Paymob Sandbox callback to confirm callback fields/event-id behavior. This was not performed as part of the schema installation.
+- No Paymob Edge Function was deployed, no Paymob secrets were configured, and checkout was not activated.
+- Do not enable real payment checkout until T-S1 and the remaining payment flow tests are completed.
