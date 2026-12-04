@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'conversation_screen.dart';
 import 'bundle_order_details_screen.dart';
+import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
@@ -768,9 +769,22 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               ],
             ),
             trailing: trailing,
-            onTap: isBundle ? () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => BundleOrderDetailsScreen(bundleOrderId: row['id'] as String),
-            )).then((_) => _refresh()) : null,
+            onTap: () {
+              final route = isBundle
+                  ? MaterialPageRoute<void>(
+                      builder: (_) => BundleOrderDetailsScreen(
+                        bundleOrderId: row['id'] as String,
+                      ),
+                    )
+                  : MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailsScreen(
+                        transaction: row,
+                        isOffer: isOffer,
+                        currentUserId: _userId,
+                      ),
+                    );
+              Navigator.of(context).push(route).then((_) => _refresh());
+            },
           ),
         );
       },

@@ -7,6 +7,7 @@ import '../services/notification_service.dart';
 import 'conversation_screen.dart';
 import 'notifications_screen.dart';
 import 'bundle_order_details_screen.dart';
+import 'orders_offers_screen.dart';
 
 /// Messages and notifications in one place: two tabs under the bottom-nav
 /// الرسائل destination. Tab 0 is the conversation list (the default);
@@ -140,9 +141,8 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     }
   }
 
-  /// A notification row tapped inside the الإشعارات tab: switch to the
-  /// conversation list and, when the notification carries a conversation,
-  /// open it there.
+  /// Route each notification to the screen that can actually handle it:
+  /// bundle details, incoming/outgoing orders and offers, or a conversation.
   void _openNotificationFromTab(Map<String, dynamic> row) {
     final rawData = row['data'];
     final data = rawData is Map
@@ -160,12 +160,35 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
           .then((_) => _refresh());
       return;
     }
+
+    final orderId = data['order_id']?.toString();
+    final offerId = data['offer_id']?.toString();
+    if ((orderId != null && orderId.isNotEmpty) ||
+        (offerId != null && offerId.isNotEmpty)) {
+      final type = row['type']?.toString();
+      final initialTab =
+          (type == 'new_order' || type == 'new_offer') ? 0 : 1;
+      _tabs.animateTo(0);
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => OrdersOffersScreen(initialTab: initialTab),
+            ),
+          )
+          .then((_) => _refresh());
+      return;
+    }
+
     final conversationId = data['conversation_id']?.toString();
     _tabs.animateTo(0);
     if (conversationId == null || conversationId.isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: conversationId)),
-    ).then((_) => _refresh());
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => ConversationScreen(conversationId: conversationId),
+          ),
+        )
+        .then((_) => _refresh());
   }
 
   /// Vinted-style empty state: big centered 3D illustration, bold title,
