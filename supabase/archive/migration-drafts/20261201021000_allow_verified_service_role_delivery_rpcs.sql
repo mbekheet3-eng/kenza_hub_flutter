@@ -1,3 +1,9 @@
+-- ARCHIVED DRAFT — NOT AN EXECUTABLE MIGRATION.
+-- Superseded by the targeted MAIN-compatible delivery RPC guard migration.
+-- The original draft depended on create_delivery_bundle_order and performed
+-- broad SECURITY DEFINER grants; bundle tables/RPCs are not present in MAIN.
+-- Keep only for historical review. Never move this file back to supabase/migrations.
+
 DO $$
 DECLARE v_def text; v_old text; v_new text;
 BEGIN
