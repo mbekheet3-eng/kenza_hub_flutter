@@ -301,7 +301,7 @@ DO $$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.payment_attempts_needing_review
-  WHERE merchant_order_id='ci-t10-unknown';
+  WHERE order_id='10000000-0000-0000-0000-000000000001' AND creation_state='unknown';
   IF v_count <> 1 THEN RAISE EXCEPTION 'T10 FAIL: unknown attempt missing from review view'; END IF;
 END;
 $$;
@@ -315,7 +315,7 @@ DO $$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.payment_attempts_needing_review
-  WHERE merchant_order_id='ci-t10-plain';
+  WHERE order_id='10000000-0000-0000-0000-000000000001' AND creation_state='not_attempted';
   IF v_count <> 0 THEN RAISE EXCEPTION 'T10 FAIL: plain pending attempt incorrectly flagged'; END IF;
 END;
 $$;
@@ -400,7 +400,7 @@ DO $$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.payment_attempts_needing_review
-  WHERE merchant_order_id='ci-tm1h-unknown';
+  WHERE order_id='10000000-0000-0000-0000-000000000001' AND creation_state='unknown';
   IF v_count <> 1 THEN RAISE EXCEPTION 'T-M1-H FAIL: service_role cannot read review view'; END IF;
 END;
 $$;
