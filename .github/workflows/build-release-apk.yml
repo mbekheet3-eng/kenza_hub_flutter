@@ -49,7 +49,11 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           test -n "$SDKMANAGER"
+          # sdkmanager exits after accepting the licenses; allow the
+          # upstream `yes` process to receive SIGPIPE without failing the step.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
           "$SDKMANAGER" "platforms;android-34"
           cat >> android/build.gradle.kts <<'KOTLIN'
 
