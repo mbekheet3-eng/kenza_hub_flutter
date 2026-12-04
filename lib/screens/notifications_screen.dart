@@ -4,9 +4,11 @@ import '../l10n/app_strings.dart';
 
 import '../services/notification_service.dart';
 import 'main_navigation_screen.dart';
+import 'bundle_order_details_screen.dart';
+import 'orders_offers_screen.dart';
 
-/// The notifications list, rendered by the standalone [NotificationsScreen]
-/// route.
+/// The notifications list, shared by the standalone [NotificationsScreen]
+/// route and the الإشعارات tab of the Messages screen.
 ///
 /// Mark-as-read happens here. What happens after a tap is the caller's job:
 /// [onNotificationSelected] receives the tapped row.
@@ -45,7 +47,15 @@ class _NotificationsListState extends State<NotificationsList> {
     widget.onNotificationSelected(row);
   }
 
-  Widget _icon(String? type) {
+  bool _isBundleNotification(Map<String, dynamic> row) {
+    final rawData = row['data'];
+    return rawData is Map && rawData['bundle_order_id'] != null;
+  }
+
+  Widget _icon(String? type, {bool isBundle = false}) {
+    if (isBundle) {
+      return KenzaAssetIcon('assets/orders.png', size: 24, scale: 1.3);
+    }
     final asset = switch (type) {
       'new_message' => 'assets/message.png',
       'new_offer' || 'offer_accepted' || 'offer_rejected' =>
@@ -58,6 +68,10 @@ class _NotificationsListState extends State<NotificationsList> {
   }
 
   String _notificationTitle(Map<String, dynamic> row) {
+    if (_isBundleNotification(row)) {
+      final storedTitle = row['title']?.toString().trim();
+      if (storedTitle != null && storedTitle.isNotEmpty) return storedTitle;
+    }
     final strings = AppStrings.of(context)!;
     switch (row['type']?.toString()) {
       case 'new_message':
@@ -121,9 +135,25 @@ class _NotificationsListState extends State<NotificationsList> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.notifications_none_rounded, size: 56),
-                  const SizedBox(height: 12),
-                  Text(AppStrings.of(context)!.emptyNotifications),
+                  const KenzaAssetIcon('assets/notification.png', size: 96),
+                  const SizedBox(height: 24),
+                  Text(
+                    AppStrings.of(context)!.notificationsEmptyTitle,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppStrings.of(context)!.notificationsEmptySubtitle,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: Theme.of(context).hintColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ],
               ),
             ),
@@ -141,7 +171,10 @@ class _NotificationsListState extends State<NotificationsList> {
                 backgroundColor: unread
                     ? Theme.of(context).colorScheme.primaryContainer
                     : Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: _icon(row['type']?.toString()),
+                child: _icon(
+                  row['type']?.toString(),
+                  isBundle: _isBundleNotification(row),
+                ),
               ),
               title: Text(
                 _notificationTitle(row),
@@ -170,8 +203,9 @@ class _NotificationsListState extends State<NotificationsList> {
   }
 }
 
-/// Standalone notifications route, opened by push taps and by the bell in
-/// the Messages screen AppBar.
+/// Standalone notifications route. Push taps no longer open it — they open
+/// the Messages tab on its الإشعارات tab instead — but the route is kept
+/// so any existing deep link to it keeps working.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -200,12 +234,39 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final data = rawData is Map
           ? Map<String, dynamic>.from(rawData)
           : <String, dynamic>{};
+      final bundleOrderId = data['bundle_order_id']?.toString();
       final conversationId = data['conversation_id']?.toString();
-      // Close the notifications route — plain pop() works whether it was
-      // pushed on the root navigator (push taps) or the Messages tab
-      // navigator (inbox bell) — then let the shell route the user
-      // through the existing Messages tab navigator.
-      Navigator.of(context).pop();
+      final orderId = data['order_id']?.toString();
+      final offerId = data['offer_id']?.toString();
+      // Close the app-level notifications route before opening the target.
+      final rootNavigator = Navigator.of(context, rootNavigator: true);
+      rootNavigator.pop();
+      if (bundleOrderId != null && bundleOrderId.isNotEmpty) {
+        await rootNavigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => BundleOrderDetailsScreen(bundleOrderId: bundleOrderId),
+          ),
+        );
+        return;
+      }
+      if ((orderId != null && orderId.isNotEmpty) ||
+          (offerId != null && offerId.isNotEmpty)) {
+        // Resolve the tab from the actual transaction participants.
+        // Notification type alone is insufficient: a counteroffer is sent
+        // as new_offer to the buyer, and expiry may notify both participants.
+        final isOffer = orderId == null || orderId.isEmpty;
+        final targetId = isOffer ? offerId : orderId;
+        if (targetId == null || targetId.isEmpty) return;
+        await rootNavigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => OrdersOffersScreen(
+              targetTransactionId: targetId,
+              targetIsOffer: isOffer,
+            ),
+          ),
+        );
+        return;
+      }
       await MainNavigationScreen.openMessagesFromNotification(
         conversationId: conversationId,
       );

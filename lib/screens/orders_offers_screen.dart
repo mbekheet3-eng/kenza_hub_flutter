@@ -5,9 +5,13 @@ import '../models/product.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'conversation_screen.dart';
+import 'bundle_order_details_screen.dart';
+import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
+import '../config/feature_flags.dart';
+import 'package:flutter/foundation.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
 ///
@@ -18,7 +22,18 @@ import '../utils/price_format.dart';
 /// MessagesInboxScreen; only the presentation (cards with product thumbnails)
 /// is new.
 class OrdersOffersScreen extends StatefulWidget {
-  const OrdersOffersScreen({super.key});
+  const OrdersOffersScreen({
+    super.key,
+    this.initialTab = 0,
+    this.targetTransactionId,
+    this.targetIsOffer = false,
+  });
+
+  /// The tab to open on: 0 = واردة (received), 1 = صادرة (sent).
+  /// Used when a notification deep-links to a specific order or offer.
+  final int initialTab;
+  final String? targetTransactionId;
+  final bool targetIsOffer;
 
   @override
   State<OrdersOffersScreen> createState() => _OrdersOffersScreenState();
@@ -29,13 +44,18 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   late final TabController _tabs;
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _transactions;
+  bool _targetTabResolved = false;
 
   String get _userId => _client.auth.currentUser!.id;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 1),
+    );
     _reload();
   }
 
@@ -46,7 +66,25 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   void _reload() {
-    _transactions = _loadTransactions();
+    final future = _loadTransactions();
+    _transactions = future;
+    final targetId = widget.targetTransactionId;
+    if (targetId == null || targetId.isEmpty || _targetTabResolved) return;
+
+    future.then((rows) {
+      if (!mounted || _targetTabResolved) return;
+      final expectedKind = widget.targetIsOffer ? 'offer' : 'order';
+      for (final row in rows) {
+        if (row['id'] == targetId && row['_kind'] == expectedKind) {
+          _targetTabResolved = true;
+          final targetTab = row['seller_id'] == _userId ? 0 : 1;
+          if (_tabs.index != targetTab) _tabs.animateTo(targetTab);
+          return;
+        }
+      }
+    }).catchError((_) {
+      // Keep the default tab if the referenced transaction cannot be loaded.
+    });
   }
 
   Future<List<Map<String, dynamic>>> _attachOtherMemberNames(
@@ -97,11 +135,45 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     return _attachOtherMemberNames(rows);
   }
 
+  Future<List<Map<String, dynamic>>> _loadBundles() async {
+    final rows = await _client.from('bundle_orders')
+        .select('id,buyer_id,seller_id,total_price,currency,status,created_at,expires_at,hold_expires_at,bundle_order_items(product_id,products(title))')
+        .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
+        .order('created_at', ascending: false);
+    return _attachOtherMemberNames(rows);
+  }
+
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
     final results = await Future.wait([_loadOffers(), _loadOrders()]);
+    final offers = results[0];
+    final orders = results[1];
+
+    // Bundle tables are not part of MAIN until the bundle backend is approved
+    // and deployed. Keep the normal orders/offers list independent of them,
+    // even if Remote Config is accidentally switched on too early.
+    var bundles = <Map<String, dynamic>>[];
+    if (FeatureFlags.bundlesEnabled) {
+      try {
+        bundles = await _loadBundles();
+      } catch (error) {
+        debugPrint('Bundle orders unavailable; showing orders and offers only: $error');
+      }
+    }
+
     final rows = <Map<String, dynamic>>[
-      for (final row in results[0]) {...row, '_kind': 'offer'},
-      for (final row in results[1]) {...row, '_kind': 'order'},
+      for (final row in offers) {...row, '_kind': 'offer'},
+      for (final row in orders) {...row, '_kind': 'order'},
+      for (final row in bundles)
+        {
+          ...row,
+          '_kind': 'bundle',
+          'products': {
+            'title': Localizations.localeOf(context).languageCode == 'ar'
+                ? 'طلب مجموعة (${(row['bundle_order_items'] as List? ?? const []).length} منتجات)'
+                : 'Bundle order (${(row['bundle_order_items'] as List? ?? const []).length} products)',
+            'product_images': const [],
+          },
+        },
     ];
     rows.sort((a, b) => (b['created_at'] ?? '')
         .toString()
@@ -576,11 +648,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final row = visibleRows[index];
         // Each row carries its own kind, so prices, labels and actions
         // resolve per row rather than per tab.
+        final isBundle = row['_kind'] == 'bundle';
         final isOffer = row['_kind'] == 'offer';
         final table = isOffer ? 'product_offers' : 'product_orders';
         final isSeller = row['seller_id'] == _userId;
         final pending = row['status'] == 'pending';
-        final price = row[isOffer ? 'offered_price' : 'agreed_price'];
+        final price = row[isBundle ? 'total_price' : isOffer ? 'offered_price' : 'agreed_price'];
         final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
         final counterPrice = row['counter_price'];
         final counterPriceText =
@@ -600,7 +673,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             ? '\n${language == 'ar' ? 'طلب التأجيل حتى' : language == 'fr' ? 'Demande jusqu’au' : 'Requested until'}: ${_dateTime(row['postponement_requested_until'])}'
             : '';
         Widget? trailing;
-        if (isSeller && pending) {
+        if (isBundle) {
+          trailing = null;
+        } else if (isSeller && pending) {
           trailing = PopupMenuButton<String>(
             tooltip: AppStrings.of(context)!.actionTooltipLabel,
             onSelected: (value) {
@@ -737,6 +812,22 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               ],
             ),
             trailing: trailing,
+            onTap: () {
+              final route = isBundle
+                  ? MaterialPageRoute<void>(
+                      builder: (_) => BundleOrderDetailsScreen(
+                        bundleOrderId: row['id'] as String,
+                      ),
+                    )
+                  : MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailsScreen(
+                        transaction: row,
+                        isOffer: isOffer,
+                        currentUserId: _userId,
+                      ),
+                    );
+              Navigator.of(context).push(route).then((_) => _refresh());
+            },
           ),
         );
       },
@@ -760,11 +851,26 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
-          _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              AppStrings.of(context)!.ordersAndOffersSubtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
+                _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+              ],
+            ),
+          ),
         ],
       ),
     );

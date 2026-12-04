@@ -878,5 +878,95 @@
   "timeTwoDaysAgo": "منذ يومين",
   "timeDaysAgo": "منذ {count} أيام",
   "timeDaysAgoMany": "منذ {count} يومًا",
-  "timeLongAgo": "منذ أكثر من شهر"
+  "timeLongAgo": "منذ أكثر من شهر",
+  "offerDetailsTitle": "تفاصيل العرض",
+  "statusLabel": "الحالة",
+  "yourRoleLabel": "دورك",
+  "createdAtLabel": "تاريخ الإنشاء",
+  "lastUpdatedLabel": "آخر تحديث",
+  "offerMessageLabel": "رسالة العرض",
+  "privacyAnalyticsTitle": "تحليلات الاستخدام",
+  "privacyAnalyticsBody": "تحليلات الاستخدام (Google Analytics for Firebase): يستخدم كنزا خدمة تحليلات جوجل لجمع بيانات استخدام غير شخصية، مثل الشاشات التي تزورها والإجراءات داخل التطبيق (كمشاهدة منتج أو إرسال عرض)، لتحسين التطبيق وقياس أدائه. هذه الخدمة لا تجمع اسمك أو بريدك الإلكتروني أو رقم هاتفك أو موقعك الدقيق، ولا نربط بيانات التحليلات بحسابك أو هويتك. وتخضع هذه البيانات لسياسة خصوصية جوجل.",
+  "notificationsEmptyTitle": "لا توجد إشعارات بعد",
+  "notificationsEmptySubtitle": "عندما يحدث شيء يخصك، ستظهر إشعاراتك هنا",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askSellerLabel": "اسأل البائع",
+  "memberItemsTab": "منتجات البائع",
+  "similarItemsTab": "منتجات مشابهة",
+  "noMemberItems": "لا توجد منتجات أخرى لهذا البائع",
+  "noSimilarItems": "لا توجد منتجات مشابهة",
+  "offerForVariantLabel": "العرض على: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "تسوّق وبيع بأمان",
+  "protectionBody": "كل عملية شراء مشمولة بسياسة الاسترداد والمعاملات الآمنة والدعم.",
+  "protectionLearnMore": "اعرف كيف تتم حمايتك",
+  "totalInclFeeLabel": "الإجمالي شامل الرسوم",
+  "shippingPricingTitle": "سعر الشحن",
+  "shippingPricingBody": "أضف عنوانك لعرض سعر الشحن.",
+  "addAddressLabel": "إضافة عنوان",
+  "bundlesTitle": "تسوّق الباندلز",
+  "bundlesSubtitle": "وفّر عند شراء أكثر من قطعة من نفس البائع.",
+  "createBundleLabel": "إنشاء باندل",
+  "messagesEmptyTitle": "لا توجد رسائل بعد",
+  "messagesEmptySubtitle": "عندما يرسل لك أحدهم رسالة، ستظهر هنا",
+  "sellerProductsTab": "المنتجات",
+  "sellerReviewsTab": "المراجعات",
+  "sellerAboutTab": "نبذة عن البائع",
+  "sellerSoldCountLabel": "{count} قطعة مباعة",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "نشط اليوم",
+  "sellerLastActiveLabel": "آخر نشاط"
 }

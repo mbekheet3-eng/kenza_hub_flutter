@@ -18,8 +18,11 @@ class MarketplaceTransactionService {
     return id;
   }
 
-  /// Maps gateway-level routing failures (for example HTTP 502) to the
-  /// same safe message used for explicit routing error codes.
+  /// Invokes an Edge Function. When the gateway cannot reach the function
+  /// at all (e.g. HTTP 502, routing_temporarily_unavailable), [invoke]
+  /// throws [FunctionsHttpException] instead of returning a response, so
+  /// the JSON error-code mapping below never runs. Turn that into the
+  /// friendly [routingMessage] instead of showing the raw exception.
   Future<FunctionResponse> _invokeFunction(
     String name, {
     required Map<String, dynamic> body,
@@ -104,6 +107,80 @@ class MarketplaceTransactionService {
             ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
       throw Exception(data is Map ? (data['error'] ?? data['error_code'] ?? 'Order could not be created').toString() : 'Invalid delivery-order response');
     }
+  }
+
+  /// Creates a multi-product bundle order after the server verifies
+  /// that every line belongs to the same seller and the delivery route is
+  /// inside the active service area. Prices and tier discounts are derived
+  /// transactionally by the database; the client never supplies totals.
+  Future<Map<String, dynamic>> createBundleOrder({
+    required String sellerId,
+    required List<Map<String, dynamic>> items,
+    required String serviceAreaId,
+    required String deliveryAddress,
+    required double deliveryLatitude,
+    required double deliveryLongitude,
+  }) async {
+    final userId = await _requireUserId();
+    final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
+    if (userId == sellerId) throw Exception(strings.ownProductCannotBuy);
+    if (items.length < 2 || items.length > 20) {
+      throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'الباندل لازم يحتوي من منتجين إلى 20 منتجًا.'
+          : 'A bundle must contain between 2 and 20 product lines.');
+    }
+
+    final response = await _invokeFunction(
+      'create-delivery-bundle-order',
+      body: {
+        'seller_id': sellerId,
+        'items': items,
+        'service_area_id': serviceAreaId,
+        'delivery_address': deliveryAddress,
+        'delivery_latitude': deliveryLatitude,
+        'delivery_longitude': deliveryLongitude,
+      },
+      routingMessage: AppLocale.notifier.value.languageCode == 'ar'
+          ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
+          : 'Road distance could not be verified. The bundle was not submitted.',
+    );
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 ||
+        data is! Map || data['success'] != true) {
+      final code = data is Map ? data['error_code']?.toString() : null;
+      final isArabic = AppLocale.notifier.value.languageCode == 'ar';
+      if (code == 'outside_delivery_coverage') {
+        throw Exception(isArabic
+            ? 'عنوان التوصيل خارج نطاق كنزا الحالي.'
+            : 'The delivery address is outside Kenza delivery coverage.');
+      }
+      if (code == 'bundle_products_must_share_one_seller') {
+        throw Exception(isArabic
+            ? 'لازم كل منتجات الباندل تكون من نفس البائع.'
+            : 'All bundle products must belong to the same seller.');
+      }
+      if (code == 'bundle_not_enabled_by_seller') {
+        throw Exception(isArabic
+            ? 'البائع لم يفعّل الشراء الجماعي حاليًا.'
+            : 'This seller has not enabled bundle orders.');
+      }
+      if (code == 'bundle_settings_unavailable') {
+        throw Exception(isArabic
+            ? 'تعذر التحقق من إعدادات الشراء الجماعي. حاول مرة أخرى.'
+            : 'Bundle settings could not be checked. Please try again.');
+      }
+      if (code == 'routing_temporarily_unavailable' ||
+          code == 'routing_quota_exceeded' ||
+          code == 'delivery_not_configured') {
+        throw Exception(isArabic
+            ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
+            : 'Road distance could not be verified. The bundle was not submitted.');
+      }
+      throw Exception(data is Map
+          ? (data['error'] ?? data['error_code'] ?? 'Bundle order could not be created').toString()
+          : 'Invalid bundle-order response');
+    }
+    return Map<String, dynamic>.from(data);
   }
 
   Future<void> createOffer({

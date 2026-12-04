@@ -12,8 +12,14 @@ const double _discoverIconImageSize = 80;
 Color _categoryBackgroundForSlug(String slug) {
   switch (slug) {
     case 'clothes':
+    case 'clothes-women':
+    case 'clothes-men':
+    case 'clothes-kids':
       return const Color(0xFFFCE8E8);
     case 'shoes':
+    case 'shoes-women':
+    case 'shoes-men':
+    case 'shoes-kids':
       return const Color(0xFFE7F0FF);
     case 'children-supplies':
       return const Color(0xFFE8F5E9);
@@ -29,8 +35,14 @@ Color _categoryBackgroundForSlug(String slug) {
 String _categoryImageForSlug(String slug) {
   switch (slug) {
     case 'clothes':
+    case 'clothes-women':
+    case 'clothes-men':
+    case 'clothes-kids':
       return 'assets/icons/clothing.png';
     case 'shoes':
+    case 'shoes-women':
+    case 'shoes-men':
+    case 'shoes-kids':
       return 'assets/icons/shoes.png';
     case 'children-supplies':
       return 'assets/icons/children_supplies.png';
@@ -62,9 +74,15 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
+  // Clothes and shoes split into Women / Men / Kids tiles (Vinted-style);
+  // the other roots stay as single tiles.
   static const _discoverCategoryOrder = [
-    'clothes',
-    'shoes',
+    'clothes-women',
+    'clothes-men',
+    'clothes-kids',
+    'shoes-women',
+    'shoes-men',
+    'shoes-kids',
     'children-supplies',
     'home-supplies',
     'miscellaneous',
@@ -74,10 +92,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Category> _categories = [];
   bool _loading = true;
   String? _error;
-  // Active-store counts per store type (null = not loaded / load failed,
-  // in which case all store cards stay visible as before).
+  // Null means counts are unavailable; in that case keep every store card visible.
   Map<String, int>? _storeCounts;
-
   @override
   void initState() {
     super.initState();
@@ -91,8 +107,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
-      // Store counts are best-effort: on failure the store cards all
-      // stay visible, exactly as before.
+      // Best-effort counts: if the count query fails, preserve the old behavior.
       Map<String, int>? storeCounts;
       try {
         storeCounts = await _service.getActiveStoreCountsByType();
@@ -224,9 +239,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
     final languageCode = Localizations.localeOf(context).languageCode;
-    final rootCategories = _childrenOf(null);
     final categoriesBySlug = {
-      for (final category in rootCategories) category.slug: category,
+      for (final category in _categories) category.slug: category,
     };
     final discoverCategories = _discoverCategoryOrder
         .map((slug) => categoriesBySlug[slug])
@@ -242,6 +256,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .toList();
     // Store cards with no active stores are hidden; the card reappears
     // automatically once a store of that type registers.
+    // Hide store cards that have no active stores; they reappear automatically
+    // when a store of that type registers. If counts failed, show all cards.
     final storeCards = _storeCardConfigs(languageCode)
         .where((card) =>
             _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)

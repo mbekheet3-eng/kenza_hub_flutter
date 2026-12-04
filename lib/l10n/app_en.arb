@@ -878,5 +878,95 @@
   "timeTwoDaysAgo": "2 days ago",
   "timeDaysAgo": "{count} days ago",
   "timeDaysAgoMany": "{count} days ago",
-  "timeLongAgo": "More than a month ago"
+  "timeLongAgo": "More than a month ago",
+  "offerDetailsTitle": "Offer details",
+  "statusLabel": "Status",
+  "yourRoleLabel": "Your role",
+  "createdAtLabel": "Created",
+  "lastUpdatedLabel": "Last updated",
+  "offerMessageLabel": "Offer message",
+  "privacyAnalyticsTitle": "Usage analytics",
+  "privacyAnalyticsBody": "Usage analytics (Google Analytics for Firebase): Kenza uses Google's analytics service to collect non-personal usage data such as the screens you visit and in-app actions (for example, viewing a product or sending an offer) to improve the app and measure its performance. This service does not collect your name, email address, phone number, or precise location, and we do not link analytics data to your account or identity. This data is subject to Google's privacy policy.",
+  "notificationsEmptyTitle": "No notifications yet",
+  "notificationsEmptySubtitle": "When something happens for you, your notifications will appear here",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askSellerLabel": "Ask seller",
+  "memberItemsTab": "Member's items",
+  "similarItemsTab": "Similar items",
+  "noMemberItems": "This seller has no other items",
+  "noSimilarItems": "No similar items",
+  "offerForVariantLabel": "Offer for: {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "Shop and sell safely",
+  "protectionBody": "Every purchase is covered by our refund policy, secure transactions, and support.",
+  "protectionLearnMore": "How you're covered",
+  "totalInclFeeLabel": "Total incl. fees",
+  "shippingPricingTitle": "Shipping pricing",
+  "shippingPricingBody": "Add your address to see the shipping pricing.",
+  "addAddressLabel": "Add address",
+  "bundlesTitle": "Shop bundles",
+  "bundlesSubtitle": "Save when you buy more than one item from the same seller.",
+  "createBundleLabel": "Create bundle",
+  "messagesEmptyTitle": "No messages yet",
+  "messagesEmptySubtitle": "When someone sends you a message, it will appear here",
+  "sellerProductsTab": "Products",
+  "sellerReviewsTab": "Reviews",
+  "sellerAboutTab": "About the seller",
+  "sellerSoldCountLabel": "{count} items sold",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "Active today",
+  "sellerLastActiveLabel": "Last active"
 }

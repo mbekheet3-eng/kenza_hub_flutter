@@ -878,5 +878,95 @@
   "timeTwoDaysAgo": "il y a 2 jours",
   "timeDaysAgo": "il y a {count} jours",
   "timeDaysAgoMany": "il y a {count} jours",
-  "timeLongAgo": "Il y a plus d'un mois"
+  "timeLongAgo": "Il y a plus d'un mois",
+  "offerDetailsTitle": "Détails de l’offre",
+  "statusLabel": "Statut",
+  "yourRoleLabel": "Votre rôle",
+  "createdAtLabel": "Créé le",
+  "lastUpdatedLabel": "Dernière mise à jour",
+  "offerMessageLabel": "Message de l’offre",
+  "privacyAnalyticsTitle": "Analyses d'utilisation",
+  "privacyAnalyticsBody": "Analyses d'utilisation (Google Analytics for Firebase) : Kenza utilise le service d'analyse de Google pour collecter des données d'utilisation non personnelles, telles que les écrans que vous visitez et les actions dans l'application (par exemple, la consultation d'un produit ou l'envoi d'une offre), afin d'améliorer l'application et de mesurer ses performances. Ce service ne collecte pas votre nom, votre adresse e-mail, votre numéro de téléphone ni votre position précise, et nous ne relions pas les données d'analyse à votre compte ou à votre identité. Ces données sont soumises à la politique de confidentialité de Google.",
+  "notificationsEmptyTitle": "Aucune notification pour le moment",
+  "notificationsEmptySubtitle": "Quand quelque chose vous concernera, vos notifications apparaîtront ici",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeMinutesAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeHoursAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeDaysAgoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askSellerLabel": "Poser une question au vendeur",
+  "memberItemsTab": "Articles du membre",
+  "similarItemsTab": "Articles similaires",
+  "noMemberItems": "Ce membre n'a pas d'autres articles",
+  "noSimilarItems": "Aucun article similaire",
+  "offerForVariantLabel": "Offre pour : {variant}",
+  "@offerForVariantLabel": {
+    "placeholders": {
+      "variant": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionTitle": "Achetez et vendez en sécurité",
+  "protectionBody": "Chaque achat est couvert par notre politique de remboursement, des transactions sécurisées et une assistance.",
+  "protectionLearnMore": "Comment vous êtes couvert",
+  "totalInclFeeLabel": "Total, frais inclus",
+  "shippingPricingTitle": "Frais de livraison",
+  "shippingPricingBody": "Ajoutez votre adresse pour voir les frais de livraison.",
+  "addAddressLabel": "Ajouter une adresse",
+  "bundlesTitle": "Acheter en lot",
+  "bundlesSubtitle": "Économisez en achetant plusieurs articles chez le même vendeur.",
+  "createBundleLabel": "Créer un lot",
+  "messagesEmptyTitle": "Aucun message pour le moment",
+  "messagesEmptySubtitle": "Quand quelqu'un vous enverra un message, il apparaîtra ici",
+  "sellerProductsTab": "Produits",
+  "sellerReviewsTab": "Avis",
+  "sellerAboutTab": "À propos du vendeur",
+  "sellerSoldCountLabel": "{count} articles vendus",
+  "@sellerSoldCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellerActiveToday": "Actif aujourd'hui",
+  "sellerLastActiveLabel": "Dernière activité"
 }

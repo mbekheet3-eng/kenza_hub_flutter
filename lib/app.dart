@@ -10,7 +10,13 @@ final GlobalKey<NavigatorState> rootNavigatorKey =
     GlobalKey<NavigatorState>();
 
 class KenzaHubApp extends StatelessWidget {
-  const KenzaHubApp({super.key});
+  const KenzaHubApp({super.key, this.navigatorObservers = const []});
+
+  /// Observers for the root navigator. The caller passes a
+  /// [FirebaseAnalyticsObserver] on Android (where Firebase is configured)
+  /// so pushed routes are reported as screen_view events; everywhere else
+  /// this stays empty and navigation is unchanged.
+  final List<NavigatorObserver> navigatorObservers;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +24,7 @@ class KenzaHubApp extends StatelessWidget {
       valueListenable: AppLocale.notifier,
       builder: (context, locale, _) => MaterialApp(
         navigatorKey: rootNavigatorKey,
+        navigatorObservers: navigatorObservers,
         title: 'Kenza',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,

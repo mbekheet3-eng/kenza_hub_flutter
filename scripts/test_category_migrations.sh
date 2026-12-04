@@ -36,7 +36,9 @@ for migration in \
   supabase/migrations/20261110200047_add_french_category_names.sql \
   supabase/migrations/20261110200304_require_all_category_translations.sql \
   supabase/migrations/20261110233041_expand_marketplace_category_tree.sql \
-  supabase/migrations/20261110233452_fix_category_tree_sort_order.sql
+  supabase/migrations/20261110233452_fix_category_tree_sort_order.sql \
+  supabase/migrations/20261204113634_add_category_expansion_leaves_20261204.sql \
+  supabase/migrations/20261204113650_ensure_category_other_options_sort_last_20261204.sql
 do
   {
     printf 'BEGIN;\n'
@@ -120,6 +122,42 @@ begin
   end if;
 end;
 $$;
+SQL
+
+psql -v ON_ERROR_STOP=1 <<'SQL'
+do $category_expansion_check$
+begin
+  if (
+    select count(*) from public.categories
+    where slug in (
+      'clothes-women-jumpsuits','clothes-women-blazers','clothes-women-leggings','clothes-women-coats',
+      'clothes-men-polos','clothes-men-chinos','clothes-men-joggers','clothes-men-blazers',
+      'clothes-kids-jumpsuits','clothes-kids-leggings',
+      'shoes-women-wedges','shoes-women-loafers','shoes-kids-formal',
+      'kids-toys-dolls','kids-toys-board-games'
+    )
+  ) <> 15 then
+    raise exception 'Category expansion did not create all 15 leaves';
+  end if;
+
+  if exists (
+    select 1
+    from public.categories other_row
+    where other_row.slug in (
+      'clothes-kids-other','clothes-men-other','clothes-women-other',
+      'kids-toys-other','shoes-kids-other','shoes-women-other'
+    )
+    and other_row.sort_order <= (
+      select coalesce(max(sibling.sort_order), 0)
+      from public.categories sibling
+      where sibling.parent_id = other_row.parent_id
+        and sibling.id <> other_row.id
+    )
+  ) then
+    raise exception 'An Other category is not last after expansion';
+  end if;
+end;
+$category_expansion_check$;
 SQL
 
 echo "Category migrations smoke test passed."
