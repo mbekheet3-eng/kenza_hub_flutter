@@ -228,6 +228,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       fields.add(
         DropdownButtonFormField<String>(
           key: ValueKey('category-level-$depth-${parentId ?? 'root'}'),
+          isExpanded: true,
           initialValue: selectedId,
           decoration: InputDecoration(
             labelText: AppStrings.of(context)!.categoryFieldLabel,
@@ -235,7 +236,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           items: options
               .map((category) => DropdownMenuItem(
                     value: category.id,
-                    child: Text(category.nameFor(languageCode)),
+                    child: Text(
+                      category.nameFor(languageCode),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ))
               .toList(),
           onChanged: _saving ? null : (value) => _selectCategory(depth, value),
