@@ -305,7 +305,7 @@ BEGIN
   IF v_count <> 1 THEN RAISE EXCEPTION 'T10 FAIL: unknown attempt missing from review view'; END IF;
 END;
 $$;
-UPDATE public.payments SET status='failed' WHERE merchant_order_id='ci-t10-unknown';
+UPDATE public.payments SET status='failed', creation_state='failed' WHERE merchant_order_id='ci-t10-unknown';
 
 INSERT INTO public.payments
   (order_id,merchant_order_id,product_price_cents,fee_cents,delivery_fee_cents,amount_cents)
