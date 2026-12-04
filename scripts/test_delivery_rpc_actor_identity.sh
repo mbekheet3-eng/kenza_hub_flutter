@@ -200,5 +200,6 @@ revoke execute on function public.create_delivery_product_order(
   uuid, uuid, uuid, integer, uuid, text, text, double precision, double precision, numeric
 ) from authenticated;
 
-echo "PASS: delivery RPC actor identity guards and grants"
 SQL
+
+echo "PASS: delivery RPC actor identity guards and grants"
