@@ -352,8 +352,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
     final picked = await _picker.pickImage(
       source: ImageSource.camera,
-      imageQuality: 85,
-      maxWidth: 1800,
+      imageQuality: 92,
+      maxWidth: 2200,
+      maxHeight: 2200,
     );
     if (!mounted || picked == null) return;
 
