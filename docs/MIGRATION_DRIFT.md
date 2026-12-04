@@ -1,3 +1,5 @@
+> Historical audit from 2026-11-26. It is preserved for historical context only. The current audit is [MIGRATION_DRIFT_2026-12-04.md](MIGRATION_DRIFT_2026-12-04.md); use that report for current MAIN migration decisions.
+
 # Database migration drift audit
 
 **Audited:** 2026-11-26  
