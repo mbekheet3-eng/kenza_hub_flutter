@@ -10,6 +10,8 @@ import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
+import '../config/feature_flags.dart';
+import 'package:flutter/foundation.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
 ///
@@ -142,11 +144,25 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
-    final results = await Future.wait([_loadOffers(), _loadOrders(), _loadBundles()]);
+    final offers = await _loadOffers();
+    final orders = await _loadOrders();
+
+    // Bundle tables are not part of MAIN until the bundle backend is approved
+    // and deployed. Keep the normal orders/offers list independent of them,
+    // even if Remote Config is accidentally switched on too early.
+    var bundles = <Map<String, dynamic>>[];
+    if (FeatureFlags.bundlesEnabled) {
+      try {
+        bundles = await _loadBundles();
+      } catch (error) {
+        debugPrint('Bundle orders unavailable; showing orders and offers only: $error');
+      }
+    }
+
     final rows = <Map<String, dynamic>>[
-      for (final row in results[0]) {...row, '_kind': 'offer'},
-      for (final row in results[1]) {...row, '_kind': 'order'},
-      for (final row in results[2])
+      for (final row in offers) {...row, '_kind': 'offer'},
+      for (final row in orders) {...row, '_kind': 'order'},
+      for (final row in bundles)
         {
           ...row,
           '_kind': 'bundle',
