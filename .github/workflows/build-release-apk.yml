@@ -2,6 +2,12 @@ name: Build Release APK (Internal Testing)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - fix/android-compile-sdk-34
 
 permissions:
   contents: read
@@ -36,6 +42,49 @@ jobs:
 
       - name: Generate Android platform with the legacy package identity
         run: flutter create --platforms=android --org com.kenza --project-name hub .
+
+      - name: Ensure Android library modules compile against SDK 36+
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          # sdkmanager exits after accepting the licenses; allow the
+          # upstream `yes` process to receive SIGPIPE without failing the step.
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36"
+          cat >> android/build.gradle.kts <<'KOTLIN'
+
+          // Some Flutter plugins still declare compileSdk 33 internally.
+          // Raise Android library modules to API 36 without changing the app's
+          // Flutter-managed compileSdk, targetSdk, or minSdk.
+          subprojects {
+              if (name != "app") {
+                  afterEvaluate {
+                      val androidExtension = extensions.findByName("android")
+                      if (androidExtension != null) {
+                          val compileSdkSetter = androidExtension.javaClass.methods.firstOrNull {
+                              it.name == "setCompileSdk" &&
+                                  it.parameterCount == 1 &&
+                                  (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                   it.parameterTypes[0] == Int::class.javaObjectType)
+                          }
+                          check(compileSdkSetter != null) {
+                              "Unable to raise compileSdk for Android plugin module $name; " +
+                                  "extension type: ${androidExtension.javaClass.name}; " +
+                                  "available setters: " + androidExtension.javaClass.methods
+                                      .filter { it.name.startsWith("setCompileSdk") }
+                                      .joinToString { "${it.name}(${it.parameterTypes.joinToString()})" }
+                          }
+                          compileSdkSetter.invoke(androidExtension, 36)
+                      }
+                  }
+              }
+          }
+          KOTLIN
+          echo "Android SDK Platform 34 installed; plugin library modules will compile against API 36."
 
       - name: Apply Kenza brand mark and Android app identity
         shell: bash
