@@ -125,7 +125,7 @@ $$;
 SQL
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $category_expansion_check$
 begin
   if (
     select count(*) from public.categories
@@ -157,7 +157,7 @@ begin
     raise exception 'An Other category is not last after expansion';
   end if;
 end;
-$;
+$category_expansion_check$;
 SQL
 
 echo "Category migrations smoke test passed."
