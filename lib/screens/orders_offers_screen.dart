@@ -144,8 +144,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
-    final offers = await _loadOffers();
-    final orders = await _loadOrders();
+    final results = await Future.wait([_loadOffers(), _loadOrders()]);
+    final offers = results[0];
+    final orders = results[1];
 
     // Bundle tables are not part of MAIN until the bundle backend is approved
     // and deployed. Keep the normal orders/offers list independent of them,
