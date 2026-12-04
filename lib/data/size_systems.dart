@@ -76,7 +76,9 @@ class SizeSystems {
     if (slug == 'clothes-men-suits') return menSuits;
     if (slug == 'clothes-men-trousers' ||
         slug == 'clothes-men-jeans' ||
-        slug == 'clothes-men-shorts') {
+        slug == 'clothes-men-shorts' ||
+        slug == 'clothes-men-chinos' ||
+        slug == 'clothes-men-joggers') {
       return menWaist;
     }
     if (slug.startsWith('clothes-men')) return intlMen;
@@ -87,7 +89,10 @@ class SizeSystems {
         slug == 'clothes-women-trousers' ||
         slug == 'clothes-women-jeans' ||
         slug == 'clothes-women-abayas' ||
-        slug == 'clothes-women-outerwear') {
+        slug == 'clothes-women-outerwear' ||
+        slug == 'clothes-women-jumpsuits' ||
+        slug == 'clothes-women-blazers' ||
+        slug == 'clothes-women-coats') {
       return womenNumeric;
     }
     if (slug.startsWith('clothes-women')) return intlWomen;

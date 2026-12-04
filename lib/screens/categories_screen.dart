@@ -12,8 +12,14 @@ const double _discoverIconImageSize = 80;
 Color _categoryBackgroundForSlug(String slug) {
   switch (slug) {
     case 'clothes':
+    case 'clothes-women':
+    case 'clothes-men':
+    case 'clothes-kids':
       return const Color(0xFFFCE8E8);
     case 'shoes':
+    case 'shoes-women':
+    case 'shoes-men':
+    case 'shoes-kids':
       return const Color(0xFFE7F0FF);
     case 'children-supplies':
       return const Color(0xFFE8F5E9);
@@ -29,8 +35,14 @@ Color _categoryBackgroundForSlug(String slug) {
 String _categoryImageForSlug(String slug) {
   switch (slug) {
     case 'clothes':
+    case 'clothes-women':
+    case 'clothes-men':
+    case 'clothes-kids':
       return 'assets/icons/clothing.png';
     case 'shoes':
+    case 'shoes-women':
+    case 'shoes-men':
+    case 'shoes-kids':
       return 'assets/icons/shoes.png';
     case 'children-supplies':
       return 'assets/icons/children_supplies.png';
@@ -62,9 +74,15 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
+  // Clothes and shoes split into Women / Men / Kids tiles (Vinted-style);
+  // the other roots stay as single tiles.
   static const _discoverCategoryOrder = [
-    'clothes',
-    'shoes',
+    'clothes-women',
+    'clothes-men',
+    'clothes-kids',
+    'shoes-women',
+    'shoes-men',
+    'shoes-kids',
     'children-supplies',
     'home-supplies',
     'miscellaneous',
@@ -224,9 +242,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
     final languageCode = Localizations.localeOf(context).languageCode;
-    final rootCategories = _childrenOf(null);
     final categoriesBySlug = {
-      for (final category in rootCategories) category.slug: category,
+      for (final category in _categories) category.slug: category,
     };
     final discoverCategories = _discoverCategoryOrder
         .map((slug) => categoriesBySlug[slug])
