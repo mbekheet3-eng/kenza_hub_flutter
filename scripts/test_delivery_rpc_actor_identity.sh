@@ -75,7 +75,7 @@ security definer
 set search_path to ''
 as $function$
 begin
-  if p_buyer_id is null or p_product_id is null or p_service_area_id is null
+ if p_buyer_id is null or p_product_id is null or p_service_area_id is null
      or p_delivery_address is null then
     raise exception 'Invalid delivery snapshot' using errcode = '22023';
   end if;
