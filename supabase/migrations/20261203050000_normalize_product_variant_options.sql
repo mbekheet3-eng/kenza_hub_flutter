@@ -1,6 +1,7 @@
 -- Normalize variant option keys consistently with the Flutter form.
--- The TEST database was checked for whitespace-only rows and normalized duplicates
--- before this migration; both checks returned zero affected rows.
+-- MAIN was read-only checked on 2026-12-04: one variant row, zero whitespace-only
+-- option rows, and zero normalized duplicate groups. The migration is also
+-- exercised against a disposable PostgreSQL fixture in CI.
 drop index if exists public.product_variants_unique_combination;
 create unique index product_variants_unique_combination
   on public.product_variants (
