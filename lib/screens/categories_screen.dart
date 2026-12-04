@@ -92,6 +92,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Category> _categories = [];
   bool _loading = true;
   String? _error;
+  // Null means counts are unavailable; in that case keep every store card visible.
+  Map<String, int>? _storeCounts;
   @override
   void initState() {
     super.initState();
@@ -105,8 +107,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
+      // Best-effort counts: if the count query fails, preserve the old behavior.
+      Map<String, int>? storeCounts;
+      try {
+        storeCounts = await _service.getActiveStoreCountsByType();
+      } catch (_) {
+        storeCounts = null;
+      }
       if (!mounted) return;
-      setState(() => _categories = categories);
+      setState(() {
+        _categories = categories;
+        _storeCounts = storeCounts;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -244,7 +256,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .toList();
     // Store cards with no active stores are hidden; the card reappears
     // automatically once a store of that type registers.
+    // Hide store cards that have no active stores; they reappear automatically
+    // when a store of that type registers. If counts failed, show all cards.
     final storeCards = _storeCardConfigs(languageCode)
+        .where((card) =>
+            _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
         .map(
           (card) => _DiscoverStoreCard(
             imageAsset: card.imageAsset,
