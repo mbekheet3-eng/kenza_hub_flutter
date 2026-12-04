@@ -1,5 +1,7 @@
 # Kenza Paymob Migration 1 — deployment notes
 
+> Review branch rebased on current MAIN; deployment remains explicitly gated.
+
 ## Files
 
 - `supabase/migrations/20261204150000_create_paymob_payments.sql` — v2.3 main-project candidate. This is the only executable migration in this set.
