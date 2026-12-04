@@ -2,6 +2,9 @@ name: Build Release APK (Internal Testing)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - fix/android-compile-sdk-34
