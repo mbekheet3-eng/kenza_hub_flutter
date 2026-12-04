@@ -2,6 +2,7 @@
 set -euo pipefail
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
+drop table if exists public.product_variants cascade;
 create table public.product_variants (
   id uuid primary key,
   product_id uuid not null,
