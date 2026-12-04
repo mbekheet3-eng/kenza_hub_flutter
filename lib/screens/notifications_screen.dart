@@ -255,7 +255,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         // Notification type alone is insufficient: a counteroffer is sent
         // as new_offer to the buyer, and expiry may notify both participants.
         final isOffer = orderId == null || orderId.isEmpty;
-        final targetId = isOffer ? offerId! : orderId!;
+        final targetId = isOffer ? offerId : orderId;
+        if (targetId == null || targetId.isEmpty) return;
         await rootNavigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => OrdersOffersScreen(
