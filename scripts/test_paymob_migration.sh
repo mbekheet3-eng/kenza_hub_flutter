@@ -390,8 +390,19 @@ END;
 $$;
 RESET ROLE;
 
--- Leave one unknown attempt for the server-only review-view grant assertion.
+-- T10 cleanup must leave no unknown rows before the isolated T-M1-H check.
 SET ROLE service_role;
+DO $
+DECLARE v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.payments WHERE creation_state='unknown';
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'T10 cleanup left % unknown rows before T-M1-H', v_count;
+  END IF;
+END;
+$;
+
+-- Leave one unknown attempt for the server-only review-view grant assertion.
 INSERT INTO public.payments
   (order_id,merchant_order_id,product_price_cents,fee_cents,delivery_fee_cents,amount_cents,creation_state)
 VALUES
@@ -401,7 +412,7 @@ DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.payment_attempts_needing_review
   WHERE order_id='10000000-0000-0000-0000-000000000001' AND creation_state='unknown';
-  IF v_count <> 1 THEN RAISE EXCEPTION 'T-M1-H FAIL: service_role cannot read review view'; END IF;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'T-M1-H FAIL: expected exactly one unknown review row, got %', v_count; END IF;
 END;
 $$;
 RESET ROLE;
