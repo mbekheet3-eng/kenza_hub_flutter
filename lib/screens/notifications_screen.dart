@@ -251,17 +251,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
       if ((orderId != null && orderId.isNotEmpty) ||
           (offerId != null && offerId.isNotEmpty)) {
-        // Single orders and offers carry their id in the notification
-        // payload; open the orders & offers screen on the tab that holds
-        // the row, where the accept / reject actions already live.
-        // New orders and offers go to the seller (واردة); status updates
-        // go to the buyer (صادرة).
-        final type = row['type']?.toString();
-        final initialTab =
-            (type == 'new_order' || type == 'new_offer') ? 0 : 1;
+        // Resolve the tab from the actual transaction participants.
+        // Notification type alone is insufficient: a counteroffer is sent
+        // as new_offer to the buyer, and expiry may notify both participants.
+        final isOffer = orderId == null || orderId.isEmpty;
+        final targetId = isOffer ? offerId : orderId;
+        if (targetId == null || targetId.isEmpty) return;
         await rootNavigator.push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => OrdersOffersScreen(initialTab: initialTab),
+            builder: (_) => OrdersOffersScreen(
+              targetTransactionId: targetId,
+              targetIsOffer: isOffer,
+            ),
           ),
         );
         return;
