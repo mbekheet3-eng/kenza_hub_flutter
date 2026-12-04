@@ -43,7 +43,7 @@ jobs:
       - name: Generate Android platform with the legacy package identity
         run: flutter create --platforms=android --org com.kenza --project-name hub .
 
-      - name: Ensure Android library modules compile against SDK 34+
+      - name: Ensure Android library modules compile against SDK 36+
         shell: bash
         run: |
           set -euo pipefail
@@ -54,11 +54,11 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" "platforms;android-34"
+          "$SDKMANAGER" "platforms;android-36"
           cat >> android/build.gradle.kts <<'KOTLIN'
 
           // Some Flutter plugins still declare compileSdk 33 internally.
-          // Raise Android library modules to API 34 without changing the app's
+          // Raise Android library modules to API 36 without changing the app's
           // Flutter-managed compileSdk, targetSdk, or minSdk.
           subprojects {
               if (name != "app") {
@@ -78,13 +78,13 @@ jobs:
                                       .filter { it.name.startsWith("setCompileSdk") }
                                       .joinToString { "${it.name}(${it.parameterTypes.joinToString()})" }
                           }
-                          compileSdkSetter.invoke(androidExtension, 34)
+                          compileSdkSetter.invoke(androidExtension, 36)
                       }
                   }
               }
           }
           KOTLIN
-          echo "Android SDK Platform 34 installed; plugin library modules will compile against API 34."
+          echo "Android SDK Platform 34 installed; plugin library modules will compile against API 36."
 
       - name: Apply Kenza brand mark and Android app identity
         shell: bash
