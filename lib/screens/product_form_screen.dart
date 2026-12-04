@@ -268,10 +268,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final strings = AppStrings.of(context)!;
     final cropped = await ImageCropper().cropImage(
       sourcePath: source.path,
-      maxWidth: 1600,
-      maxHeight: 1600,
+      maxWidth: 2200,
+      maxHeight: 2200,
       compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 85,
+      compressQuality: 90,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: strings.cropImageTitle,
@@ -309,8 +309,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> _pickGallery() async {
     final picked = await _picker.pickMultiImage(
-      imageQuality: 85,
-      maxWidth: 1800,
+      imageQuality: 92,
+      maxWidth: 2200,
+      maxHeight: 2200,
     );
     if (!mounted || picked.isEmpty) return;
 
