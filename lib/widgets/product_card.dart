@@ -35,8 +35,10 @@ class ProductCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // A taller portrait frame keeps products from looking stretched
+          // horizontally in the two-column home feed.
           AspectRatio(
-            aspectRatio: 4 / 5,
+            aspectRatio: 3 / 4,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Stack(
@@ -50,8 +52,10 @@ class ProductCard extends StatelessWidget {
                       : Image.network(
                           product.primaryImage!,
                           fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          gaplessPlayback: true,
                           cacheWidth: imageDecodeSize,
-                          cacheHeight: (imageDecodeSize * 5 / 4).round(),
+                          cacheHeight: (imageDecodeSize * 4 / 3).round(),
                           errorBuilder: (_, __, ___) => const ColoredBox(
                             color: Color(0xFFEDEDF4),
                             child: Icon(Icons.broken_image_outlined, size: 42),
