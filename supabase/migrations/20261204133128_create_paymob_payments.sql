@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Paymob integration — Migration 1: payment tables + safe views (MAIN applied migration)
--- v2.3 candidate (reviewed 2026-12-03; derived from the preserved v2.2 source).
+-- v2.3 applied migration (reviewed 2026-12-03; derived from the preserved v2.2 source).
 -- Intended repo path:
 --   supabase/migrations/20261204133128_create_paymob_payments.sql
 --
