@@ -34,6 +34,44 @@ void main() {
           SizeSystems.systemForSlug('clothes-women-blouses'), contains('M'));
     });
 
+    test('maps the category-expansion leaves to their systems', () {
+      // Women: jumpsuits, blazers and coats take numeric sizes like
+      // outerwear; leggings take letters (stretch fit).
+      expect(
+          SizeSystems.systemForSlug('clothes-women-jumpsuits'), contains('42'));
+      expect(
+          SizeSystems.systemForSlug('clothes-women-blazers'), contains('42'));
+      expect(
+          SizeSystems.systemForSlug('clothes-women-coats'), contains('42'));
+      expect(SizeSystems.systemForSlug('clothes-women-leggings'),
+          contains('M'));
+      expect(SizeSystems.systemForSlug('clothes-women-leggings'),
+          isNot(contains('42')));
+      // Men: polos and blazers take letters; chinos and joggers take
+      // waist sizes like trousers.
+      expect(
+          SizeSystems.systemForSlug('clothes-men-polos'), contains('M'));
+      expect(
+          SizeSystems.systemForSlug('clothes-men-blazers'), contains('M'));
+      expect(
+          SizeSystems.systemForSlug('clothes-men-chinos'), contains('32'));
+      expect(
+          SizeSystems.systemForSlug('clothes-men-joggers'), contains('32'));
+      // Kids clothing takes age codes; shoes take EU sizes.
+      expect(SizeSystems.systemForSlug('clothes-kids-jumpsuits'),
+          contains('2-3Y'));
+      expect(SizeSystems.systemForSlug('clothes-kids-leggings'),
+          contains('2-3Y'));
+      expect(SizeSystems.systemForSlug('shoes-women-wedges'),
+          contains('42.5'));
+      expect(
+          SizeSystems.systemForSlug('shoes-women-loafers'), contains('38'));
+      expect(SizeSystems.systemForSlug('shoes-kids-formal'), contains('16'));
+      // Toys have no size system.
+      expect(SizeSystems.systemForSlug('kids-toys-dolls'), isNull);
+      expect(SizeSystems.systemForSlug('kids-toys-board-games'), isNull);
+    });
+
     test('maps kids clothing to age codes', () {
       final system = SizeSystems.systemForSlug('clothes-kids-dresses');
       expect(system, isNotNull);

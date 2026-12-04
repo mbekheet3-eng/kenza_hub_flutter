@@ -44,6 +44,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _sizeLengthCm = TextEditingController();
   final _sizeWaistCm = TextEditingController();
   final _sizeChestCm = TextEditingController();
+  // Per-category cm measurements (shown only for the leaves that need
+  // them): neck for men's shirts, suit length for men's suits, insole
+  // length for shoes. Composed into the size suffix by _composedSize.
+  final _sizeNeckCm = TextEditingController();
+  final _sizeSuitLengthCm = TextEditingController();
+  final _sizeInsoleCm = TextEditingController();
   final _brand = TextEditingController();
   final _material = TextEditingController();
   final _defects = TextEditingController();
@@ -116,6 +122,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _sizeLengthCm.dispose();
     _sizeWaistCm.dispose();
     _sizeChestCm.dispose();
+    _sizeNeckCm.dispose();
+    _sizeSuitLengthCm.dispose();
+    _sizeInsoleCm.dispose();
     _brand.dispose();
     _material.dispose();
     _defects.dispose();
@@ -822,6 +831,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return SizeSystems.systemForSlug(_selectionPath.last.slug);
   }
 
+  /// Slug of the selected leaf category, or `null` before a category
+  /// is picked. Drives the per-category measurement fields.
+  String? get _currentLeafSlug {
+    if (_selectionPath.isEmpty) return null;
+    return _selectionPath.last.slug;
+  }
+
   /// When editing a listing whose category has a size system, split the
   /// stored size (`"M (الطول 70 سم...)"`) into its canonical base (shown in
   /// the size dropdown) and the measurements suffix (preserved on save).
@@ -1039,6 +1055,65 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     });
   }
 
+  /// Extra cm measurement fields, shown only for the leaf categories
+  /// that need them: neck size for men's shirts, suit length for men's
+  /// suits, insole length for shoes. The three conditions are mutually
+  /// exclusive, so at most one field is ever shown.
+  List<Widget> _extraMeasurementFields() {
+    final slug = _currentLeafSlug;
+    if (slug == null) return const [];
+    Widget field(
+      TextEditingController controller,
+      String ar,
+      String en,
+      String fr,
+    ) {
+      return Expanded(
+        child: TextFormField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: _formText(ar, en, fr),
+            suffixText: _formText('سم', 'cm', 'cm'),
+          ),
+        ),
+      );
+    }
+    if (slug == 'clothes-men-shirts') {
+      return [
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            field(_sizeNeckCm, 'مقاس الرقبة', 'Neck', 'Tour de cou'),
+          ],
+        ),
+      ];
+    }
+    if (slug == 'clothes-men-suits') {
+      return [
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            field(_sizeSuitLengthCm, 'طول البدلة', 'Suit length',
+                'Longueur de costume'),
+          ],
+        ),
+      ];
+    }
+    if (slug.startsWith('shoes')) {
+      return [
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            field(_sizeInsoleCm, 'طول النعل الداخلي', 'Insole length',
+                'Longueur de la semelle intérieure'),
+          ],
+        ),
+      ];
+    }
+    return const [];
+  }
+
   /// Size as stored: the size value plus any cm measurements the seller
   /// entered, e.g. "M (الطول 70 سم، الخصر 52 سم، الصدر 56 سم)".
   /// When the seller types no new measurements, the measurements that came
@@ -1050,6 +1125,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final length = _sizeLengthCm.text.trim();
     final waist = _sizeWaistCm.text.trim();
     final chest = _sizeChestCm.text.trim();
+    final neck = _sizeNeckCm.text.trim();
+    final suitLength = _sizeSuitLengthCm.text.trim();
+    final insole = _sizeInsoleCm.text.trim();
     if (length.isNotEmpty) {
       parts.add('${_formText('الطول', 'Length', 'Longueur')} $length ${_formText('سم', 'cm', 'cm')}');
     }
@@ -1058,6 +1136,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     }
     if (chest.isNotEmpty) {
       parts.add('${_formText('الصدر', 'Chest', 'Poitrine')} $chest ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (neck.isNotEmpty) {
+      parts.add('${_formText('مقاس الرقبة', 'Neck', 'Tour de cou')} $neck ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (suitLength.isNotEmpty) {
+      parts.add('${_formText('طول البدلة', 'Suit length', 'Longueur de costume')} $suitLength ${_formText('سم', 'cm', 'cm')}');
+    }
+    if (insole.isNotEmpty) {
+      parts.add('${_formText('طول النعل الداخلي', 'Insole length', 'Longueur de la semelle intérieure')} $insole ${_formText('سم', 'cm', 'cm')}');
     }
     if (parts.isNotEmpty) {
       final measurements = parts.join('، ');
@@ -1405,6 +1492,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       ),
                     ],
                   ),
+                  ..._extraMeasurementFields(),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _brand,
