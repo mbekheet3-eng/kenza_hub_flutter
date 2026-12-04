@@ -42,11 +42,13 @@ jobs:
 
   analyze:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out implementation branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.head_ref || github.sha }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -56,6 +58,19 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Commit resolved lockfile for this integration branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'integration/cleanup-main-20261204'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --quiet -- pubspec.lock; then
+            git add pubspec.lock
+            git commit -m 'chore: update pubspec.lock for geocoding'
+            git push origin "HEAD:refs/heads/${HEAD_REF}"
+          fi
 
       - name: Upload resolved pubspec lock (temporary)
         uses: actions/upload-artifact@v4
