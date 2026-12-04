@@ -68,10 +68,15 @@ jobs:
                           val compileSdkSetter = androidExtension.javaClass.methods.firstOrNull {
                               it.name == "setCompileSdk" &&
                                   it.parameterCount == 1 &&
-                                  it.parameterTypes[0] == Int::class.javaPrimitiveType
+                                  (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                   it.parameterTypes[0] == Int::class.javaObjectType)
                           }
                           check(compileSdkSetter != null) {
-                              "Unable to raise compileSdk for Android plugin module $name"
+                              "Unable to raise compileSdk for Android plugin module $name; " +
+                                  "extension type: ${androidExtension.javaClass.name}; " +
+                                  "available setters: " + androidExtension.javaClass.methods
+                                      .filter { it.name.startsWith("setCompileSdk") }
+                                      .joinToString { "${it.name}(${it.parameterTypes.joinToString()})" }
                           }
                           compileSdkSetter.invoke(androidExtension, 34)
                       }
