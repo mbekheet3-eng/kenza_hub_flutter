@@ -37,12 +37,12 @@ class ImageProcessingService {
 
   final Future<Uint8List> Function() _loadWatermarkAsset;
 
-  static const int productMaxDimension = 1600;
+  static const int productMaxDimension = 2200;
   static const int avatarMaxDimension = 1200;
   static const int storeMaxDimension = 2000;
-  static const int jpegQuality = 85;
+  static const int jpegQuality = 90;
 
-  /// Product photo: EXIF stripped, capped at 1600px, watermarked.
+  /// Product photo: EXIF stripped, capped at 2200px, watermarked.
   Future<File> sanitizeProductImage(File source) =>
       _processFile(source, maxDimension: productMaxDimension, watermark: true);
 
