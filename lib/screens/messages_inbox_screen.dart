@@ -167,7 +167,8 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     if ((orderId != null && orderId.isNotEmpty) ||
         (offerId != null && offerId.isNotEmpty)) {
       final isOffer = orderId == null || orderId.isEmpty;
-      final targetId = isOffer ? offerId! : orderId!;
+      final targetId = isOffer ? offerId : orderId;
+      if (targetId == null || targetId.isEmpty) return;
       _tabs.animateTo(0);
       Navigator.of(context)
           .push(
