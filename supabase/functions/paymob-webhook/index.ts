@@ -22,7 +22,7 @@ Deno.serve(async(req:Request)=>{
   const {data:p,error:lookupError}=await admin.from("payments").select("id,order_id,amount_cents,integration_id,status").eq("paymob_order_id",paymobOrder).maybeSingle();
   if(lookupError||!p)return json({error:"Payment not found"},404);
   if(p.amount_cents!==amount||p.integration_id!==integration||obj.currency!=="EGP")return json({error:"Payment amount or integration mismatch"},409);
-  const success=obj.success===true&&!obj.pending&&!obj.error_occured&&obj.is_auth!==true&&(obj.is_capture===true||obj.is_standalone_payment===true);
+  const success=obj.success===true&&!obj.pending&&!obj.error_occured&&(obj.is_capture===true||obj.is_standalone_payment===true);
   const now=new Date().toISOString(),eventId=String(txn),eventHash=await hash(JSON.stringify(body));
   const {error:eventError}=await admin.from("paymob_webhook_events").insert({event_id:eventId,paymob_transaction_id:txn,paymob_order_id:paymobOrder,event_kind:success?"payment_success":"payment_failed",payload_hash:eventHash,payload:body,processing_outcome:"pending"});
   if(eventError){if(eventError.code==="23505")return json({success:true,duplicate:true});console.error("Webhook event log failed",eventError.code);return json({error:"Event could not be recorded"},500);}
