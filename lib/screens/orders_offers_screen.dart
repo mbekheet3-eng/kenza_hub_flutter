@@ -130,7 +130,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -228,21 +228,48 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   Future<void> _payOrder(Map<String, dynamic> row) async {
     if (!FeatureFlags.paymentsEnabled) return;
     final language = Localizations.localeOf(context).languageCode;
+    final provider = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(language == 'ar' ? 'اختار بوابة الدفع' : 'Choose payment provider'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Kashier'),
+              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
+              onTap: () => Navigator.pop(dialogContext, 'kashier'),
+            ),
+            ListTile(
+              title: const Text('Paymob'),
+              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
+              onTap: () => Navigator.pop(dialogContext, 'paymob'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(language == 'ar' ? 'إلغاء' : 'Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (provider == null || !mounted) return;
     try {
-      final response = await _client.functions.invoke(
-        'paymob-checkout',
-        body: {'order_id': row['id']},
-      );
+      final functionName = provider == 'kashier' ? 'kashier-checkout' : 'paymob-checkout';
+      final response = await _client.functions.invoke(functionName, body: {'order_id': row['id']});
       final data = response.data;
       if (response.status < 200 || response.status >= 300 ||
-          data is! Map || data['success'] != true ||
-          data['checkout_url'] is! String) {
+          data is! Map || data['success'] != true || data['checkout_url'] is! String) {
         final code = data is Map ? data['error_code']?.toString() : null;
         throw Exception(code ?? 'checkout_unavailable');
       }
       final uri = Uri.tryParse(data['checkout_url'] as String);
-      if (uri == null || uri.scheme != 'https' ||
-          uri.host != 'accept.paymob.com') {
+      final allowedHost = provider == 'kashier'
+          ? uri?.host == 'payments.kashier.io'
+          : uri?.host == 'accept.paymob.com';
+      if (uri == null || uri.scheme != 'https' || !allowedHost) {
         throw Exception('invalid_checkout_url');
       }
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -810,7 +837,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid')
+            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' && row['checkout_payment_method'] != 'cash_on_delivery')
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
