@@ -75,6 +75,8 @@ class MarketplaceTransactionService {
     required double deliveryLongitude,
     String? variantId,
     int quantity = 1,
+    bool buyerProtectionSelected = false,
+    String checkoutPaymentMethod = "card",
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
