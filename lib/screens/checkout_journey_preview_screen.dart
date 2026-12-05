@@ -17,7 +17,10 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   AppStrings get _l10n => AppStrings.of(context)!;
   static const red = Color(0xFFC62828), navy = Color(0xFF14213D);
   _Stage stage = _Stage.checkout;
-  String fulfilment = 'delivery', payment = 'card', governorate = 'القاهرة', claimReason = _l10n.checkoutClaimDiffersFromPhotos;
+  String fulfilment = 'delivery', payment = 'card', governorate = 'القاهرة';
+  late String claimReason;
+  @override
+  void didChangeDependencies() { super.didChangeDependencies(); claimReason = _l10n.checkoutClaimDiffersFromPhotos; }
   bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false, saveCard = true;
   final coupon = TextEditingController(), phone = TextEditingController(), claimDetails = TextEditingController();
   Timer? timer;
@@ -209,7 +212,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
       SizedBox(height: 10), TextField(controller: claimDetails, maxLines: 4, decoration: InputDecoration(labelText: _l10n.checkoutExplainProblem, border: OutlineInputBorder()))])),
     primary(_l10n.checkoutSendClaim, () => go(_Stage.claimReview))]);
   Widget claimReview() => ListView(padding: const EdgeInsets.all(16), children: [
-    card(_l10n.checkoutClaimRecorded, Text(_l10n.checkoutClaimRecordedBody(claimReason)),
+    card(_l10n.checkoutClaimRecorded, Text(_l10n.checkoutClaimRecordedBody(claimReason))),
     primary(_l10n.checkoutEndPreview, () => go(_Stage.done))]);
   Widget result(String title, String detail) => ListView(padding: const EdgeInsets.all(16), children: [
     card(title, Text(detail)), primary(_l10n.checkoutBackToProduct, () => Navigator.of(context).pop())]);
