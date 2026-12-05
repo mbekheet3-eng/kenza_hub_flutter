@@ -1,0 +1,45 @@
+name: Checkout Journey Validation
+
+on:
+  push:
+    branches:
+      - feature/provider-neutral-checkout-journey
+  pull_request:
+    branches:
+      - feature/cart-paymob-checkout
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter analyze and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  edge-functions:
+    name: Validate Supabase Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check payment and order functions
+        run: |
+          deno check supabase/functions/paymob-checkout/index.ts
+          deno check supabase/functions/paymob-webhook/index.ts
+          deno check supabase/functions/kashier-checkout/index.ts
+          deno check supabase/functions/kashier-webhook/index.ts
+          deno check supabase/functions/create-delivery-order/index.ts
