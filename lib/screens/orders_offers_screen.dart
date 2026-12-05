@@ -339,9 +339,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(language == 'ar' ? 'موافقة مطلوبة على حماية المشتري' : 'Buyer protection acknowledgement'),
-            content: const Text(
-              'هذا الطلب مشمول بحماية المشتري. إذا وصل المنتج مخالفًا للصور أو الجودة أو لما تم الاتفاق عليه بينك وبين المشتري، يحق للمشتري تقديم اعتراض خلال 48 ساعة من تأكيد الاستلام. عند ثبوت المخالفة، يتم تعليق مستحقاتك وتتحمل أنت رسوم إرجاع المنتج أو الشحن المرتبط بإعادته. لا يتحمل المشتري هذه التكاليف.',
-            ),
+            content: Text(language == 'ar'
+                ? 'هذا الطلب مشمول بحماية المشتري. إذا وصل المنتج مخالفًا للصور أو الجودة أو لما تم الاتفاق عليه بينك وبين المشتري، يحق للمشتري تقديم اعتراض خلال 48 ساعة من تأكيد الاستلام. عند ثبوت المخالفة، يتم تعليق مستحقاتك وتتحمل أنت رسوم إرجاع المنتج أو الشحن المرتبط بإعادته. لا يتحمل المشتري هذه التكاليف.'
+                : language == 'fr'
+                    ? 'Cette commande est protégée. Si le produit diffère des photos, de la qualité ou de ce qui a été convenu, l’acheteur peut ouvrir une réclamation dans les 48 heures suivant la confirmation de réception. Si le manquement est confirmé, vos fonds restent bloqués et vous prenez en charge les frais de retour ou de réexpédition.'
+                    : 'This order is protected. If the item differs from its photos, quality, or what was agreed, the buyer may open a claim within 48 hours after confirming receipt. If the mismatch is upheld, your proceeds remain on hold and you bear the return or return-shipping costs.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
@@ -756,7 +758,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final displayColor = ProductVariant(color: variantColor, size: variantSize, quantity: quantity).colorLabel(language);
         final variantSummary = variantColor == null && variantSize == null ? '' :
           '\n$displayColor${variantColor != null && variantSize != null ? ' / ' : ''}${variantSize ?? ''} • ${language == 'ar' ? 'العدد' : language == 'fr' ? 'Quantité' : 'Qty'}: $quantity';
-        final holdDeadline = row['hold_expires_at'];
+        final holdDeadline = row['payment_due_at'] ?? row['hold_expires_at'];
         final holdSummary = !isOffer && row['status'] == 'accepted' && holdDeadline is String
             ? '\n${language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until'}: ${_dateTime(holdDeadline)}'
             : '';
