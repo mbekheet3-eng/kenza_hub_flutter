@@ -21,9 +21,9 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   Timer? timer;
   int seconds = 86400;
   double get items => widget.productPrice * (bundle ? 2 : 1);
-  double get bundleDiscount => bundle ? items * .05 : 0;
-  double get couponDiscount => bundle && couponApplied ? items * .03 : 0;
-  double get shipping => fulfilment == 'delivery' ? (governorate == 'القاهرة' ? 70 : 90) : 0;
+  double get bundleDiscount => bundle ? 50 : 0; // Example value shown in the supplied PDF.
+  double get couponDiscount => 0; // Coupon value is seller-configured; the PDF does not specify a rate.
+  double get shipping => fulfilment == 'delivery' ? 60 : 0; // Example shipping value shown in the supplied screen.
   bool get protected => fulfilment == 'delivery' && payment != 'cod' && protection;
   double get protectionFee => protected ? (items - bundleDiscount - couponDiscount) * .08 : 0;
   double get total => items - bundleDiscount - couponDiscount + shipping + protectionFee;
@@ -99,7 +99,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
       Row(children: [Expanded(child: TextField(controller: coupon, decoration: const InputDecoration(hintText: 'أدخل كود الخصم', border: OutlineInputBorder(), isDense: true))),
         const SizedBox(width: 8), FilledButton(style: FilledButton.styleFrom(backgroundColor: navy),
           onPressed: () => setState(() => couponApplied = coupon.text.trim().isNotEmpty), child: const Text('تطبيق'))]),
-      if (couponApplied) const Text('الخصم على حساب البائع', style: TextStyle(color: Colors.green))])),
+      if (couponApplied) const Text('تم إدخال الكود. يحدد البائع قيمة الخصم للباندل، وتُخصم من مستحقاته.', style: TextStyle(color: Colors.green))])),
     if (fulfilment == 'delivery' && payment != 'cod') card('حماية المشتري اختيارية', CheckboxListTile(
       contentPadding: EdgeInsets.zero, activeColor: red, value: protection, onChanged: (v) => setState(() => protection = v ?? false),
       title: const Text('تفعيل حماية المشتري ٨٪', style: TextStyle(fontWeight: FontWeight.w800)),
