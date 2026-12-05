@@ -16,7 +16,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   static const red = Color(0xFFC62828), navy = Color(0xFF14213D);
   _Stage stage = _Stage.checkout;
   String fulfilment = 'delivery', payment = 'card', governorate = 'القاهرة', claimReason = 'المنتج مختلف عن الصور';
-  bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false;
+  bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false, saveCard = true;
   final coupon = TextEditingController(), phone = TextEditingController(), claimDetails = TextEditingController();
   Timer? timer;
   int seconds = 86400;
@@ -132,8 +132,8 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     card('بيانات المشتري', const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)),
       title: Text('عضو كنزا'), subtitle: Text('بيانات تجريبية'))),
     if (protected) card('شروط حماية المشتري', const Text('إذا وصل المنتج مخالفًا للصور أو الجودة أو الاتفاق، يحق للمشتري الاعتراض خلال ٤٨ ساعة من تأكيد الاستلام. عند ثبوت المخالفة تُعلّق مستحقاتك وتتحمل رسوم الإرجاع أو الشحن المرتبط بالإرجاع، وليس المشتري.')),
-    primary('قبول الطلب', () { if (fulfilment == 'delivery' && payment != 'cod') { startWindow(); go(_Stage.due); } else { go(_Stage.fulfilment); } }),
-    const SizedBox(height: 8), secondary('رفض الطلب', () => go(_Stage.rejected))]);
+    Row(children: [Expanded(child: primary('قبول الطلب', () { if (fulfilment == 'delivery' && payment != 'cod') { startWindow(); go(_Stage.due); } else { go(_Stage.fulfilment); } })), const SizedBox(width: 10), Expanded(child: secondary('رفض الطلب', () => go(_Stage.rejected)))]),
+  ]);
 
   Widget due() => ListView(padding: const EdgeInsets.all(16), children: [
     card('البائع قبل طلبك', const Text('المنتجات محجوزة لك. أمامك ٢٤ ساعة لإتمام الدفع.')),
@@ -141,7 +141,8 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     card('ملخص الطلب', Column(children: [price('قيمة المنتجات', items), if (bundleDiscount > 0) price('خصم الباندل', -bundleDiscount),
       if (couponDiscount > 0) price('كود الخصم', -couponDiscount), if (protectionFee > 0) price('حماية المشتري ٨٪', protectionFee),
       price('الشحن', shipping), const Divider(), price('المطلوب دفعه', total, bold: true)])),
-    primary('ادفع الآن • ' + money(total), () => go(_Stage.payment))]);
+    primary('ادفع الآن • ' + money(total), () => go(_Stage.payment)),
+    const SizedBox(height: 8), secondary('إلغاء الطلب', () { timer?.cancel(); go(_Stage.rejected); })]);
 
   Widget paymentEntry() => ListView(padding: const EdgeInsets.all(16), children: [
     card(payment == 'card' ? 'الدفع بالبطاقة البنكية' : payment == 'wallet' ? 'الدفع بالمحفظة الإلكترونية' : 'الدفع بإنستاباي',
@@ -153,7 +154,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
           const SizedBox(height: 8), const TextField(decoration: InputDecoration(labelText: 'اسم حامل البطاقة', border: OutlineInputBorder())),
           const SizedBox(height: 8), const Row(children: [Expanded(child: TextField(decoration: InputDecoration(labelText: 'MM/YY', border: OutlineInputBorder()))),
             SizedBox(width: 8), Expanded(child: TextField(decoration: InputDecoration(labelText: 'CVV', border: OutlineInputBorder()), obscureText: true))]),
-          const CheckboxListTile(value: false, onChanged: null, title: Text('حفظ البطاقة للمشتريات القادمة (بعد الربط الآمن)')),
+          CheckboxListTile(value: saveCard, onChanged: (v) => setState(() => saveCard = v ?? false), title: const Text('احفظ البطاقة للمشتريات القادمة (عند تفعيل الحفظ الآمن)')),
         ] else ...[
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(
             labelText: payment == 'wallet' ? 'رقم المحفظة' : 'رقم الهاتف المرتبط بحساب إنستاباي',
