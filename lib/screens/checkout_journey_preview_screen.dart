@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 
@@ -72,7 +73,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(9),
     decoration: BoxDecoration(color: const Color(0xFFF5F5F6), borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFFE1E1E1))),
     child: Row(children: [Container(width: 54, height: 54, decoration: BoxDecoration(color: const Color(0xFFE8E8EA), borderRadius: BorderRadius.circular(8)),
-      child: const Icon(Icons.checkroom_outlined, color: navy, size: 28)), const SizedBox(width: 10),
+      child: const Icon(Icons.shopping_bag_outlined, color: navy, size: 28)), const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontWeight: FontWeight.w800)), Text(_l10n.checkoutSizeConditionExample, style: TextStyle(fontSize: 12, color: Colors.black54))])),
       Text(money(value), style: const TextStyle(fontWeight: FontWeight.w800))]));
@@ -155,10 +156,10 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
         if (payment == 'card') ...[
           const Icon(Icons.verified_user_outlined, size: 42, color: navy),
           Text(_l10n.checkoutHostedGatewayNote, textAlign: TextAlign.center),
-          SizedBox(height: 12), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardNumber, border: OutlineInputBorder()), keyboardType: TextInputType.number),
+          SizedBox(height: 12), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardNumber, border: OutlineInputBorder()), keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [_CardNumberFormatter()]),
           SizedBox(height: 8), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardHolder, border: OutlineInputBorder())),
-          const SizedBox(height: 8), const Row(children: [Expanded(child: TextField(decoration: InputDecoration(labelText: 'MM/YY', border: OutlineInputBorder()))),
-            SizedBox(width: 8), Expanded(child: TextField(decoration: InputDecoration(labelText: 'CVV', border: OutlineInputBorder()), obscureText: true))]),
+          const SizedBox(height: 8), Row(children: [Expanded(child: TextField(decoration: InputDecoration(labelText: 'MM/YY', border: OutlineInputBorder()), keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [_ExpiryFormatter()])),
+            SizedBox(width: 8), Expanded(child: TextField(decoration: InputDecoration(labelText: 'CVV', border: OutlineInputBorder()), obscureText: true, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)]))]),
           CheckboxListTile(value: saveCard, onChanged: (v) => setState(() => saveCard = v ?? false), title: Text(_l10n.checkoutSaveCard)),
         ] else ...[
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(
@@ -237,4 +238,31 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
         leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () {
           if (stage == _Stage.checkout) Navigator.pop(context); else if (stage == _Stage.payment) go(_Stage.due); else go(_Stage.checkout); })),
       body: SafeArea(child: pageBody())));
+}
+
+// Groups card digits in fours: 4174 4800 3896 7044.
+class _CardNumberFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 19 ? digits.substring(0, 19) : digits;
+    final buffer = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(limited[i]);
+    }
+    final text = buffer.toString();
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
+
+// Formats expiry as MM/YY with the slash inserted automatically.
+class _ExpiryFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 4 ? digits.substring(0, 4) : digits;
+    final text = limited.length <= 2 ? limited : '${limited.substring(0, 2)}/${limited.substring(2)}';
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
 }

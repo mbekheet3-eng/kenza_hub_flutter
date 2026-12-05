@@ -1077,7 +1077,7 @@
   "checkoutProtectionStarted": "بدأت فترة حماية المشتري",
   "checkoutProtectionStartedBody": "لديك ٤٨ ساعة من تأكيد الاستلام للاعتراض إذا كان المنتج مختلفًا عن الصور أو الوصف أو الاتفاق. يظل المبلغ محجوزًا خلال هذه الفترة.",
   "checkoutSubmitClaim": "تقديم اعتراض",
-  "checkoutNoClaimComplete": "لا يوجد اعتراض — إتمام الطلب",
+  "checkoutNoClaimComplete": "المنتج تمام — إنهاء الطلب",
   "checkoutSubmitClaimTitle": "تقديم اعتراض على الطلب",
   "checkoutClaimReason": "سبب الاعتراض",
   "checkoutClaimDiffersFromPhotos": "المنتج مختلف عن الصور",

@@ -1077,7 +1077,7 @@
   "checkoutProtectionStarted": "La période de protection acheteur a commencé",
   "checkoutProtectionStartedBody": "Vous avez 48 heures à partir de la confirmation de réception pour contester si l'article diffère des photos, de la description ou de l'accord. Le montant reste bloqué pendant cette période.",
   "checkoutSubmitClaim": "Déposer une réclamation",
-  "checkoutNoClaimComplete": "Aucune réclamation — terminer la commande",
+  "checkoutNoClaimComplete": "Tout est conforme — terminer la commande",
   "checkoutSubmitClaimTitle": "Déposer une réclamation sur la commande",
   "checkoutClaimReason": "Motif de la réclamation",
   "checkoutClaimDiffersFromPhotos": "L'article diffère des photos",

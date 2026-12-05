@@ -1077,7 +1077,7 @@
   "checkoutProtectionStarted": "Buyer protection period started",
   "checkoutProtectionStartedBody": "You have 48 hours from receipt confirmation to object if the item differs from the photos, description or agreement. The amount stays held during this period.",
   "checkoutSubmitClaim": "Submit a claim",
-  "checkoutNoClaimComplete": "No claim — complete the order",
+  "checkoutNoClaimComplete": "All good — complete the order",
   "checkoutSubmitClaimTitle": "Submit a claim on the order",
   "checkoutClaimReason": "Claim reason",
   "checkoutClaimDiffersFromPhotos": "Item differs from the photos",
