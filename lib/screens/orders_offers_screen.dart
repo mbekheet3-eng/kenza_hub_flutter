@@ -12,6 +12,7 @@ import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
 ///
@@ -129,7 +130,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -222,6 +223,38 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     return name?.trim().isNotEmpty == true
         ? name!.trim()
         : AppStrings.of(context)!.memberFallback;
+  }
+
+  Future<void> _payOrder(Map<String, dynamic> row) async {
+    final language = Localizations.localeOf(context).languageCode;
+    try {
+      final response = await _client.functions.invoke(
+        'paymob-checkout',
+        body: {'order_id': row['id']},
+      );
+      final data = response.data;
+      if (response.status < 200 || response.status >= 300 ||
+          data is! Map || data['success'] != true ||
+          data['checkout_url'] is! String) {
+        final code = data is Map ? data['error_code']?.toString() : null;
+        throw Exception(code ?? 'checkout_unavailable');
+      }
+      final uri = Uri.tryParse(data['checkout_url'] as String);
+      if (uri == null || uri.scheme != 'https' ||
+          uri.host != 'accept.paymob.com') {
+        throw Exception('invalid_checkout_url');
+      }
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) throw Exception('could_not_open_checkout');
+    } catch (error) {
+      if (!mounted) return;
+      final message = language == 'ar'
+          ? 'تعذر فتح الدفع الآن: $error'
+          : language == 'fr'
+              ? 'Impossible de lancer le paiement : $error'
+              : 'Could not start payment: $error';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<void> _refresh() async {
@@ -746,6 +779,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (row['payment_status'] == 'unpaid')
+              TextButton(
+                onPressed: () => _payOrder(row),
+                child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
+              ),
+            if (row['payment_status'] == 'paid')
+              Text(language == 'ar' ? 'تم الدفع' : language == 'fr' ? 'Payé' : 'Paid'),
             TextButton(onPressed: () => _contactSellerForAcceptedOrder(row), child: Text(AppStrings.of(context)!.contactSellerLabel)),
             if (!extended && !hasPostponement)
               TextButton(onPressed: () => _requestPostponement(row), child: Text(language == 'ar' ? 'طلب تأجيل' : language == 'fr' ? 'Demander un délai' : 'Request delay')),
