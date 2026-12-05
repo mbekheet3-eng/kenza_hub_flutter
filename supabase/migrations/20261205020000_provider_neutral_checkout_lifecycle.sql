@@ -20,7 +20,9 @@ alter table public.product_orders
   add column if not exists buyer_received_at timestamptz,
   add column if not exists protection_expires_at timestamptz,
   add column if not exists protection_status text not null default 'not_selected',
-  add column if not exists cash_collection_status text not null default 'not_applicable',\n  add column if not exists cash_collected_at timestamptz,\n  add column if not exists cash_collection_reference text;
+  add column if not exists cash_collection_status text not null default 'not_applicable',
+  add column if not exists cash_collected_at timestamptz,
+  add column if not exists cash_collection_reference text;
 
 alter table public.product_orders
   drop constraint if exists product_orders_fulfillment_method_check,
@@ -295,13 +297,42 @@ $function$;
 revoke all on function public.accept_protected_product_order(uuid,text) from public,anon;
 grant execute on function public.accept_protected_product_order(uuid,text) to authenticated;
 
+-- Courier/Wasilha integration calls this only after authenticated cash collection.
+create or replace function public.confirm_cash_on_delivery_collection(
+  p_order_id uuid,p_collected boolean,p_collection_reference text default null
+) returns void language plpgsql security definer set search_path='' as $function$
+declare v_order public.product_orders%rowtype;
+begin
+  select * into v_order from public.product_orders where id=p_order_id for update;
+  if not found then raise exception 'order_not_found' using errcode='P0002'; end if;
+  if v_order.fulfillment_method<>'kenza_shipping'
+     or v_order.checkout_payment_method<>'cash_on_delivery'
+     or v_order.cash_collection_status not in ('pending','failed') then
+    raise exception 'order_not_waiting_for_cash_collection' using errcode='23514';
+  end if;
+  if coalesce(p_collected,false) then
+    update public.product_orders set
+      cash_collection_status='collected',cash_collected_at=now(),
+      cash_collection_reference=nullif(trim(p_collection_reference),''),
+      payment_status='paid',paid_at=now(),updated_at=now()
+    where id=p_order_id;
+  else
+    update public.product_orders set
+      cash_collection_status='failed',admin_review_required=true,
+      admin_review_reason='Cash on delivery collection failed',updated_at=now()
+    where id=p_order_id;
+  end if;
+end;
+$function$;
+revoke all on function public.confirm_cash_on_delivery_collection(uuid,boolean,text) from public,anon,authenticated;
+grant execute on function public.confirm_cash_on_delivery_collection(uuid,boolean,text) to service_role;
+
 create or replace function public.create_seller_settlement_on_receipt()
 returns trigger language plpgsql security definer set search_path='' as $function$
 begin
-  if old.status is distinct from new.status
-     and old.status='delivered' and new.status='completed'
+  if new.status='completed' and new.payment_status='paid'
      and new.fulfillment_method='kenza_shipping'
-     and new.payment_status='paid' then
+     and (old.status is distinct from new.status or old.payment_status is distinct from new.payment_status) then
     insert into public.seller_settlements(order_id,seller_id,amount_cents,status,eligible_at)
     values(new.id,new.seller_id,round(new.agreed_price*100)::bigint,
       case when new.buyer_protection_selected then 'on_hold' else 'eligible' end,
