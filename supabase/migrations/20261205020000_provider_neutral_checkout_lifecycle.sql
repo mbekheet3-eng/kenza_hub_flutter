@@ -39,6 +39,8 @@ alter table public.product_orders
   add constraint product_orders_cash_collection_status_check
     check (cash_collection_status in ('not_applicable','pending','collected','failed'));
 
+alter table public.product_orders alter column shipping_fee_cents set default 7000;
+
 comment on column public.product_orders.buyer_protection_selected is
   'Buyer explicitly opts into optional 8% protection; never preselected.';
 comment on column public.product_orders.payment_due_at is
@@ -85,6 +87,12 @@ alter table public.payments
   drop constraint if exists payments_fee_percent_check,
   add constraint payments_fee_percent_check check (
     fee_percent=case when buyer_protection_selected then 8 else 0 end
+  ),
+  drop constraint if exists payments_transaction_id_consistency_check,
+  add constraint payments_transaction_id_consistency_check check (
+    (status in ('paid','authorized','refund_required','void_required','refunded','voided') and provider_transaction_id is not null)
+    or (status='pending' and provider_transaction_id is null)
+    or (status in ('failed','expired'))
   ),
   drop constraint if exists payments_delivery_fee_phase1_check,
   drop constraint if exists payments_delivery_fee_pilot_check;
@@ -188,6 +196,8 @@ alter table public.buyer_protection_claims enable row level security;
 revoke all on public.buyer_protection_claims from public,anon;
 grant select,insert on public.buyer_protection_claims to authenticated;
 grant select,insert,update on public.buyer_protection_claims to service_role;
+drop policy if exists "Order participants can read protection claims" on public.buyer_protection_claims;
+drop policy if exists "Buyer can open protection claim during active window" on public.buyer_protection_claims;
 create policy "Order participants can read protection claims"
   on public.buyer_protection_claims for select to authenticated
   using ((select auth.uid())=buyer_id or (select auth.uid())=seller_id);
