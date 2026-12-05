@@ -50,28 +50,20 @@ jobs:
           candidates = sorted((pub_cache / "hosted" / "pub.dev").glob("geocoding_android-*/android/build.gradle*"))
           if len(candidates) != 1:
               raise SystemExit(f"Expected one geocoding_android Gradle file, found {len(candidates)}: {candidates}")
+
           gradle = candidates[0]
           text = gradle.read_text()
-          patterns = [
-              r"(compileSdkVersion\s+)(\d+)",
-              r"(compileSdk\s*=\s*)(\d+)",
-              r"(compileSdkVersion\s*=\s*)(\d+)",
-          ]
-          updated = text
-          replacements = 0
-          for pattern in patterns:
-              updated, count = re.subn(
-                  pattern,
-                  lambda match: match.group(1) + str(max(36, int(match.group(2)))),
-                  updated,
-              )
-              replacements += count
-          if replacements == 0:
-              raise SystemExit(f"No numeric compileSdk declaration found in {gradle}")
+          # Older plugin releases inherit Flutter's compileSdk via an expression
+          # (for example: compileSdkVersion flutter.compileSdkVersion), not a number.
+          # Replace the complete declaration regardless of its previous value/type.
+          pattern = re.compile(r"(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)([^\\r\\n]+)$")
+          updated, count = pattern.subn(lambda match: match.group(1) + "36", text)
+          if count == 0:
+              print(f"Gradle file contents for diagnosis:\\n{text}")
+              raise SystemExit(f"No compileSdk/compileSdkVersion declaration found in {gradle}")
           gradle.write_text(updated)
-          print(f"Updated {gradle} to compile against Android API 36.")
+          print(f"Updated {count} compile SDK declaration(s) in {gradle} to Android API 36.")
           PY
-
       - name: Generate Android platform with the legacy package identity
         run: flutter create --platforms=android --org com.kenza --project-name hub .
 
