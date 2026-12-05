@@ -287,8 +287,9 @@ jobs:
           flutter build apk --release --no-shrink \
             --build-name=0.1.0 \
             --build-number="$(date +%s)" \
-            --dart-define=SUPABASE_URL=https://mxdcfewkajwvtwtjoeia.supabase.co \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_lQr0NWJLqKP6lPx44ZCxAw_CtGsmpE-
+            --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4 \
+            --dart-define=KENZA_CHECKOUT_TEST_MODE=true
 
       - name: Verify package identity and APK
         run: |
