@@ -497,4 +497,63 @@ $function$;
 revoke all on function public.create_delivery_product_order_checkout(uuid,uuid,uuid,integer,uuid,text,text,double precision,double precision,numeric,boolean,text) from public,anon,authenticated;
 grant execute on function public.create_delivery_product_order_checkout(uuid,uuid,uuid,integer,uuid,text,text,double precision,double precision,numeric,boolean,text) to service_role;
 
+-- A staff-only resolution action. A seller-fault finding blocks payout and
+-- marks the provider payment for refund review; it never pretends a refund ran.
+create or replace function public.resolve_buyer_protection_claim(
+  p_claim_id uuid,p_upheld boolean,p_return_shipping_fee_cents bigint default 0,
+  p_resolution_note text default null
+) returns void language plpgsql security definer set search_path='' as $function$
+declare v_claim public.buyer_protection_claims%rowtype;
+begin
+  if coalesce(auth.role(),'')<>'service_role' then
+    raise exception 'service_role_required' using errcode='42501';
+  end if;
+  select * into v_claim from public.buyer_protection_claims where id=p_claim_id for update;
+  if not found then raise exception 'claim_not_found' using errcode='P0002'; end if;
+  if v_claim.status not in ('open','under_review') then
+    raise exception 'claim_already_resolved' using errcode='23514';
+  end if;
+  if p_return_shipping_fee_cents is null or p_return_shipping_fee_cents<0 then
+    raise exception 'invalid_return_shipping_fee' using errcode='22023';
+  end if;
+  update public.buyer_protection_claims set
+    status=case when p_upheld then 'upheld' else 'rejected' end,
+    seller_fault_confirmed=p_upheld,
+    return_shipping_fee_cents=p_return_shipping_fee_cents,
+    return_shipping_payer=case when p_upheld then 'seller' else 'not_applicable' end,
+    resolution_note=nullif(trim(p_resolution_note),''),
+    resolved_at=now()
+  where id=p_claim_id;
+  if p_upheld then
+    update public.product_orders set
+      protection_status='resolved_buyer',admin_review_required=true,
+      admin_review_reason='Buyer protection claim upheld; provider refund must be reviewed',
+      updated_at=now()
+    where id=v_claim.order_id;
+    update public.seller_settlements set status='cancelled',updated_at=now()
+    where order_id=v_claim.order_id and status<>'paid';
+    update public.payments set status='refund_required',
+      last_error='Buyer protection claim upheld; refund action required'
+    where order_id=v_claim.order_id and status='paid';
+  else
+    update public.product_orders set protection_status='resolved_seller',updated_at=now()
+    where id=v_claim.order_id;
+    update public.seller_settlements set status='eligible',
+      eligible_at=coalesce(eligible_at,now()),updated_at=now()
+    where order_id=v_claim.order_id and status='on_hold';
+  end if;
+end;
+$function$;
+revoke all on function public.resolve_buyer_protection_claim(uuid,boolean,bigint,text) from public,anon,authenticated;
+grant execute on function public.resolve_buyer_protection_claim(uuid,boolean,bigint,text) to service_role;
+
+-- Schedule expiry processing when pg_cron is available in the project.
+do $schedule$
+begin
+  if exists(select 1 from pg_extension where extname='pg_cron') then
+    execute $sql$select cron.schedule('kenza-release-expired-protection','*/5 * * * *','select public.process_expired_buyer_protection_windows()')$sql$;
+  end if;
+end;
+$schedule$;
+
 commit;
