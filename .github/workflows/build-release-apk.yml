@@ -64,9 +64,9 @@ jobs:
               else:
                   updated.append(line)
           if count == 0:
-              print("\\n".join(lines))
+              print("\n".join(lines))
               raise SystemExit(f"No compileSdk/compileSdkVersion declaration found in {gradle}")
-          gradle.write_text("\\n".join(updated) + "\\n")
+          gradle.write_text("\n".join(updated) + "\n")
           print(f"Updated {count} compile SDK declaration(s) in {gradle} to Android API 36.")
           PY
       - name: Generate Android platform with the legacy package identity
