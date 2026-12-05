@@ -328,26 +328,6 @@ $function$;
 revoke all on function public.accept_protected_product_order(uuid,text) from public,anon;
 grant execute on function public.accept_protected_product_order(uuid,text) to authenticated;
 
--- Personal pickup is an offline, unprotected order. The buyer can read the
--- seller's private pickup details only in this authenticated purchase flow.
-create or replace function public.get_seller_pickup_address_for_product(p_product_id uuid)
-returns jsonb language plpgsql security definer set search_path='' as $function$
-declare v_seller uuid; v_result jsonb;
-begin
-  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
-  select owner_id into v_seller from public.products where id=p_product_id and status='published';
-  if not found or v_seller=auth.uid() then raise exception 'Product unavailable for pickup' using errcode='42501'; end if;
-  select jsonb_build_object(
-    'address',address,'landmark',landmark,'contact_phone',contact_phone,
-    'pickup_instructions',pickup_instructions,'latitude',latitude,'longitude',longitude
-  ) into v_result from public.seller_pickup_addresses where user_id=v_seller;
-  if v_result is null then raise exception 'seller_pickup_not_configured' using errcode='P0002'; end if;
-  return v_result;
-end;
-$function$;
-revoke all on function public.get_seller_pickup_address_for_product(uuid) from public,anon;
-grant execute on function public.get_seller_pickup_address_for_product(uuid) to authenticated;
-
 create or replace function public.create_personal_pickup_product_order(
   p_product_id uuid,p_variant_id uuid default null,p_quantity integer default 1
 ) returns uuid language plpgsql security definer set search_path='' as $function$
