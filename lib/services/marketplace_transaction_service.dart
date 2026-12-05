@@ -57,8 +57,6 @@ class MarketplaceTransactionService {
         'service_area_id': serviceAreaId,
         'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
-        'buyer_protection_selected': buyerProtectionSelected,
-        'checkout_payment_method': checkoutPaymentMethod,
       },
     );
     final data = response.data;
@@ -96,6 +94,8 @@ class MarketplaceTransactionService {
         'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
         'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
+        'buyer_protection_selected': buyerProtectionSelected,
+        'checkout_payment_method': checkoutPaymentMethod,
       },
       routingMessage: AppLocale.notifier.value.languageCode == 'ar'
           ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
