@@ -968,5 +968,183 @@
     }
   },
   "sellerActiveToday": "Active today",
-  "sellerLastActiveLabel": "Last active"
+  "sellerLastActiveLabel": "Last active",
+  "checkoutFulfilmentMethod": "Delivery method",
+  "checkoutHomeDelivery": "Home delivery",
+  "checkoutPickupFromSeller": "Pickup from seller",
+  "checkoutGovernorate": "Governorate",
+  "checkoutSavedAddress": "Saved delivery address",
+  "checkoutProducts": "Products",
+  "checkoutAnotherProductSameSeller": "Another item from the same seller",
+  "checkoutRemoveExtraProduct": "Remove the extra item",
+  "checkoutAddProductToBundle": "Add an item from the same seller to the bundle",
+  "checkoutBundleDiscountOnSeller": "Bundle discount paid by the seller",
+  "checkoutCouponBundleOnly": "Promo code — bundles only",
+  "checkoutEnterCoupon": "Enter the promo code",
+  "checkoutApply": "Apply",
+  "checkoutCouponEntered": "Code entered. The seller sets the bundle discount value, deducted from their payout.",
+  "checkoutProtectionOptional": "Buyer protection is optional",
+  "checkoutEnableProtection": "Enable buyer protection 8%",
+  "checkoutProtectionHint": "The amount stays held, and you can object within 48 hours after confirming receipt.",
+  "checkoutPaymentMethod": "Payment method",
+  "checkoutCard": "Bank card",
+  "checkoutInstapay": "InstaPay",
+  "checkoutWallet": "E-wallet",
+  "checkoutCod": "Cash on delivery",
+  "checkoutCompletionMethod": "Completion method",
+  "checkoutDirectNoProtection": "In-person pickup or direct dealing — no protection fee and no Kanza protection policies.",
+  "checkoutOrderSummary": "Order summary",
+  "checkoutProductsPrice": "Products price",
+  "checkoutBundleDiscount": "Bundle discount",
+  "checkoutCouponDiscount": "Promo code",
+  "checkoutProtectionFee": "Buyer protection fee 8%",
+  "checkoutShippingTo": "Shipping — {governorate}",
+  "checkoutTotal": "Total",
+  "checkoutImportantInfo": "Important",
+  "checkoutPickupNoProtectionNote": "In-person pickup is arranged directly and Kanza protection does not apply.",
+  "checkoutCodNote": "You will pay cash to the shipping company on delivery. No amount is held electronically.",
+  "checkoutHeldNote": "The amount is held after payment confirmation and is only transferred to the seller after receipt confirmation and the end of the protection period.",
+  "checkoutProtectionOptionalNote": "Buyer protection is optional. Review the order details before confirming.",
+  "checkoutConfirmOrder": "Confirm order • {amount}",
+  "checkoutPreviewOnlyNote": "Screen preview only — no order will be sent and no amount charged.",
+  "checkoutNewPurchaseRequest": "New purchase request",
+  "checkoutProductsValue": "Products value",
+  "checkoutBundleDiscountOnYou": "Bundle discount on you",
+  "checkoutCouponOnYou": "Promo code on you",
+  "checkoutShippingOnBuyer": "Shipping paid by the buyer",
+  "checkoutProtectionOnBuyer": "Protection fee paid by the buyer",
+  "checkoutYourNetPayout": "Your net payout",
+  "checkoutZeroCommission": "Zero selling commission from Kanza.",
+  "checkoutBuyerInfo": "Buyer details",
+  "checkoutKenzaMember": "Kenza member",
+  "checkoutProtectionTerms": "Buyer protection terms",
+  "checkoutProtectionTermsBody": "If the item arrives different from the photos, quality or agreement, the buyer may object within 48 hours of confirming receipt. If the violation is proven, your payout is suspended and you bear the return or return-shipping fees, not the buyer.",
+  "checkoutAcceptOrder": "Accept order",
+  "checkoutRejectOrder": "Reject order",
+  "checkoutSellerAccepted": "The seller accepted your order",
+  "checkoutReservedPayWithin": "The items are reserved for you. You have 24 hours to complete payment.",
+  "checkoutTimeLeftToPay": "Time left to pay",
+  "checkoutReservationEnds": "The reservation ends when the deadline expires",
+  "checkoutProtectionShort": "Buyer protection 8%",
+  "checkoutShipping": "Shipping",
+  "checkoutAmountDue": "Amount due",
+  "checkoutPayNow": "Pay now • {amount}",
+  "checkoutPayNowTitle": "Pay now",
+  "checkoutCancelOrder": "Cancel order",
+  "checkoutPayByCard": "Pay by bank card",
+  "checkoutPayByWallet": "Pay by e-wallet",
+  "checkoutPayByInstapay": "Pay with InstaPay",
+  "checkoutTotalToPay": "Total to pay {amount}",
+  "checkoutHostedGatewayNote": "The hosted payment gateway page will appear here inside the app. Card details never pass through Kanza servers and are not stored with us.",
+  "checkoutCardNumber": "Card number",
+  "checkoutCardHolder": "Card holder name",
+  "checkoutSaveCard": "Save the card for future purchases (when secure saving is enabled)",
+  "checkoutWalletNumber": "Wallet number",
+  "checkoutInstapayPhone": "Phone number linked to the InstaPay account",
+  "checkoutWalletConfirmHint": "You will receive a payment confirmation request on your wallet.",
+  "checkoutInstapayConfirmHint": "You will receive a payment request on the InstaPay app to confirm.",
+  "checkoutContinuePayment": "Continue payment",
+  "checkoutEnterValidPhone": "Enter a valid phone number.",
+  "checkoutBack": "Back",
+  "checkoutPaymentFailed": "Payment not completed",
+  "checkoutAwaitingConfirmation": "Awaiting payment confirmation",
+  "checkoutNoChargeRetry": "No amount was charged. You can retry within the 24-hour window.",
+  "checkoutWebhookTruthNote": "Real payment confirmation comes only from the official gateway notification, not from the return page to the app.",
+  "checkoutRetry": "Retry",
+  "checkoutAmountHeld": "Amount held",
+  "checkoutAmountHeldBody": "The amount is held. The seller's payout is not released before the order steps are completed.",
+  "checkoutNextSteps": "Next steps",
+  "checkoutStepAcceptedPaid": "Order accepted and paid",
+  "checkoutStepSellerHandsOver": "Seller hands over the shipment or prepares pickup",
+  "checkoutStepDelivery": "Delivery",
+  "checkoutStepBuyerConfirms": "Buyer confirms receipt",
+  "checkoutStepSellerPayout": "Seller payout transfer",
+  "checkoutTrackOrder": "Track order",
+  "checkoutPrepareDeliverTitle": "Prepare and hand over the order",
+  "checkoutSellerPreparesPickup": "The seller prepares the order for in-person pickup.",
+  "checkoutCodAmountDue": "Cash payment to the shipping company on delivery. Amount due: {amount}",
+  "checkoutSellerShipsBody": "The seller prepares the item and hands it to the shipping company, then delivery begins.",
+  "checkoutCashOnDeliveryAmount": "Cash amount on delivery",
+  "checkoutAmountDueFromBuyer": "Amount due from the buyer",
+  "checkoutSellerReadyForPickup": "Seller: order ready for pickup",
+  "checkoutSellerHandedOver": "Seller: shipment handed over",
+  "checkoutOrderStatusUpdated": "Order status updated",
+  "checkoutBuyerConfirmReceipt": "Buyer: confirm receipt",
+  "checkoutConfirmReceiptTitle": "Confirm order receipt",
+  "checkoutConfirmReceiptBody": "Did you receive the items in the agreed condition? On confirmation, the protection period starts if enabled.",
+  "checkoutConfirmAndComplete": "Confirm receipt and complete order",
+  "checkoutNotReceivedOrDiffers": "Not received / there is a difference",
+  "checkoutProtectionStarted": "Buyer protection period started",
+  "checkoutProtectionStartedBody": "You have 48 hours from receipt confirmation to object if the item differs from the photos, description or agreement. The amount stays held during this period.",
+  "checkoutSubmitClaim": "Submit a claim",
+  "checkoutNoClaimComplete": "No claim — complete the order",
+  "checkoutSubmitClaimTitle": "Submit a claim on the order",
+  "checkoutClaimReason": "Claim reason",
+  "checkoutClaimDiffersFromPhotos": "Item differs from the photos",
+  "checkoutClaimQualityDiffers": "Quality or condition differs",
+  "checkoutClaimNotAsAgreed": "Item not as agreed",
+  "checkoutClaimNotReceived": "I did not receive the order",
+  "checkoutExplainProblem": "Explain the problem",
+  "checkoutSendClaim": "Send claim",
+  "checkoutClaimRecorded": "Claim recorded",
+  "checkoutClaimRecordedBody": "Reason: {reason}\n\nThe amount stays held until the claim is reviewed. If the violation is proven, the seller bears the return or return-shipping fees.",
+  "checkoutBackToProduct": "Back to product details",
+  "checkoutPaymentDetailsTitle": "Payment details",
+  "checkoutPaymentConfirmationTitle": "Payment confirmation",
+  "checkoutConfirmReceiptShort": "Confirm receipt",
+  "checkoutBuyerProtectionTitle": "Buyer protection",
+  "checkoutClaimReviewTitle": "Claim review",
+  "checkoutOrderCompleted": "Order completed",
+  "checkoutOrderRejected": "Order rejected",
+  "checkoutPreviewSuccess": "Preview payment success",
+  "checkoutPreviewFailure": "Preview payment failure",
+  "checkoutEndPreview": "End preview",
+  "checkoutDemoData": "Demo data",
+  "checkoutExampleAddress": "Maadi, Cairo — example",
+  "checkoutSizeConditionExample": "Size M • Excellent condition",
+  "checkoutHandoverRecordedPreview": "Handover / readiness recorded in the preview.",
+  "checkoutPreviewEnded": "Checkout journey preview ended.",
+  "checkoutRejectedInPreview": "The order was rejected in this preview.",
+  "@checkoutConfirmOrder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutPayNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutTotalToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutCodAmountDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutShippingTo": {
+    "placeholders": {
+      "governorate": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutClaimRecordedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../l10n/app_strings.dart';
 
 /// UI-only checkout journey based on kenza-checkout-design.pdf.
 /// All actions below are local preview states; no backend or payment API.
@@ -13,9 +14,10 @@ class CheckoutJourneyPreviewScreen extends StatefulWidget {
 enum _Stage { checkout, seller, due, payment, paymentStatus, held, fulfilment, receipt, protection, claim, claimReview, done, rejected }
 
 class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScreen> {
+  AppStrings get _l10n => AppStrings.of(context)!;
   static const red = Color(0xFFC62828), navy = Color(0xFF14213D);
   _Stage stage = _Stage.checkout;
-  String fulfilment = 'delivery', payment = 'card', governorate = 'القاهرة', claimReason = 'المنتج مختلف عن الصور';
+  String fulfilment = 'delivery', payment = 'card', governorate = 'القاهرة', claimReason = _l10n.checkoutClaimDiffersFromPhotos;
   bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false, saveCard = true;
   final coupon = TextEditingController(), phone = TextEditingController(), claimDetails = TextEditingController();
   Timer? timer;
@@ -69,7 +71,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     child: Row(children: [Container(width: 54, height: 54, decoration: BoxDecoration(color: const Color(0xFFE8E8EA), borderRadius: BorderRadius.circular(8)),
       child: const Icon(Icons.checkroom_outlined, color: navy, size: 28)), const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), const Text('مقاس M • حالة ممتازة', style: TextStyle(fontSize: 12, color: Colors.black54))])),
+        Text(title, style: TextStyle(fontWeight: FontWeight.w800)), Text(_l10n.checkoutSizeConditionExample, style: TextStyle(fontSize: 12, color: Colors.black54))])),
       Text(money(value), style: const TextStyle(fontWeight: FontWeight.w800))]));
   Widget method(String value, IconData icon, String label) => RadioListTile<String>(
     dense: true, contentPadding: EdgeInsets.zero, activeColor: red, value: value, groupValue: payment,
@@ -77,152 +79,152 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     secondary: Icon(icon, color: navy), title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)));
 
   Widget checkout() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('طريقة الاستلام', Column(children: [
-      SegmentedButton<String>(segments: const [ButtonSegment(value: 'delivery', label: Text('توصيل للمنزل')),
-        ButtonSegment(value: 'pickup', label: Text('استلام من البائع'))], selected: {fulfilment},
+    card(_l10n.checkoutFulfilmentMethod, Column(children: [
+      SegmentedButton<String>(segments: [ButtonSegment(value: 'delivery', label: Text(_l10n.checkoutHomeDelivery)),
+        ButtonSegment(value: 'pickup', label: Text(_l10n.checkoutPickupFromSeller))], selected: {fulfilment},
         onSelectionChanged: (v) => setState(() { fulfilment = v.first;
           if (fulfilment == 'pickup') { protection = false; payment = 'direct'; } else if (payment == 'direct') payment = 'card'; })),
       if (fulfilment == 'delivery') ...[
         const SizedBox(height: 10),
-        DropdownButtonFormField<String>(value: governorate, decoration: const InputDecoration(labelText: 'المحافظة', border: OutlineInputBorder()),
+        DropdownButtonFormField<String>(value: governorate, decoration: InputDecoration(labelText: _l10n.checkoutGovernorate, border: OutlineInputBorder()),
           items: const ['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
           onChanged: (v) => setState(() => governorate = v ?? 'القاهرة')),
-        const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.location_on_outlined), title: Text('عنوان التوصيل المحفوظ'),
-          subtitle: Text('المعادي، القاهرة — مثال توضيحي'), trailing: Icon(Icons.edit_outlined, color: red))]])),
-    card('المنتجات', Column(children: [
-      productRow(widget.productTitle, widget.productPrice), if (bundle) productRow('منتج آخر من نفس البائع', widget.productPrice),
+        ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.location_on_outlined), title: Text(_l10n.checkoutSavedAddress),
+          subtitle: Text(_l10n.checkoutExampleAddress), trailing: Icon(Icons.edit_outlined, color: red))]])),
+    card(_l10n.checkoutProducts, Column(children: [
+      productRow(widget.productTitle, widget.productPrice), if (bundle) productRow(_l10n.checkoutAnotherProductSameSeller, widget.productPrice),
       Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
         onPressed: () => setState(() => bundle = !bundle), icon: Icon(bundle ? Icons.remove_circle_outline : Icons.add_circle_outline),
-        label: Text(bundle ? 'إزالة المنتج الإضافي' : 'إضافة منتج من نفس البائع للباندل'))),
-      if (bundle) price('خصم الباندل على حساب البائع', -bundleDiscount, color: red)])),
-    if (bundle) card('كود الخصم — للباندل فقط', Column(children: [
-      Row(children: [Expanded(child: TextField(controller: coupon, decoration: const InputDecoration(hintText: 'أدخل كود الخصم', border: OutlineInputBorder(), isDense: true))),
+        label: Text(bundle ? _l10n.checkoutRemoveExtraProduct : _l10n.checkoutAddProductToBundle))),
+      if (bundle) price(_l10n.checkoutBundleDiscountOnSeller, -bundleDiscount, color: red)])),
+    if (bundle) card(_l10n.checkoutCouponBundleOnly, Column(children: [
+      Row(children: [Expanded(child: TextField(controller: coupon, decoration: InputDecoration(hintText: _l10n.checkoutEnterCoupon, border: OutlineInputBorder(), isDense: true))),
         const SizedBox(width: 8), FilledButton(style: FilledButton.styleFrom(backgroundColor: navy),
-          onPressed: () => setState(() => couponApplied = coupon.text.trim().isNotEmpty), child: const Text('تطبيق'))]),
-      if (couponApplied) const Text('تم إدخال الكود. يحدد البائع قيمة الخصم للباندل، وتُخصم من مستحقاته.', style: TextStyle(color: Colors.green))])),
-    if (fulfilment == 'delivery' && payment != 'cod') card('حماية المشتري اختيارية', CheckboxListTile(
+          onPressed: () => setState(() => couponApplied = coupon.text.trim().isNotEmpty), child: Text(_l10n.checkoutApply))]),
+      if (couponApplied) Text(_l10n.checkoutCouponEntered, style: TextStyle(color: Colors.green))])),
+    if (fulfilment == 'delivery' && payment != 'cod') card(_l10n.checkoutProtectionOptional, CheckboxListTile(
       contentPadding: EdgeInsets.zero, activeColor: red, value: protection, onChanged: (v) => setState(() => protection = v ?? false),
-      title: const Text('تفعيل حماية المشتري ٨٪', style: TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: const Text('المبلغ يظل محجوزًا، ويمكنك الاعتراض خلال ٤٨ ساعة بعد تأكيد الاستلام.'),
+      title: Text(_l10n.checkoutEnableProtection, style: TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(_l10n.checkoutProtectionHint),
       controlAffinity: ListTileControlAffinity.leading)),
-    if (fulfilment == 'delivery') card('طريقة الدفع', Column(children: [
-      method('card', Icons.credit_card, 'بطاقة بنكية'), method('instapay', Icons.phone_android, 'إنستاباي'),
-      method('wallet', Icons.account_balance_wallet_outlined, 'محفظة إلكترونية'), method('cod', Icons.payments_outlined, 'دفع عند الاستلام')])),
-    if (fulfilment == 'pickup') card('طريقة الإتمام', const Text('استلام شخصي أو تعامل مباشر — بدون رسوم حماية وبدون سياسات حماية كنزا.')),
-    card('ملخص الطلب', Column(children: [price('سعر المنتجات', items),
-      if (bundleDiscount > 0) price('خصم الباندل', -bundleDiscount, color: red),
-      if (couponDiscount > 0) price('كود الخصم', -couponDiscount, color: red),
-      if (protectionFee > 0) price('رسوم حماية المشتري ٨٪', protectionFee),
-      if (shipping > 0) price('الشحن — $governorate', shipping), const Divider(), price('الإجمالي', total, bold: true)])),
-    card('معلومة مهمة', Text(fulfilment == 'pickup' ? 'الاستلام الشخصي يتم بالاتفاق المباشر ولا تنطبق عليه حماية كنزا.'
-      : payment == 'cod' ? 'ستدفع المبلغ نقدًا لشركة الشحن عند الاستلام. لا يتم حجز مبلغ إلكتروني.'
-      : protection ? 'يتم حجز المبلغ بعد تأكيد الدفع، ولا يتحول للبائع إلا بعد تأكيد الاستلام وانتهاء فترة الحماية.'
-      : 'حماية المشتري اختيارية. راجع تفاصيل الطلب قبل التأكيد.')),
-    primary('تأكيد الطلب • ' + money(total), () => go(_Stage.seller)),
-    const SizedBox(height: 8), const Text('معاينة للشاشات فقط — لن يتم إرسال طلب أو تحصيل أي مبلغ.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))]);
+    if (fulfilment == 'delivery') card(_l10n.checkoutPaymentMethod, Column(children: [
+      method('card', Icons.credit_card, _l10n.checkoutCard), method('instapay', Icons.phone_android, _l10n.checkoutInstapay),
+      method('wallet', Icons.account_balance_wallet_outlined, _l10n.checkoutWallet), method('cod', Icons.payments_outlined, _l10n.checkoutCod)])),
+    if (fulfilment == 'pickup') card(_l10n.checkoutCompletionMethod, Text(_l10n.checkoutDirectNoProtection)),
+    card(_l10n.checkoutOrderSummary, Column(children: [price(_l10n.checkoutProductsPrice, items),
+      if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount, color: red),
+      if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount, color: red),
+      if (protectionFee > 0) price(_l10n.checkoutProtectionFee, protectionFee),
+      if (shipping > 0) price(_l10n.checkoutShippingTo(governorate), shipping), Divider(), price(_l10n.checkoutTotal, total, bold: true)])),
+    card(_l10n.checkoutImportantInfo, Text(fulfilment == 'pickup' ? _l10n.checkoutPickupNoProtectionNote
+      : payment == 'cod' ? _l10n.checkoutCodNote
+      : protection ? _l10n.checkoutHeldNote
+      : _l10n.checkoutProtectionOptionalNote)),
+    primary(_l10n.checkoutConfirmOrder(money(total)), () => go(_Stage.seller)),
+    SizedBox(height: 8), Text(_l10n.checkoutPreviewOnlyNote, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))]);
 
   Widget seller() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('طلب شراء جديد', Column(children: [productRow(widget.productTitle, widget.productPrice),
-      if (bundle) productRow('منتج آخر من نفس البائع', widget.productPrice), const Divider(), price('قيمة المنتجات', items),
-      if (bundleDiscount > 0) price('خصم الباندل على حسابك', -bundleDiscount),
-      if (couponDiscount > 0) price('كود الخصم على حسابك', -couponDiscount), price('الشحن على المشتري', shipping),
-      if (protectionFee > 0) price('رسوم الحماية على المشتري', protectionFee), const Divider(),
-      price('صافي مستحقاتك', sellerNet, bold: true, color: Colors.green),
-      const Text('صفر عمولة بيع من كنزا.', style: TextStyle(color: Colors.green))])),
-    card('بيانات المشتري', const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)),
-      title: Text('عضو كنزا'), subtitle: Text('بيانات تجريبية'))),
-    if (protected) card('شروط حماية المشتري', const Text('إذا وصل المنتج مخالفًا للصور أو الجودة أو الاتفاق، يحق للمشتري الاعتراض خلال ٤٨ ساعة من تأكيد الاستلام. عند ثبوت المخالفة تُعلّق مستحقاتك وتتحمل رسوم الإرجاع أو الشحن المرتبط بالإرجاع، وليس المشتري.')),
-    Row(children: [Expanded(child: primary('قبول الطلب', () { if (fulfilment == 'delivery' && payment != 'cod') { startWindow(); go(_Stage.due); } else { go(_Stage.fulfilment); } })), const SizedBox(width: 10), Expanded(child: secondary('رفض الطلب', () => go(_Stage.rejected)))]),
+    card(_l10n.checkoutNewPurchaseRequest, Column(children: [productRow(widget.productTitle, widget.productPrice),
+      if (bundle) productRow(_l10n.checkoutAnotherProductSameSeller, widget.productPrice), Divider(), price(_l10n.checkoutProductsValue, items),
+      if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscountOnYou, -bundleDiscount),
+      if (couponDiscount > 0) price(_l10n.checkoutCouponOnYou, -couponDiscount), price(_l10n.checkoutShippingOnBuyer, shipping),
+      if (protectionFee > 0) price(_l10n.checkoutProtectionOnBuyer, protectionFee), Divider(),
+      price(_l10n.checkoutYourNetPayout, sellerNet, bold: true, color: Colors.green),
+      Text(_l10n.checkoutZeroCommission, style: TextStyle(color: Colors.green))])),
+    card(_l10n.checkoutBuyerInfo, ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)),
+      title: Text(_l10n.checkoutKenzaMember), subtitle: Text(_l10n.checkoutDemoData))),
+    if (protected) card(_l10n.checkoutProtectionTerms, Text(_l10n.checkoutProtectionTermsBody)),
+    Row(children: [Expanded(child: primary(_l10n.checkoutAcceptOrder, () { if (fulfilment == 'delivery' && payment != 'cod') { startWindow(); go(_Stage.due); } else { go(_Stage.fulfilment); } })), SizedBox(width: 10), Expanded(child: secondary(_l10n.checkoutRejectOrder, () => go(_Stage.rejected)))]),
   ]);
 
   Widget due() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('البائع قبل طلبك', const Text('المنتجات محجوزة لك. أمامك ٢٤ ساعة لإتمام الدفع.')),
-    card('الوقت المتبقي للدفع', Column(children: [Text(countdown, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: red)), const Text('الحجز ينتهي بانتهاء المهلة')])),
-    card('ملخص الطلب', Column(children: [price('قيمة المنتجات', items), if (bundleDiscount > 0) price('خصم الباندل', -bundleDiscount),
-      if (couponDiscount > 0) price('كود الخصم', -couponDiscount), if (protectionFee > 0) price('حماية المشتري ٨٪', protectionFee),
-      price('الشحن', shipping), const Divider(), price('المطلوب دفعه', total, bold: true)])),
-    primary('ادفع الآن • ' + money(total), () => go(_Stage.payment)),
-    const SizedBox(height: 8), secondary('إلغاء الطلب', () { timer?.cancel(); go(_Stage.rejected); })]);
+    card(_l10n.checkoutSellerAccepted, Text(_l10n.checkoutReservedPayWithin)),
+    card(_l10n.checkoutTimeLeftToPay, Column(children: [Text(countdown, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: red)), Text(_l10n.checkoutReservationEnds)])),
+    card(_l10n.checkoutOrderSummary, Column(children: [price(_l10n.checkoutProductsValue, items), if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount),
+      if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount), if (protectionFee > 0) price(_l10n.checkoutProtectionShort, protectionFee),
+      price(_l10n.checkoutShipping, shipping), Divider(), price(_l10n.checkoutAmountDue, total, bold: true)])),
+    primary(_l10n.checkoutPayNow(money(total)), () => go(_Stage.payment)),
+    SizedBox(height: 8), secondary(_l10n.checkoutCancelOrder, () { timer?.cancel(); go(_Stage.rejected); })]);
 
   Widget paymentEntry() => ListView(padding: const EdgeInsets.all(16), children: [
-    card(payment == 'card' ? 'الدفع بالبطاقة البنكية' : payment == 'wallet' ? 'الدفع بالمحفظة الإلكترونية' : 'الدفع بإنستاباي',
-      Column(children: [Text('الإجمالي للدفع ' + money(total), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
+    card(payment == 'card' ? _l10n.checkoutPayByCard : payment == 'wallet' ? _l10n.checkoutPayByWallet : _l10n.checkoutPayByInstapay,
+      Column(children: [Text(_l10n.checkoutTotalToPay(money(total)), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
         if (payment == 'card') ...[
           const Icon(Icons.verified_user_outlined, size: 42, color: navy),
-          const Text('صفحة بوابة الدفع المستضافة ستظهر هنا داخل التطبيق. بيانات البطاقة لا تمر عبر خوادم كنزا ولا تُحفظ لدينا.', textAlign: TextAlign.center),
-          const SizedBox(height: 12), const TextField(decoration: InputDecoration(labelText: 'رقم البطاقة', border: OutlineInputBorder()), keyboardType: TextInputType.number),
-          const SizedBox(height: 8), const TextField(decoration: InputDecoration(labelText: 'اسم حامل البطاقة', border: OutlineInputBorder())),
+          Text(_l10n.checkoutHostedGatewayNote, textAlign: TextAlign.center),
+          SizedBox(height: 12), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardNumber, border: OutlineInputBorder()), keyboardType: TextInputType.number),
+          SizedBox(height: 8), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardHolder, border: OutlineInputBorder())),
           const SizedBox(height: 8), const Row(children: [Expanded(child: TextField(decoration: InputDecoration(labelText: 'MM/YY', border: OutlineInputBorder()))),
             SizedBox(width: 8), Expanded(child: TextField(decoration: InputDecoration(labelText: 'CVV', border: OutlineInputBorder()), obscureText: true))]),
-          CheckboxListTile(value: saveCard, onChanged: (v) => setState(() => saveCard = v ?? false), title: const Text('احفظ البطاقة للمشتريات القادمة (عند تفعيل الحفظ الآمن)')),
+          CheckboxListTile(value: saveCard, onChanged: (v) => setState(() => saveCard = v ?? false), title: Text(_l10n.checkoutSaveCard)),
         ] else ...[
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(
-            labelText: payment == 'wallet' ? 'رقم المحفظة' : 'رقم الهاتف المرتبط بحساب إنستاباي',
+            labelText: payment == 'wallet' ? _l10n.checkoutWalletNumber : _l10n.checkoutInstapayPhone,
             hintText: '01XXXXXXXXX', border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.phone_android))),
-          const SizedBox(height: 8), Text(payment == 'wallet' ? 'سيصلك طلب تأكيد الدفع على المحفظة.' : 'سيصلك طلب دفع على تطبيق إنستاباي للتأكيد.')]])),
-    primary('متابعة الدفع', () { if (payment != 'card' && phone.text.trim().length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل رقم الهاتف بصورة صحيحة.'))); return; }
+          SizedBox(height: 8), Text(payment == 'wallet' ? _l10n.checkoutWalletConfirmHint : _l10n.checkoutInstapayConfirmHint)]])),
+    primary(_l10n.checkoutContinuePayment, () { if (payment != 'card' && phone.text.trim().length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_l10n.checkoutEnterValidPhone))); return; }
       failed = false; go(_Stage.paymentStatus); }),
-    const SizedBox(height: 8), secondary('رجوع', () => go(_Stage.due))]);
+    SizedBox(height: 8), secondary(_l10n.checkoutBack, () => go(_Stage.due))]);
 
   Widget paymentStatus() => ListView(padding: const EdgeInsets.all(16), children: [
-    card(failed ? 'لم تتم عملية الدفع' : 'بانتظار تأكيد الدفع',
-      Text(failed ? 'لم يتم خصم أي مبلغ. يمكنك إعادة المحاولة خلال مهلة الـ٢٤ ساعة.'
-        : 'تأكيد الدفع الحقيقي يكون من إشعار بوابة الدفع الرسمي فقط، وليس من صفحة الرجوع إلى التطبيق.')),
-    if (!failed) primary('معاينة نجاح الدفع', () => go(_Stage.held)),
-    const SizedBox(height: 8), secondary(failed ? 'إعادة المحاولة' : 'معاينة فشل الدفع', () {
+    card(failed ? _l10n.checkoutPaymentFailed : _l10n.checkoutAwaitingConfirmation,
+      Text(failed ? _l10n.checkoutNoChargeRetry
+        : _l10n.checkoutWebhookTruthNote)),
+    if (!failed) primary(_l10n.checkoutPreviewSuccess, () => go(_Stage.held)),
+    SizedBox(height: 8), secondary(failed ? _l10n.checkoutRetry : _l10n.checkoutPreviewFailure, () {
       if (failed) go(_Stage.payment); else setState(() => failed = true); })]);
 
   Widget timeline(String text, bool done) => ListTile(dense: true, contentPadding: EdgeInsets.zero,
     leading: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? Colors.green : Colors.blueGrey),
     title: Text(text, style: TextStyle(fontWeight: done ? FontWeight.w800 : FontWeight.normal)));
   Widget held() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('تم حجز المبلغ', const Text('تم حجز المبلغ. لا تتحرر مستحقات البائع قبل إتمام خطوات الطلب.'), icon: Icons.verified),
-    card('الخطوات التالية', Column(children: [timeline('تم قبول الطلب والدفع', true), timeline('البائع يسلم الشحنة أو يجهز الاستلام', false),
-      timeline('التوصيل', false), timeline('تأكيد المشتري للاستلام', false), timeline('تحويل مستحقات البائع', false)])),
-    primary('متابعة الطلب', () => go(_Stage.fulfilment))]);
+    card(_l10n.checkoutAmountHeld, Text(_l10n.checkoutAmountHeldBody), icon: Icons.verified),
+    card(_l10n.checkoutNextSteps, Column(children: [timeline(_l10n.checkoutStepAcceptedPaid, true), timeline(_l10n.checkoutStepSellerHandsOver, false),
+      timeline(_l10n.checkoutStepDelivery, false), timeline(_l10n.checkoutStepBuyerConfirms, false), timeline(_l10n.checkoutStepSellerPayout, false)])),
+    primary(_l10n.checkoutTrackOrder, () => go(_Stage.fulfilment))]);
 
   Widget fulfilmentStage() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('تجهيز وتسليم الطلب', Text(fulfilment == 'pickup' ? 'البائع يجهز الطلب للاستلام الشخصي.'
-      : payment == 'cod' ? 'الدفع نقدًا لشركة الشحن عند الاستلام. المبلغ المطلوب: ' + money(total)
-      : 'البائع يجهز المنتج ويسلمه لشركة الشحن، ثم تبدأ مرحلة التوصيل.')),
-    if (payment == 'cod') card('المبلغ النقدي عند الاستلام', price('المبلغ المطلوب من المشتري', total, bold: true)),
-    primary(fulfilment == 'pickup' ? 'البائع: الطلب جاهز للاستلام' : 'البائع: تم تسليم الشحنة', () => setState(() => handedOver = true)),
-    if (handedOver) ...[const SizedBox(height: 8), card('تم تحديث حالة الطلب', const Text('تم تسجيل التسليم / الجاهزية في المعاينة.')),
-      primary('المشتري: تأكيد الاستلام', () => go(_Stage.receipt))]]);
+    card(_l10n.checkoutPrepareDeliverTitle, Text(fulfilment == 'pickup' ? _l10n.checkoutSellerPreparesPickup
+      : payment == 'cod' ? _l10n.checkoutCodAmountDue(money(total))
+      : _l10n.checkoutSellerShipsBody)),
+    if (payment == 'cod') card(_l10n.checkoutCashOnDeliveryAmount, price(_l10n.checkoutAmountDueFromBuyer, total, bold: true)),
+    primary(fulfilment == 'pickup' ? _l10n.checkoutSellerReadyForPickup : _l10n.checkoutSellerHandedOver, () => setState(() => handedOver = true)),
+    if (handedOver) ...[SizedBox(height: 8), card(_l10n.checkoutOrderStatusUpdated, Text(_l10n.checkoutHandoverRecordedPreview)),
+      primary(_l10n.checkoutBuyerConfirmReceipt, () => go(_Stage.receipt))]]);
 
   Widget receipt() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('تأكيد استلام الطلب', const Text('هل استلمت المنتجات بالحالة المتفق عليها؟ عند التأكيد تبدأ فترة الحماية إذا كانت مفعلة.')),
-    primary('تأكيد الاستلام وإتمام الطلب', () => go(protected ? _Stage.protection : _Stage.done)),
-    const SizedBox(height: 8), secondary('لم أستلم / يوجد اختلاف', () => go(_Stage.claim))]);
+    card(_l10n.checkoutConfirmReceiptTitle, Text(_l10n.checkoutConfirmReceiptBody)),
+    primary(_l10n.checkoutConfirmAndComplete, () => go(protected ? _Stage.protection : _Stage.done)),
+    SizedBox(height: 8), secondary(_l10n.checkoutNotReceivedOrDiffers, () => go(_Stage.claim))]);
   Widget protectionStage() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('بدأت فترة حماية المشتري', const Text('لديك ٤٨ ساعة من تأكيد الاستلام للاعتراض إذا كان المنتج مختلفًا عن الصور أو الوصف أو الاتفاق. يظل المبلغ محجوزًا خلال هذه الفترة.'), icon: Icons.shield_outlined),
-    primary('تقديم اعتراض', () => go(_Stage.claim)), const SizedBox(height: 8),
-    secondary('لا يوجد اعتراض — إتمام الطلب', () => go(_Stage.done))]);
+    card(_l10n.checkoutProtectionStarted, Text(_l10n.checkoutProtectionStartedBody), icon: Icons.shield_outlined),
+    primary(_l10n.checkoutSubmitClaim, () => go(_Stage.claim)), SizedBox(height: 8),
+    secondary(_l10n.checkoutNoClaimComplete, () => go(_Stage.done))]);
   Widget claim() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('تقديم اعتراض على الطلب', Column(children: [
-      DropdownButtonFormField<String>(value: claimReason, decoration: const InputDecoration(labelText: 'سبب الاعتراض', border: OutlineInputBorder()),
-        items: const ['المنتج مختلف عن الصور','اختلاف الجودة أو الحالة','منتج غير مطابق للاتفاق','لم أستلم الطلب'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
+    card(_l10n.checkoutSubmitClaimTitle, Column(children: [
+      DropdownButtonFormField<String>(value: claimReason, decoration: InputDecoration(labelText: _l10n.checkoutClaimReason, border: OutlineInputBorder()),
+        items: [_l10n.checkoutClaimDiffersFromPhotos,_l10n.checkoutClaimQualityDiffers,_l10n.checkoutClaimNotAsAgreed,_l10n.checkoutClaimNotReceived].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
         onChanged: (v) => setState(() => claimReason = v ?? claimReason)),
-      const SizedBox(height: 10), TextField(controller: claimDetails, maxLines: 4, decoration: const InputDecoration(labelText: 'اشرح المشكلة', border: OutlineInputBorder()))])),
-    primary('إرسال الاعتراض', () => go(_Stage.claimReview))]);
+      SizedBox(height: 10), TextField(controller: claimDetails, maxLines: 4, decoration: InputDecoration(labelText: _l10n.checkoutExplainProblem, border: OutlineInputBorder()))])),
+    primary(_l10n.checkoutSendClaim, () => go(_Stage.claimReview))]);
   Widget claimReview() => ListView(padding: const EdgeInsets.all(16), children: [
-    card('تم تسجيل الاعتراض', Text('السبب: $claimReason\n\nيظل المبلغ محجوزًا لحين مراجعة الاعتراض. إذا ثبتت المخالفة، يتحمل البائع رسوم الإرجاع أو الشحن المرتبط بالإرجاع.')),
-    primary('إنهاء المعاينة', () => go(_Stage.done))]);
+    card(_l10n.checkoutClaimRecorded, Text(_l10n.checkoutClaimRecordedBody(claimReason)),
+    primary(_l10n.checkoutEndPreview, () => go(_Stage.done))]);
   Widget result(String title, String detail) => ListView(padding: const EdgeInsets.all(16), children: [
-    card(title, Text(detail)), primary('العودة لتفاصيل المنتج', () => Navigator.of(context).pop())]);
+    card(title, Text(detail)), primary(_l10n.checkoutBackToProduct, () => Navigator.of(context).pop())]);
 
   String get pageTitle => switch (stage) {
-    _Stage.checkout => 'إتمام الطلب', _Stage.seller => 'طلب شراء جديد', _Stage.due => 'ادفع الآن',
-    _Stage.payment => 'بيانات الدفع', _Stage.paymentStatus => 'تأكيد الدفع', _Stage.held => 'تم حجز المبلغ',
-    _Stage.fulfilment => 'تجهيز وتسليم الطلب', _Stage.receipt => 'تأكيد الاستلام', _Stage.protection => 'حماية المشتري',
-    _Stage.claim => 'تقديم اعتراض', _Stage.claimReview => 'مراجعة الاعتراض', _Stage.done => 'اكتمل الطلب', _Stage.rejected => 'تم رفض الطلب'};
+    _Stage.checkout => _l10n.checkoutTitle, _Stage.seller => _l10n.checkoutNewPurchaseRequest, _Stage.due => _l10n.checkoutPayNowTitle,
+    _Stage.payment => _l10n.checkoutPaymentDetailsTitle, _Stage.paymentStatus => _l10n.checkoutPaymentConfirmationTitle, _Stage.held => _l10n.checkoutAmountHeld,
+    _Stage.fulfilment => _l10n.checkoutPrepareDeliverTitle, _Stage.receipt => _l10n.checkoutConfirmReceiptShort, _Stage.protection => _l10n.checkoutBuyerProtectionTitle,
+    _Stage.claim => _l10n.checkoutSubmitClaim, _Stage.claimReview => _l10n.checkoutClaimReviewTitle, _Stage.done => _l10n.checkoutOrderCompleted, _Stage.rejected => _l10n.checkoutOrderRejected};
   Widget pageBody() => switch (stage) {
     _Stage.checkout => checkout(), _Stage.seller => seller(), _Stage.due => due(), _Stage.payment => paymentEntry(),
     _Stage.paymentStatus => paymentStatus(), _Stage.held => held(), _Stage.fulfilment => fulfilmentStage(),
     _Stage.receipt => receipt(), _Stage.protection => protectionStage(), _Stage.claim => claim(),
-    _Stage.claimReview => claimReview(), _Stage.done => result('اكتمل الطلب', 'انتهت معاينة رحلة الشراء.'),
-    _Stage.rejected => result('تم رفض الطلب', 'تم رفض الطلب في هذه المعاينة.')};
+    _Stage.claimReview => claimReview(), _Stage.done => result(_l10n.checkoutOrderCompleted, _l10n.checkoutPreviewEnded),
+    _Stage.rejected => result(_l10n.checkoutOrderRejected, _l10n.checkoutRejectedInPreview)};
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl,
