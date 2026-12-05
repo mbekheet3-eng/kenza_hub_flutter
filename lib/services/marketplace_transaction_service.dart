@@ -57,6 +57,8 @@ class MarketplaceTransactionService {
         'service_area_id': serviceAreaId,
         'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
+        'buyer_protection_selected': buyerProtectionSelected,
+        'checkout_payment_method': checkoutPaymentMethod,
       },
     );
     final data = response.data;
