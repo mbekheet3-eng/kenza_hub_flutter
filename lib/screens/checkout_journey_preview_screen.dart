@@ -31,16 +31,18 @@ class _CheckoutJourneyPreviewScreenState
   bool _paymentFailed = false;
   String _claimReason = 'مخالف للصور';
   final _claimDetails = TextEditingController();
+  final _paymentPhone = TextEditingController();
 
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   String t(String ar, String en) => _ar ? ar : en;
-  double get _shipping => _fulfilment == 'shipping' || _fulfilment == 'cod' ? 70 : 0;
+  double get _shipping => _fulfilment == 'shipping' ? 70 : 0;
   double get _protectionFee => _protection ? widget.productPrice * .08 : 0;
   double get _total => widget.productPrice + _shipping + _protectionFee;
 
   @override
   void dispose() {
     _claimDetails.dispose();
+    _paymentPhone.dispose();
     super.dispose();
   }
 
@@ -121,63 +123,78 @@ class _CheckoutJourneyPreviewScreenState
   }
 
   Widget checkout() => ListView(padding: const EdgeInsets.all(16), children: [
-    section(t('المنتجات', 'Items'), ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const CircleAvatar(child: Icon(Icons.shopping_bag_outlined)),
-      title: Text(widget.productTitle),
-      subtitle: Text(t('البائع: متجر كنزا التجريبي', 'Seller: Kenza demo shop')),
-      trailing: Text(widget.productPrice.toStringAsFixed(0) + ' ج.م'),
-    )),
-    const SizedBox(height: 12),
     section(t('طريقة الاستلام', 'Fulfilment'), Column(children: [
       RadioListTile<String>(
         contentPadding: EdgeInsets.zero, value: 'shipping', groupValue: _fulfilment,
-        onChanged: (v) => setState(() { _fulfilment = v!; _paymentMethod = 'card'; }),
-        title: Text(t('شحن كنزا – دفع أونلاين', 'Kenza shipping – online payment')),
-        subtitle: Text(t('مع إمكانية اختيار حماية المشتري', 'Buyer protection can be added')),
-      ),
-      RadioListTile<String>(
-        contentPadding: EdgeInsets.zero, value: 'cod', groupValue: _fulfilment,
-        onChanged: (v) => setState(() { _fulfilment = v!; _protection = false; _paymentMethod = 'cod'; }),
-        title: Text(t('شحن كنزا – الدفع عند الاستلام', 'Kenza shipping – cash on delivery')),
-        subtitle: Text(t('الدفع نقدًا لشركة الشحن، دون حجز مبلغ', 'Pay the courier in cash; no payment hold')),
+        onChanged: (v) => setState(() { _fulfilment = v!; }),
+        title: Text(t('توصيل للمنزل', 'Delivery to home')),
+        subtitle: Text(t('توصيل إلى العنوان المحدد', 'Deliver to your selected address')),
       ),
       RadioListTile<String>(
         contentPadding: EdgeInsets.zero, value: 'pickup', groupValue: _fulfilment,
         onChanged: (v) => setState(() { _fulfilment = v!; _protection = false; _paymentMethod = 'offline'; }),
-        title: Text(t('استلام شخصي من البائع', 'Personal pickup from seller')),
-        subtitle: Text(t('بدون شحن أو رسوم أو سياسات حماية', 'No shipping, protection fee, or protection policy')),
+        title: Text(t('استلام من البائع', 'Pickup from seller')),
+        subtitle: Text(t('بدون شحن أو رسوم حماية', 'No shipping or buyer-protection fee')),
       ),
     ])),
     if (_fulfilment == 'shipping') ...[
       const SizedBox(height: 12),
+      section(t('عنوان التوصيل', 'Delivery address'), ListTile(
+        contentPadding: EdgeInsets.zero, leading: const Icon(Icons.location_on_outlined),
+        title: Text(t('المعادي، القاهرة', 'Maadi, Cairo')),
+        subtitle: Text(t('قريب – يستغرق التوصيل ١–٢ يوم', 'Nearby – delivery takes 1–2 days')),
+        trailing: TextButton(onPressed: () {}, child: Text(t('تعديل', 'Edit'))),
+      )),
+      const SizedBox(height: 12),
+    ],
+    section(t('المنتجات', 'Items'), Column(children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(child: Icon(Icons.shopping_bag_outlined)),
+        title: Text(widget.productTitle),
+        subtitle: Text(t('مقاس / حالة المنتج حسب الإعلان', 'Variant and condition as listed')),
+        trailing: Text(widget.productPrice.toStringAsFixed(0) + ' ج.م'),
+      ),
+    ])),
+    const SizedBox(height: 12),
+    if (_fulfilment == 'shipping') ...[
       section(t('حماية المشتري اختيارية', 'Buyer protection is optional'),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero, value: _protection,
           onChanged: (v) => setState(() => _protection = v ?? false),
           title: Text(t('أريد تفعيل حماية المشتري – ٨٪', 'Add buyer protection – 8%')),
-          subtitle: Text(t('حجز مستحقات البائع وإمكانية الاعتراض خلال ٤٨ ساعة بعد تأكيد الاستلام.',
-              'Seller proceeds are held; report a mismatch within 48 hours after confirming receipt.')),
+          subtitle: Text(t('المبلغ يظل محجوزًا، ويمكنك الاعتراض خلال ٤٨ ساعة بعد تأكيد الاستلام.',
+              'Funds remain held; report a mismatch within 48 hours after confirming receipt.')),
           controlAffinity: ListTileControlAffinity.leading,
         )),
       const SizedBox(height: 12),
-      section(t('عنوان التوصيل', 'Delivery address'), ListTile(
-        contentPadding: EdgeInsets.zero, leading: const Icon(Icons.location_on_outlined),
-        title: Text(t('القاهرة – المعادي', 'Maadi, Cairo')),
-        subtitle: Text(t('عنوان تجريبي للمعاينة', 'Demo address for preview')),
-        trailing: TextButton(onPressed: () {}, child: Text(t('تعديل', 'Edit'))),
-      )),
     ],
+    if (_fulfilment == 'shipping')
+      section(t('طريقة الدفع', 'Payment method'), Column(children: [
+        method('card', Icons.credit_card, t('بطاقة بنكية', 'Bank card')),
+        method('instapay', Icons.phone_android, 'InstaPay'),
+        method('wallet', Icons.account_balance_wallet_outlined, t('محفظة إلكترونية', 'E-wallet')),
+        method('cod', Icons.local_shipping_outlined, t('دفع عند الاستلام', 'Cash on delivery')),
+      ])),
     const SizedBox(height: 12),
     section(t('ملخص الطلب', 'Order summary'), Column(children: [
-      priceLine(t('قيمة المنتجات', 'Items subtotal'), widget.productPrice),
-      if (_protection) priceLine(t('حماية المشتري (٨٪)', 'Buyer protection (8%)'), _protectionFee),
+      priceLine(t('سعر المنتجات', 'Items subtotal'), widget.productPrice),
+      if (_protection && _paymentMethod != 'cod')
+        priceLine(t('رسوم حماية المشتري (٨٪)', 'Buyer protection (8%)'), _protectionFee),
       if (_shipping > 0) priceLine(t('الشحن', 'Shipping'), _shipping),
       const Divider(),
       priceLine(t('الإجمالي', 'Total'), _total, bold: true),
     ])),
+    const SizedBox(height: 10),
+    if (_fulfilment == 'shipping' && _paymentMethod == 'cod')
+      Text(t('ستدفع المبلغ نقدًا لشركة الشحن عند الاستلام. لا يتم حجز مبلغ إلكتروني.',
+        'Pay the courier in cash on delivery. No online payment hold is created.')),
+    if (_fulfilment == 'shipping' && _paymentMethod != 'cod' && _protection)
+      Text(t('المبلغ لا يتحول للبائع إلا بعد تأكيد الاستلام وانتهاء فترة الحماية.',
+        'Seller proceeds are not released until receipt is confirmed and the protection period ends.')),
     const SizedBox(height: 16),
-    primary(t('تأكيد وإرسال الطلب', 'Confirm and send order'), () => go(_Step.sellerReview)),
+    primary(t('تأكيد الطلب – ', 'Confirm order – ') + _total.toStringAsFixed(0) + ' ج.م',
+      () => go(_Step.sellerReview)),
     const SizedBox(height: 8),
     Text(t('معاينة ببيانات تجريبية – لن يتم إرسال طلب فعلي.',
       'Demo preview – no real order will be submitted.'), textAlign: TextAlign.center),
@@ -242,29 +259,57 @@ class _CheckoutJourneyPreviewScreenState
   ]);
 
   Widget paymentMethod() => ListView(padding: const EdgeInsets.all(16), children: [
-    status(t('اختار طريقة الدفع', 'Choose payment method'),
-      t('عند الربط ستنتقل إلى صفحة مزود الدفع المستضافة والآمنة.',
-        'When connected, you will continue to the provider-hosted secure payment page.'), Icons.lock_outline),
+    status(
+      _paymentMethod == 'card' ? t('الدفع بالبطاقة البنكية', 'Pay by bank card')
+        : _paymentMethod == 'wallet' ? t('الدفع بالمحفظة الإلكترونية', 'Pay by e-wallet')
+        : t('الدفع بإنستاباي', 'Pay with InstaPay'),
+      t('الإجمالي للدفع: ', 'Amount due: ') + _total.toStringAsFixed(0) + ' ج.م',
+      Icons.lock_outline,
+    ),
     const SizedBox(height: 12),
-    section(t('طرق الدفع', 'Payment methods'), Column(children: [
-      method('card', Icons.credit_card, t('بطاقة بنكية', 'Bank card')),
-      method('wallet', Icons.account_balance_wallet_outlined, t('محفظة إلكترونية', 'E-wallet')),
-      method('instapay', Icons.qr_code_2, 'InstaPay'),
-    ])),
+    if (_paymentMethod == 'card')
+      section(t('صفحة الدفع الآمنة', 'Secure hosted payment page'), Column(children: [
+        const Icon(Icons.verified_user_outlined, size: 42),
+        const SizedBox(height: 8),
+        Text(t('سيتم عرض صفحة بوابة الدفع المستضافة هنا. بيانات البطاقة لا تمر عبر خوادم كنزا ولا تُحفظ داخل التطبيق.',
+          'The provider-hosted checkout page will appear here. Card details never pass through Kenza servers or get stored in the app.')),
+      ]))
+    else
+      section(_paymentMethod == 'wallet' ? t('رقم المحفظة', 'Wallet number')
+        : t('رقم الهاتف المرتبط بإنستاباي', 'Phone linked to InstaPay'), Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              controller: _paymentPhone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: t('رقم الهاتف', 'Phone number'),
+                hintText: '01XXXXXXXXX',
+                prefixIcon: const Icon(Icons.phone_android),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(t('سيصلك طلب تأكيد الدفع على المحفظة أو تطبيق إنستاباي.',
+              'A payment approval request will be sent to your wallet or InstaPay app.')),
+          ],
+        )),
     const SizedBox(height: 12),
-    section(t('المبلغ', 'Amount'), priceLine(t('الإجمالي', 'Total'), _total, bold: true)),
+    section(t('حجز المبلغ', 'Payment hold'), Text(t(
+      'بعد تأكيد الدفع رسميًا، تظهر حالة «تم حجز المبلغ». لا نعتمد على صفحة الرجوع لإثبات الدفع.',
+      'After official payment confirmation, the order shows “Amount held”. Returning to the app is not proof of payment.',
+    ))),
     const SizedBox(height: 16),
-    primary(t('متابعة للمعاينة التجريبية', 'Continue to demo'), () {
+    primary(t('متابعة – معاينة تجريبية', 'Continue – demo preview'), () {
+      if (_paymentMethod != 'card' && _paymentPhone.text.trim().length < 8) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('أدخل رقم الهاتف بصورة صحيحة.', 'Enter a valid phone number.'))),
+        );
+        return;
+      }
       _paymentFailed = false;
       go(_Step.paymentResult);
     }),
   ]);
-
-  Widget method(String value, IconData icon, String title) => RadioListTile<String>(
-    contentPadding: EdgeInsets.zero, value: value, groupValue: _paymentMethod,
-    onChanged: (v) => setState(() => _paymentMethod = v!),
-    secondary: Icon(icon), title: Text(title),
-  );
 
   Widget paymentResult() => ListView(padding: const EdgeInsets.all(16), children: [
     status(_paymentFailed ? t('لم تتم عملية الدفع', 'Payment not completed') : t('صفحة دفع تجريبية', 'Demo payment page'),
@@ -391,7 +436,7 @@ class _CheckoutJourneyPreviewScreenState
     const SizedBox(height: 16),
     primary(t('العودة لبداية المعاينة', 'Restart preview'), () => setState(() {
       _step = _Step.checkout; _fulfilment = 'shipping'; _paymentMethod = 'card';
-      _protection = false; _paymentFailed = false; _claimDetails.clear();
+      _protection = false; _paymentFailed = false; _claimDetails.clear(); _paymentPhone.clear();
     })),
   ]);
 
