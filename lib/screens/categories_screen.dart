@@ -235,6 +235,54 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     ];
   }
 
+  // Subcategories sit inside their main section: clothes contains
+  // women/men/kids, and shoes contains women/men/kids.
+  List<Widget> _categorySectionSlivers({
+    required String? title,
+    required List<Category> categories,
+    required String languageCode,
+  }) {
+    if (categories.isEmpty) return const [];
+    return [
+      if (title != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              title,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverGrid(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final category = categories[index];
+              return _DiscoverCategoryCard(
+                category: category,
+                languageCode: languageCode,
+                imageAsset: _categoryImageForSlug(category.slug),
+                onTap: () => _openCategory(category),
+              );
+            },
+            childCount: categories.length,
+          ),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.05,
+          ),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
@@ -320,57 +368,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           ),
                         ),
                       ),
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        sliver: SliverGrid(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final category = gridCategories[index];
-                              return _DiscoverCategoryCard(
-                                category: category,
-                                languageCode: languageCode,
-                                imageAsset: _categoryImageForSlug(category.slug),
-                                onTap: () => _openCategory(category),
-                              );
-                            },
-                            // With an odd number of categories the last tile
-                            // would sit alone in its row next to an empty
-                            // cell, so it is rendered full width below.
-                            childCount: gridCategories.length -
-                                (gridCategories.length.isOdd ? 1 : 0),
-                          ),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            childAspectRatio: 1.05,
-                          ),
-                        ),
+                      ..._categorySectionSlivers(
+                        title: strings.clothes,
+                        categories: gridCategories
+                            .where((c) => c.slug.startsWith('clothes-'))
+                            .toList(),
+                        languageCode: languageCode,
                       ),
-                      if (gridCategories.length.isOdd)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final cellHeight =
-                                    (constraints.maxWidth - 10) / 2 / 1.05;
-                                return SizedBox(
-                                  height: cellHeight,
-                                  child: _DiscoverCategoryCard(
-                                    category: gridCategories.last,
-                                    languageCode: languageCode,
-                                    imageAsset: _categoryImageForSlug(
-                                        gridCategories.last.slug),
-                                    onTap: () =>
-                                        _openCategory(gridCategories.last),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
+                      ..._categorySectionSlivers(
+                        title: strings.shoes,
+                        categories: gridCategories
+                            .where((c) => c.slug.startsWith('shoes-'))
+                            .toList(),
+                        languageCode: languageCode,
+                      ),
+                      ..._categorySectionSlivers(
+                        title: null,
+                        categories: gridCategories
+                            .where((c) =>
+                                !c.slug.startsWith('clothes-') &&
+                                !c.slug.startsWith('shoes-'))
+                            .toList(),
+                        languageCode: languageCode,
+                      ),
                       if (storeCards.isNotEmpty)
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
