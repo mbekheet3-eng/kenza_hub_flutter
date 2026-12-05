@@ -358,7 +358,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (fulfillment == null || !mounted) return;
 
     Map<String, dynamic>? delivery;
-    Map<String, dynamic>? pickup;
     try {
       if (fulfillment == 'kenza_shipping') {
         delivery = await Navigator.of(context).push<Map<String, dynamic>>(
@@ -366,7 +365,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         );
         if (delivery == null || !mounted) return;
       } else {
-        pickup = null;
         if (!mounted) return;
       }
     } catch (error) {
