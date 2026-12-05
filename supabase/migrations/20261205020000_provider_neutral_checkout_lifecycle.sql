@@ -342,4 +342,47 @@ grant execute on function public.process_expired_buyer_protection_windows() to s
 comment on table public.buyer_protection_claims is 'Claims opened during the 48-hour protection window; open claims hold seller settlement.';
 comment on table public.seller_settlements is 'Provider-neutral seller settlement ledger; eligible does not mean money was transferred.';
 
+
+-- Snapshot buyer opt-in and pilot shipping at order creation. The client only
+-- sends choices; prices and totals are calculated from the accepted listing.
+create or replace function public.create_delivery_product_order_checkout(
+  p_buyer_id uuid,p_product_id uuid,p_variant_id uuid,p_quantity integer,
+  p_service_area_id uuid,p_delivery_address text,p_delivery_landmark text,
+  p_delivery_latitude double precision,p_delivery_longitude double precision,
+  p_delivery_road_distance_km numeric,p_buyer_protection_selected boolean,
+  p_checkout_payment_method text
+) returns uuid language plpgsql security definer set search_path='' as $function$
+declare v_order_id uuid; v_price_cents bigint; v_fee_cents bigint; v_shipping_cents bigint:=7000;
+begin
+  if p_checkout_payment_method not in ('card','wallet','instapay','cash_on_delivery') then
+    raise exception 'unsupported_checkout_payment_method' using errcode='22023';
+  end if;
+  v_order_id:=public.create_delivery_product_order(
+    p_buyer_id,p_product_id,p_variant_id,p_quantity,p_service_area_id,
+    p_delivery_address,p_delivery_landmark,p_delivery_latitude,
+    p_delivery_longitude,p_delivery_road_distance_km
+  );
+  select round(agreed_price*100)::bigint into v_price_cents
+    from public.product_orders where id=v_order_id;
+  if v_price_cents is null or v_price_cents<=0 then
+    raise exception 'invalid_order_price' using errcode='23514';
+  end if;
+  v_fee_cents:=case when coalesce(p_buyer_protection_selected,false)
+    then (v_price_cents*8+50)/100 else 0 end;
+  update public.product_orders
+     set fulfillment_method='kenza_shipping',
+         checkout_payment_method=p_checkout_payment_method,
+         buyer_protection_selected=coalesce(p_buyer_protection_selected,false),
+         protection_fee_cents=v_fee_cents,
+         shipping_fee_cents=v_shipping_cents,
+         checkout_total_cents=v_price_cents+v_fee_cents+v_shipping_cents,
+         cash_collection_status=case when p_checkout_payment_method='cash_on_delivery' then 'pending' else 'not_applicable' end,
+         protection_status=case when coalesce(p_buyer_protection_selected,false) then 'awaiting_receipt' else 'not_selected' end
+   where id=v_order_id;
+  return v_order_id;
+end;
+$function$;
+revoke all on function public.create_delivery_product_order_checkout(uuid,uuid,uuid,integer,uuid,text,text,double precision,double precision,numeric,boolean,text) from public,anon,authenticated;
+grant execute on function public.create_delivery_product_order_checkout(uuid,uuid,uuid,integer,uuid,text,text,double precision,double precision,numeric,boolean,text) to service_role;
+
 commit;
