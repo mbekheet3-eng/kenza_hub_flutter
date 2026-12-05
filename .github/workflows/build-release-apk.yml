@@ -46,22 +46,23 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           gradle = next((path for path in candidates if path.exists()), None)
           if gradle is None:
               raise SystemExit("Generated Android app Gradle file was not found.")
-          text = gradle.read_text()
-          if gradle.suffix == ".kts":
-              updated, count = re.subn(r"(?m)^(\\s*)compileSdk\\s*=.*$", r"\\g<1>compileSdk = 35", text)
-          else:
-              updated, count = re.subn(r"(?m)^(\\s*)compileSdkVersion\\s+.*$", r"\\g<1>compileSdkVersion 35", text)
-              if count == 0:
-                  updated, count = re.subn(r"(?m)^(\\s*)compileSdk\\s*=.*$", r"\\g<1>compileSdk = 35", text)
-          if count != 1:
-              raise SystemExit(f"Expected one compileSdk declaration in {gradle}, found {count}.")
-          gradle.write_text(updated)
+          lines = gradle.read_text().splitlines()
+          matches = []
+          for index, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("compileSdk =") or stripped.startswith("compileSdkVersion "):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  replacement = "compileSdk = 35" if gradle.suffix == ".kts" or stripped.startswith("compileSdk =") else "compileSdkVersion 35"
+                  lines[index] = indent + replacement
+                  matches.append(index)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one compileSdk declaration in {gradle}, found {len(matches)}.")
+          gradle.write_text("\n".join(lines) + "\n")
           print(f"Set {gradle} compileSdk to API 35 (AndroidX requires API 34 or later).")
           PY
 
