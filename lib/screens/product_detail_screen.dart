@@ -350,9 +350,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           builder: (dialogContext) {
             final language = Localizations.localeOf(dialogContext).languageCode;
             final itemTotal = product.price * quantity;
-            final protectionFee = itemTotal * FeatureFlags.buyerFeePercent / 100;
+            final protectionFee = FeatureFlags.buyerFeeEnabled
+                ? itemTotal * FeatureFlags.buyerFeePercent / 100
+                : 0.0;
             const shippingFee = FeatureFlags.shippingFeeEgpPerShipment;
-            final grandTotal = itemTotal + protectionFee + shippingFee;
+            final shippingCharge = FeatureFlags.shippingPricingEnabled ? shippingFee : 0;
+            final grandTotal = itemTotal + protectionFee + shippingCharge;
             final labels = language == 'ar'
                 ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي المتوقع']
                 : language == 'fr'
@@ -365,19 +368,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Text(_l10n.purchaseConfirmMessage),
                 const SizedBox(height: 14),
                 _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
-                _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
-                _checkoutPriceLine(labels[2], formatPrice(shippingFee.toDouble())),
+                if (FeatureFlags.buyerFeeEnabled)
+                  _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
+                if (FeatureFlags.shippingPricingEnabled)
+                  _checkoutPriceLine(labels[2], formatPrice(shippingFee.toDouble())),
                 const Divider(height: 18),
                 _checkoutPriceLine(labels[3], formatPrice(grandTotal), bold: true),
                 const SizedBox(height: 8),
-                Text(
-                  language == 'ar'
-                      ? 'السعر النهائي ظاهر قبل تأكيد الطلب. الشحن ٧٠ جنيهًا مرة واحدة لكل شحنة، حتى لو الشحنة تضم أكثر من منتج.'
-                      : language == 'fr'
-                          ? 'Le prix final est affiché avant confirmation. Les frais de livraison sont de 70 EGP par envoi, même si plusieurs articles sont regroupés.'
-                          : 'The full price is shown before confirmation. Shipping is EGP 70 once per shipment, including a shipment with multiple items.',
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
+                if (FeatureFlags.shippingPricingEnabled)
+                  Text(
+                    language == 'ar'
+                        ? 'السعر النهائي ظاهر قبل تأكيد الطلب. الشحن ٧٠ جنيهًا مرة واحدة لكل شحنة، حتى لو الشحنة تضم أكثر من منتج.'
+                        : language == 'fr'
+                            ? 'Le prix final est affiché avant confirmation. Les frais de livraison sont de 70 EGP par envoi, même si plusieurs articles sont regroupés.'
+                            : 'The full price is shown before confirmation. Shipping is EGP 70 once per shipment, including a shipment with multiple items.',
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
               ],
             );
           },
