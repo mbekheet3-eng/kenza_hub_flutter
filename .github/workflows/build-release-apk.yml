@@ -43,7 +43,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import os
-          import re
           from pathlib import Path
 
           pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
@@ -52,16 +51,22 @@ jobs:
               raise SystemExit(f"Expected one geocoding_android Gradle file, found {len(candidates)}: {candidates}")
 
           gradle = candidates[0]
-          text = gradle.read_text()
-          # Older plugin releases inherit Flutter's compileSdk via an expression
-          # (for example: compileSdkVersion flutter.compileSdkVersion), not a number.
-          # Replace the complete declaration regardless of its previous value/type.
-          pattern = re.compile(r"(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)([^\\r\\n]+)$")
-          updated, count = pattern.subn(lambda match: match.group(1) + "36", text)
+          lines = gradle.read_text().splitlines()
+          updated = []
+          count = 0
+          for line in lines:
+              stripped = line.lstrip()
+              if stripped.startswith(("compileSdk ", "compileSdk=", "compileSdkVersion ", "compileSdkVersion=")):
+                  indent = line[:len(line) - len(stripped)]
+                  declaration = "compileSdkVersion 36" if stripped.startswith("compileSdkVersion") else "compileSdk 36"
+                  updated.append(indent + declaration)
+                  count += 1
+              else:
+                  updated.append(line)
           if count == 0:
-              print(f"Gradle file contents for diagnosis:\\n{text}")
+              print("\\n".join(lines))
               raise SystemExit(f"No compileSdk/compileSdkVersion declaration found in {gradle}")
-          gradle.write_text(updated)
+          gradle.write_text("\\n".join(updated) + "\\n")
           print(f"Updated {count} compile SDK declaration(s) in {gradle} to Android API 36.")
           PY
       - name: Generate Android platform with the legacy package identity
