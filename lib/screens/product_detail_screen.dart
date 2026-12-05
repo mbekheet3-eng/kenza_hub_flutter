@@ -342,56 +342,107 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
     if (delivery == null || !mounted) return;
 
+    var protectionSelected = false;
+    var paymentMethod = 'card';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.confirmPurchaseTitle),
-        content: Builder(
-          builder: (dialogContext) {
-            final language = Localizations.localeOf(dialogContext).languageCode;
-            final itemTotal = product.price * quantity;
-            final protectionFee = FeatureFlags.buyerFeeEnabled
-                ? itemTotal * FeatureFlags.buyerFeePercent / 100
-                : 0.0;
-            const shippingFee = FeatureFlags.shippingFeeEgpPerShipment;
-            final shippingCharge = FeatureFlags.shippingPricingEnabled ? shippingFee : 0;
-            final grandTotal = itemTotal + protectionFee + shippingCharge;
-            final labels = language == 'ar'
-                ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي المتوقع']
-                : language == 'fr'
-                    ? ['Articles', 'Protection acheteur (8 %)', 'Livraison (par envoi)', 'Total estimé']
-                    : ['Items subtotal', 'Buyer protection (8%)', 'Shipping (per shipment)', 'Estimated total'];
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(_l10n.purchaseConfirmMessage),
-                const SizedBox(height: 14),
-                _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
-                if (FeatureFlags.buyerFeeEnabled)
-                  _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
-                if (FeatureFlags.shippingPricingEnabled)
-                  _checkoutPriceLine(labels[2], formatPrice(shippingFee.toDouble())),
-                const Divider(height: 18),
-                _checkoutPriceLine(labels[3], formatPrice(grandTotal), bold: true),
-                const SizedBox(height: 8),
-                if (FeatureFlags.shippingPricingEnabled)
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final language = Localizations.localeOf(dialogContext).languageCode;
+          final itemTotal = product.price * quantity;
+          final protectionFee = protectionSelected ? itemTotal * 0.08 : 0.0;
+          const shippingFee = 70.0;
+          final total = itemTotal + protectionFee + shippingFee;
+          final labels = language == 'ar'
+              ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي']
+              : language == 'fr'
+                  ? ['Articles', 'Protection acheteur (8 %)', 'Livraison (par envoi)', 'Total']
+                  : ['Items subtotal', 'Buyer protection (8%)', 'Shipping (per shipment)', 'Total'];
+          return AlertDialog(
+            title: Text(_l10n.confirmPurchaseTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(_l10n.purchaseConfirmMessage),
+                  const SizedBox(height: 14),
+                  _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
+                  if (protectionSelected)
+                    _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
+                  _checkoutPriceLine(labels[2], formatPrice(shippingFee)),
+                  const Divider(height: 18),
+                  _checkoutPriceLine(labels[3], formatPrice(total), bold: true),
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: protectionSelected,
+                    onChanged: (value) => setDialogState(
+                      () => protectionSelected = value ?? false,
+                    ),
+                    title: Text(language == 'ar'
+                        ? 'أريد تفعيل حماية المشتري – ٨٪'
+                        : language == 'fr'
+                            ? 'Activer la protection acheteur – 8 %'
+                            : 'Add buyer protection – 8%'),
+                    subtitle: Text(language == 'ar'
+                        ? 'تُحجز مستحقات البائع، ويمكنك الإبلاغ عن مخالفة المنتج خلال ٤٨ ساعة من تأكيد الاستلام.'
+                        : language == 'fr'
+                            ? 'Le paiement est retenu et vous pouvez signaler un problème dans les 48 heures suivant la réception.'
+                            : 'Seller proceeds are held; report a mismatch within 48 hours after confirming receipt.'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  const Divider(height: 18),
+                  Text(
+                    language == 'ar' ? 'طريقة الدفع' : language == 'fr' ? 'Mode de paiement' : 'Payment method',
+                    style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'card',
+                    groupValue: paymentMethod,
+                    onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                    title: Text(language == 'ar'
+                        ? 'دفع إلكتروني – بطاقة أو محفظة حسب البوابة'
+                        : language == 'fr'
+                            ? 'Paiement en ligne – carte ou portefeuille selon le prestataire'
+                            : 'Online – card or wallet, subject to provider support'),
+                  ),
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'cash_on_delivery',
+                    groupValue: paymentMethod,
+                    onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                    title: Text(language == 'ar'
+                        ? 'الدفع نقدًا عند الاستلام'
+                        : language == 'fr'
+                            ? 'Paiement en espèces à la livraison'
+                            : 'Cash on delivery'),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     language == 'ar'
-                        ? 'السعر النهائي ظاهر قبل تأكيد الطلب. الشحن ٧٠ جنيهًا مرة واحدة لكل شحنة، حتى لو الشحنة تضم أكثر من منتج.'
+                        ? 'مهلة الدفع الإلكتروني ٢٤ ساعة بعد قبول البائع. رسوم الشحن التجريبية ٧٠ جنيهًا للشحنة.'
                         : language == 'fr'
-                            ? 'Le prix final est affiché avant confirmation. Les frais de livraison sont de 70 EGP par envoi, même si plusieurs articles sont regroupés.'
-                            : 'The full price is shown before confirmation. Shipping is EGP 70 once per shipment, including a shipment with multiple items.',
+                            ? 'Le paiement en ligne doit être effectué dans les 24 heures suivant l’acceptation. Livraison pilote : 70 EGP par envoi.'
+                            : 'Online payment is due within 24 hours after seller acceptance. Pilot shipping is EGP 70 per shipment.',
                     style: Theme.of(dialogContext).textTheme.bodySmall,
                   ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
-        ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_l10n.backLabel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_l10n.sendOrderLabel),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (confirmed != true) return;
