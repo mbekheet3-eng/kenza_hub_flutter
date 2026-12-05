@@ -25,26 +25,32 @@ Deno.serve(async (req: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({error_code:"invalid_order_id"},400);
     const admin = createClient(url, service, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:order,error:orderError} = await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,buyer_protection_selected,shipping_fee_cents,payment_due_at")
       .eq("id",orderId).maybeSingle();
     if (orderError || !order) return json({error_code:"order_not_found"},404);
     if (order.buyer_id !== auth.user.id) return json({error_code:"not_order_buyer"},403);
     if (order.status !== "accepted" || order.payment_status !== "unpaid") return json({error_code:"order_not_payable"},409);
     if (order.currency !== "EGP") return json({error_code:"unsupported_currency"},422);
+    if (order.fulfillment_method !== "kenza_shipping") return json({error_code:"online_payment_not_available_for_fulfillment"},409);
+    const paymentDueAt = order.payment_due_at ? Date.parse(order.payment_due_at) : NaN;
+    if (!Number.isFinite(paymentDueAt) || Date.now() > paymentDueAt) return json({error_code:"payment_window_expired"},409);
     const price = Math.round(Number(order.agreed_price) * 100);
     if (!Number.isSafeInteger(price) || price <= 0) return json({error_code:"invalid_order_amount"},422);
-    const fee = Math.floor((price * 8 + 50) / 100);
-    const shipping = 7000;
+    const protectionSelected = order.buyer_protection_selected === true;
+    const fee = protectionSelected ? Math.floor((price * 8 + 50) / 100) : 0;
+    const shipping = Number(order.shipping_fee_cents ?? 0);
+    if (!Number.isSafeInteger(shipping) || shipping < 0) return json({error_code:"invalid_shipping_amount"},422);
     const total = price + fee + shipping;
     const paymentId = crypto.randomUUID();
     const {data:existing} = await admin.from("payments").select("id,status,creation_state")
       .eq("order_id",orderId).in("status",["pending","authorized"]).maybeSingle();
     if (existing) return json({error_code:"payment_attempt_already_active",payment_id:existing.id},409);
     const {error:insertError} = await admin.from("payments").insert({
-      id:paymentId, order_id:orderId, merchant_order_id:paymentId,
-      product_price_cents:price, fee_percent:8, fee_cents:fee,
+      id:paymentId, order_id:orderId, provider:"paymob", merchant_order_id:paymentId,
+      product_price_cents:price, fee_percent:protectionSelected ? 8 : 0, fee_cents:fee,
       delivery_fee_cents:shipping, amount_cents:total, currency:"EGP",
-      payment_method:"card", status:"pending", creation_state:"not_attempted"
+      payment_method:"card", buyer_protection_selected:protectionSelected,
+      status:"pending", creation_state:"not_attempted"
     });
     if (insertError) return json({error_code:"payment_reservation_failed",details:insertError.code},409);
     const meta = auth.user.user_metadata ?? {};
@@ -82,7 +88,10 @@ Deno.serve(async (req: Request) => {
     }
     const {error:updateError} = await admin.from("payments").update({
       creation_state:"confirmed", paymob_intention_id:String(result.id),
-      paymob_order_id:Number(result.intention_order_id), integration_id:Number(integrationRaw)
+      paymob_order_id:Number(result.intention_order_id), integration_id:Number(integrationRaw),
+      provider_order_id:String(result.intention_order_id),
+      provider_payment_intent_id:String(result.id),
+      provider_integration_id:integrationRaw
     }).eq("id",paymentId);
     if (updateError) {
       await admin.from("payments").update({creation_state:"unknown",last_error:"Intention created; database confirmation failed"}).eq("id",paymentId);
