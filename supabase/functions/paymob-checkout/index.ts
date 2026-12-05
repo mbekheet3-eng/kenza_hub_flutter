@@ -13,7 +13,8 @@ Deno.serve(async (req: Request) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const secret = Deno.env.get("PAYMOB_SECRET_KEY") ?? "";
   const publicKey = Deno.env.get("PAYMOB_PUBLIC_KEY") ?? "";
-  const configuredIntegration = Deno.env.get("PAYMOB_CARD_INTEGRATION_ID") ?? "";\n  const integrationRaw = /^\\d+$/.test(configuredIntegration) ? configuredIntegration : "6084711";
+  const configuredIntegration = Deno.env.get("PAYMOB_CARD_INTEGRATION_ID") ?? "";
+  const integrationRaw = /^\\d+$/.test(configuredIntegration) ? configuredIntegration : "6084711";
   if (!url || !anon || !service || !secret || !publicKey || !/^\d+$/.test(integrationRaw)) return json({error_code:"paymob_test_not_configured"},503);
   const userClient = createClient(url, anon, {global:{headers:{Authorization:authz}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:auth,error:authError} = await userClient.auth.getUser(authz.slice(7));
