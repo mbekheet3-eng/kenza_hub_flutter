@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "com.kenza.hub"
-    compileSdk = flutter.compileSdkVersion
+    // AndroidX dependencies used by geocoding_android require API 34+.
+    // Keep targetSdk unchanged; compileSdk only controls compile-time APIs.
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
