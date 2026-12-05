@@ -157,7 +157,7 @@ class _CheckoutJourneyPreviewScreenState
       ),
     ])),
     const SizedBox(height: 12),
-    if (_fulfilment == 'shipping') ...[
+    if (_fulfilment == 'shipping' && _paymentMethod != 'cod') ...[
       section(t('حماية المشتري اختيارية', 'Buyer protection is optional'),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero, value: _protection,
@@ -356,6 +356,9 @@ class _CheckoutJourneyPreviewScreenState
       t('حالة تجريبية – البائع يؤكد جاهزية المنتج أو تسليمه للشحن.',
         'Demo status – the seller marks the item ready or handed to the courier.'), Icons.local_shipping_outlined),
     const SizedBox(height: 12),
+    if (_paymentMethod == 'cod' && _fulfilment == 'shipping')
+      section(t('المبلغ المستحق عند الاستلام', 'Cash due on delivery'),
+        priceLine(t('يُدفع لمندوب الشحن', 'Pay the courier'), _total, bold: true)),
     section(t('حالة الطلب', 'Order status'), Column(children: [
       timeline(t('تم قبول الطلب', 'Order accepted'), true),
       if (_fulfilment == 'shipping' && _paymentMethod != 'cod') timeline(t('تم حجز المبلغ', 'Amount held'), true),
