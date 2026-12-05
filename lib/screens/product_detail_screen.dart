@@ -303,61 +303,96 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
-    if (!await _ensureLogin()) return;
-    if (!mounted) return;
+    if (!await _ensureLogin() || !mounted) return;
+    final language = Localizations.localeOf(context).languageCode;
 
-    // Check the buyer's pending offer before showing purchase confirmation.
     try {
-      final hasPendingOffer =
-          await _transactionService.hasPendingOffer(product.id);
+      final hasPendingOffer = await _transactionService.hasPendingOffer(product.id);
       if (!mounted) return;
       if (hasPendingOffer) {
-        final language = Localizations.localeOf(context).languageCode;
         final message = language == 'ar'
             ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
             : language == 'fr'
-                ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut avant de passer une commande.'
-                : 'You already have a pending offer for this product. Check its status before placing an order.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+                ? 'Vous avez déjà une offre en attente. Consultez son statut avant de passer une commande.'
+                : 'You already have a pending offer. Check its status before placing an order.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
         return;
       }
     } catch (_) {
       if (!mounted) return;
-      final language = Localizations.localeOf(context).languageCode;
       final message = language == 'ar'
           ? 'تعذر التحقق من حالة العرض. حاول مرة أخرى قبل الشراء.'
           : language == 'fr'
               ? 'Impossible de vérifier le statut de votre offre. Réessayez avant d’acheter.'
               : 'Could not verify your offer status. Please try again before purchasing.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
-    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+    final fulfillment = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(language == 'ar' ? 'طريقة الاستلام' : language == 'fr' ? 'Mode de réception' : 'How would you like to receive it?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.local_shipping_outlined),
+              title: Text(language == 'ar' ? 'شحن كنزة' : language == 'fr' ? 'Livraison Kenza' : 'Kenza shipping'),
+              subtitle: Text(language == 'ar' ? 'توصيل للعنوان أو دفع نقدًا عند الاستلام' : language == 'fr' ? 'Livraison à domicile ou paiement à la réception' : 'Delivery to your address or cash on delivery'),
+              onTap: () => Navigator.pop(dialogContext, 'kenza_shipping'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: Text(language == 'ar' ? 'استلام شخصي من البائع' : language == 'fr' ? 'Retrait chez le vendeur' : 'Personal pickup from seller'),
+              subtitle: Text(language == 'ar' ? 'بدون شحن أو رسوم حماية' : language == 'fr' ? 'Sans livraison ni protection acheteur' : 'No shipping or buyer-protection fee'),
+              onTap: () => Navigator.pop(dialogContext, 'personal_pickup'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_l10n.backLabel)),
+        ],
+      ),
     );
-    if (delivery == null || !mounted) return;
+    if (fulfillment == null || !mounted) return;
+
+    Map<String, dynamic>? delivery;
+    Map<String, dynamic>? pickup;
+    try {
+      if (fulfillment == 'kenza_shipping') {
+        delivery = await Navigator.of(context).push<Map<String, dynamic>>(
+          MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
+        );
+        if (delivery == null || !mounted) return;
+      } else {
+        pickup = await _transactionService.getSellerPickupAddressForProduct(product.id);
+        if (!mounted) return;
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final message = language == 'ar'
+          ? 'تعذر تجهيز طريقة الاستلام: ' + error.toString()
+          : 'Could not prepare the selected pickup method: ' + error.toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
 
     var protectionSelected = false;
-    var paymentMethod = 'card';
+    var paymentMethod = fulfillment == 'personal_pickup' ? 'offline' : 'card';
+    final itemTotal = product.price * quantity;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
-          final language = Localizations.localeOf(dialogContext).languageCode;
-          final itemTotal = product.price * quantity;
+          final shippingFee = fulfillment == 'kenza_shipping' ? 70.0 : 0.0;
           final protectionFee = protectionSelected ? itemTotal * 0.08 : 0.0;
-          const shippingFee = 70.0;
           final total = itemTotal + protectionFee + shippingFee;
           final labels = language == 'ar'
-              ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي']
+              ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن', 'الإجمالي']
               : language == 'fr'
-                  ? ['Articles', 'Protection acheteur (8 %)', 'Livraison (par envoi)', 'Total']
-                  : ['Items subtotal', 'Buyer protection (8%)', 'Shipping (per shipment)', 'Total'];
+                  ? ['Articles', 'Protection acheteur (8 %)', 'Livraison', 'Total']
+                  : ['Items subtotal', 'Buyer protection (8%)', 'Shipping', 'Total'];
           return AlertDialog(
             title: Text(_l10n.confirmPurchaseTitle),
             content: SingleChildScrollView(
@@ -367,98 +402,108 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 children: [
                   Text(_l10n.purchaseConfirmMessage),
                   const SizedBox(height: 14),
+                  if (fulfillment == 'personal_pickup') ...[
+                    Text(language == 'ar' ? 'عنوان الاستلام من البائع' : language == 'fr' ? 'Adresse de retrait' : 'Seller pickup address',
+                      style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Text((pickup?['address'] ?? '').toString()),
+                    if (pickup?['landmark'] != null && pickup!['landmark'].toString().trim().isNotEmpty)
+                      Text((language == 'ar' ? 'علامة مميزة: ' : 'Landmark: ') + pickup['landmark'].toString()),
+                    if (pickup?['contact_phone'] != null && pickup!['contact_phone'].toString().trim().isNotEmpty)
+                      Text((language == 'ar' ? 'هاتف التواصل: ' : 'Contact: ') + pickup['contact_phone'].toString()),
+                    const SizedBox(height: 10),
+                  ],
                   _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
-                  if (protectionSelected)
+                  if (fulfillment == 'kenza_shipping' && protectionSelected)
                     _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
-                  _checkoutPriceLine(labels[2], formatPrice(shippingFee)),
+                  if (fulfillment == 'kenza_shipping')
+                    _checkoutPriceLine(labels[2], formatPrice(shippingFee)),
                   const Divider(height: 18),
                   _checkoutPriceLine(labels[3], formatPrice(total), bold: true),
-                  const SizedBox(height: 12),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: protectionSelected,
-                    onChanged: (value) => setDialogState(
-                      () => protectionSelected = value ?? false,
+                  if (fulfillment == 'kenza_shipping') ...[
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: protectionSelected,
+                      onChanged: (value) => setDialogState(() => protectionSelected = value ?? false),
+                      title: Text(language == 'ar' ? 'أريد تفعيل حماية المشتري – ٨٪' : language == 'fr' ? 'Activer la protection acheteur – 8 %' : 'Add buyer protection – 8%'),
+                      subtitle: Text(language == 'ar'
+                          ? 'تُحجز مستحقات البائع، ويمكنك الإبلاغ عن مخالفة خلال ٤٨ ساعة من تأكيد الاستلام.'
+                          : language == 'fr'
+                              ? 'Les fonds du vendeur sont retenus; vous pouvez signaler un problème dans les 48 heures suivant la réception.'
+                              : 'Seller proceeds are held; report a mismatch within 48 hours after confirming receipt.'),
+                      controlAffinity: ListTileControlAffinity.leading,
                     ),
-                    title: Text(language == 'ar'
-                        ? 'أريد تفعيل حماية المشتري – ٨٪'
+                    const Divider(height: 18),
+                    Text(language == 'ar' ? 'طريقة الدفع' : language == 'fr' ? 'Mode de paiement' : 'Payment method',
+                      style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: 'card',
+                      groupValue: paymentMethod,
+                      onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                      title: Text(language == 'ar' ? 'دفع إلكتروني – بطاقة أو محفظة حسب البوابة' : language == 'fr' ? 'En ligne – carte ou portefeuille selon le prestataire' : 'Online – card or wallet, subject to provider support'),
+                    ),
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: 'cash_on_delivery',
+                      groupValue: paymentMethod,
+                      onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                      title: Text(language == 'ar' ? 'الدفع نقدًا عند الاستلام' : language == 'fr' ? 'Paiement en espèces à la livraison' : 'Cash on delivery'),
+                    ),
+                  ] else ...[
+                    Text(language == 'ar'
+                        ? 'الاستلام الشخصي يتم بالاتفاق المباشر بينك وبين البائع، دون رسوم حماية أو شحن من كنزة.'
                         : language == 'fr'
-                            ? 'Activer la protection acheteur – 8 %'
-                            : 'Add buyer protection – 8%'),
-                    subtitle: Text(language == 'ar'
-                        ? 'تُحجز مستحقات البائع، ويمكنك الإبلاغ عن مخالفة المنتج خلال ٤٨ ساعة من تأكيد الاستلام.'
-                        : language == 'fr'
-                            ? 'Le paiement est retenu et vous pouvez signaler un problème dans les 48 heures suivant la réception.'
-                            : 'Seller proceeds are held; report a mismatch within 48 hours after confirming receipt.'),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  const Divider(height: 18),
-                  Text(
-                    language == 'ar' ? 'طريقة الدفع' : language == 'fr' ? 'Mode de paiement' : 'Payment method',
-                    style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    value: 'card',
-                    groupValue: paymentMethod,
-                    onChanged: (value) => setDialogState(() => paymentMethod = value!),
-                    title: Text(language == 'ar'
-                        ? 'دفع إلكتروني – بطاقة أو محفظة حسب البوابة'
-                        : language == 'fr'
-                            ? 'Paiement en ligne – carte ou portefeuille selon le prestataire'
-                            : 'Online – card or wallet, subject to provider support'),
-                  ),
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    value: 'cash_on_delivery',
-                    groupValue: paymentMethod,
-                    onChanged: (value) => setDialogState(() => paymentMethod = value!),
-                    title: Text(language == 'ar'
-                        ? 'الدفع نقدًا عند الاستلام'
-                        : language == 'fr'
-                            ? 'Paiement en espèces à la livraison'
-                            : 'Cash on delivery'),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    language == 'ar'
-                        ? 'مهلة الدفع الإلكتروني ٢٤ ساعة بعد قبول البائع. رسوم الشحن التجريبية ٧٠ جنيهًا للشحنة.'
-                        : language == 'fr'
-                            ? 'Le paiement en ligne doit être effectué dans les 24 heures suivant l’acceptation. Livraison pilote : 70 EGP par envoi.'
-                            : 'Online payment is due within 24 hours after seller acceptance. Pilot shipping is EGP 70 per shipment.',
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
+                            ? 'Le retrait est organisé directement avec le vendeur, sans protection ni livraison Kenza.'
+                            : 'Personal pickup is arranged directly with the seller, without Kenza shipping or buyer protection.'),
+                  ],
+                  if (fulfillment == 'kenza_shipping')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(language == 'ar'
+                          ? 'مهلة الدفع الإلكتروني ٢٤ ساعة بعد قبول البائع. رسوم الشحن التجريبية ٧٠ جنيهًا للشحنة. عند اختيار الحماية مع الدفع عند الاستلام، تُحصّل رسومها ضمن المبلغ النقدي.'
+                          : language == 'fr'
+                              ? 'Le paiement en ligne est dû dans les 24 heures suivant l’acceptation. Livraison pilote : 70 EGP par envoi. Avec la protection et le paiement à la livraison, les frais de protection sont collectés en espèces.'
+                              : 'Online payment is due within 24 hours after seller acceptance. Pilot shipping is EGP 70 per shipment. If protection is selected with cash on delivery, its fee is collected with the cash amount.',
+                        style: Theme.of(dialogContext).textTheme.bodySmall),
+                    ),
                 ],
               ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(_l10n.backLabel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text(_l10n.sendOrderLabel),
-              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(_l10n.backLabel)),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(_l10n.sendOrderLabel)),
             ],
           );
         },
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
     try {
-      await _transactionService.createOrder(
-        productId: product.id,
-        sellerId: product.ownerId,
-        price: product.price,
-        serviceAreaId: delivery['service_area_id'] as String,
-        deliveryAddress: delivery['address'] as String,
-        deliveryLandmark: delivery['landmark'] as String?,
-        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
-        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
-        variantId: variantId,
-        quantity: quantity,
-      );
+      if (fulfillment == 'personal_pickup') {
+        await _transactionService.createPersonalPickupOrder(
+          productId: product.id,
+          variantId: variantId,
+          quantity: quantity,
+        );
+      } else {
+        await _transactionService.createOrder(
+          productId: product.id,
+          sellerId: product.ownerId,
+          price: product.price,
+          serviceAreaId: delivery!['service_area_id'] as String,
+          deliveryAddress: delivery['address'] as String,
+          deliveryLandmark: delivery['landmark'] as String?,
+          deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+          deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+          variantId: variantId,
+          quantity: quantity,
+          buyerProtectionSelected: protectionSelected,
+          checkoutPaymentMethod: paymentMethod,
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_l10n.orderSentWaiting)),
@@ -466,15 +511,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
     } catch (error) {
       if (mounted) {
-        final language = Localizations.localeOf(context).languageCode;
         final message = error.toString().contains('out_of_stock')
-            ? (language == 'ar' ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.' : language == 'fr' ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.' : 'The selected quantity is no longer available. Choose another option.')
-            : '${_l10n.orderSendFailed}: $error';
+            ? (language == 'ar'
+                ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.'
+                : language == 'fr'
+                    ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.'
+                    : 'The selected quantity is no longer available. Choose another option.')
+            : _l10n.orderSendFailed + ': ' + error.toString();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
-
 
   Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
     final rows = await Supabase.instance.client.from('seller_bundle_tiers')
