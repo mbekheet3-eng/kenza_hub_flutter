@@ -274,7 +274,11 @@ begin
         new.seller_protection_acknowledged_at:=coalesce(new.seller_protection_acknowledged_at,now());
         new.seller_protection_policy_version:=coalesce(new.seller_protection_policy_version,'buyer-protection-v1');
       end if;
-      if new.checkout_payment_method in ('card','wallet','instapay') then\n        new.payment_due_at:=now()+interval '24 hours';\n      else\n        new.payment_due_at:=null;\n      end if;
+      if new.checkout_payment_method in ('card','wallet','instapay') then
+        new.payment_due_at:=now()+interval '24 hours';
+      else
+        new.payment_due_at:=null;
+      end if;
     elsif old.status='delivered' and new.status='completed' then
       new.buyer_received_at:=now();
       if new.buyer_protection_selected then
