@@ -130,7 +130,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -763,6 +763,10 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final holdSummary = !isOffer && row['status'] == 'accepted' && holdDeadline is String
             ? '\n${language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until'}: ${_dateTime(holdDeadline)}'
             : '';
+        final pickupSnapshot = row['pickup_address_snapshot'];
+        final pickupSummary = !isOffer && row['fulfillment_method'] == 'personal_pickup' && pickupSnapshot is Map
+            ? '\n${language == 'ar' ? 'عنوان الاستلام' : 'Pickup'}: ${pickupSnapshot['address'] ?? ''}'
+            : '';
         final postponementSummary = !isOffer && row['postponement_requested_until'] is String
             ? '\n${language == 'ar' ? 'طلب التأجيل حتى' : language == 'fr' ? 'Demande jusqu’au' : 'Requested until'}: ${_dateTime(row['postponement_requested_until'])}'
             : '';
@@ -840,7 +844,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' && row['checkout_payment_method'] != 'cash_on_delivery')
+            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' && row['checkout_payment_method'] != 'cash_on_delivery' && row['checkout_payment_method'] != 'offline')
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
@@ -937,7 +941,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                           padding: EdgeInsets.zero,
                         ),
                       ),
-                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary'),
+                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary$pickupSummary'),
                     ],
                   ),
                 ),
