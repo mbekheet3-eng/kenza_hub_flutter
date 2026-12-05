@@ -226,6 +226,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   Future<void> _payOrder(Map<String, dynamic> row) async {
+    if (!FeatureFlags.paymentsEnabled) return;
     final language = Localizations.localeOf(context).languageCode;
     try {
       final response = await _client.functions.invoke(
@@ -779,7 +780,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (row['payment_status'] == 'unpaid')
+            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid')
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
