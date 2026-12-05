@@ -20,6 +20,7 @@ import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'delivery_address_screen.dart';
+import 'checkout_journey_preview_screen.dart';
 import 'seller_profile_screen.dart';
 
 Widget _checkoutPriceLine(String label, String value, {bool bold = false}) {
@@ -303,127 +304,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
-    if (!await _ensureLogin()) return;
-    if (!mounted) return;
-
-    // Check the buyer's pending offer before showing purchase confirmation.
-    try {
-      final hasPendingOffer =
-          await _transactionService.hasPendingOffer(product.id);
-      if (!mounted) return;
-      if (hasPendingOffer) {
-        final language = Localizations.localeOf(context).languageCode;
-        final message = language == 'ar'
-            ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
-            : language == 'fr'
-                ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut avant de passer une commande.'
-                : 'You already have a pending offer for this product. Check its status before placing an order.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
-        return;
-      }
-    } catch (_) {
-      if (!mounted) return;
-      final language = Localizations.localeOf(context).languageCode;
-      final message = language == 'ar'
-          ? 'تعذر التحقق من حالة العرض. حاول مرة أخرى قبل الشراء.'
-          : language == 'fr'
-              ? 'Impossible de vérifier le statut de votre offre. Réessayez avant d’acheter.'
-              : 'Could not verify your offer status. Please try again before purchasing.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-      return;
-    }
-
-    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
-    );
-    if (delivery == null || !mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.confirmPurchaseTitle),
-        content: Builder(
-          builder: (dialogContext) {
-            final language = Localizations.localeOf(dialogContext).languageCode;
-            final itemTotal = product.price * quantity;
-            final protectionFee = FeatureFlags.buyerFeeEnabled
-                ? itemTotal * FeatureFlags.buyerFeePercent / 100
-                : 0.0;
-            const shippingFee = FeatureFlags.shippingFeeEgpPerShipment;
-            final shippingCharge = FeatureFlags.shippingPricingEnabled ? shippingFee : 0;
-            final grandTotal = itemTotal + protectionFee + shippingCharge;
-            final labels = language == 'ar'
-                ? ['قيمة المنتجات', 'حماية المشتري (٨٪)', 'الشحن (للشحنة الواحدة)', 'الإجمالي المتوقع']
-                : language == 'fr'
-                    ? ['Articles', 'Protection acheteur (8 %)', 'Livraison (par envoi)', 'Total estimé']
-                    : ['Items subtotal', 'Buyer protection (8%)', 'Shipping (per shipment)', 'Estimated total'];
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(_l10n.purchaseConfirmMessage),
-                const SizedBox(height: 14),
-                _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
-                if (FeatureFlags.buyerFeeEnabled)
-                  _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
-                if (FeatureFlags.shippingPricingEnabled)
-                  _checkoutPriceLine(labels[2], formatPrice(shippingFee.toDouble())),
-                const Divider(height: 18),
-                _checkoutPriceLine(labels[3], formatPrice(grandTotal), bold: true),
-                const SizedBox(height: 8),
-                if (FeatureFlags.shippingPricingEnabled)
-                  Text(
-                    language == 'ar'
-                        ? 'السعر النهائي ظاهر قبل تأكيد الطلب. الشحن ٧٠ جنيهًا مرة واحدة لكل شحنة، حتى لو الشحنة تضم أكثر من منتج.'
-                        : language == 'fr'
-                            ? 'Le prix final est affiché avant confirmation. Les frais de livraison sont de 70 EGP par envoi, même si plusieurs articles sont regroupés.'
-                            : 'The full price is shown before confirmation. Shipping is EGP 70 once per shipment, including a shipment with multiple items.',
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
-              ],
-            );
-          },
+    if (!await _ensureLogin() || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CheckoutJourneyPreviewScreen(
+          productTitle: quantity > 1
+              ? '${product.title} × $quantity'
+              : product.title,
+          productPrice: product.price * quantity,
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
-        ],
       ),
     );
-    if (confirmed != true) return;
-    try {
-      await _transactionService.createOrder(
-        productId: product.id,
-        sellerId: product.ownerId,
-        price: product.price,
-        serviceAreaId: delivery['service_area_id'] as String,
-        deliveryAddress: delivery['address'] as String,
-        deliveryLandmark: delivery['landmark'] as String?,
-        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
-        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
-        variantId: variantId,
-        quantity: quantity,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_l10n.orderSentWaiting)),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        final language = Localizations.localeOf(context).languageCode;
-        final message = error.toString().contains('out_of_stock')
-            ? (language == 'ar' ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.' : language == 'fr' ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.' : 'The selected quantity is no longer available. Choose another option.')
-            : '${_l10n.orderSendFailed}: $error';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      }
-    }
   }
-
 
   Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
     final rows = await Supabase.instance.client.from('seller_bundle_tiers')
