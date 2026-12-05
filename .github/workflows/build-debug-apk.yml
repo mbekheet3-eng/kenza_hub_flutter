@@ -2,6 +2,9 @@ name: Build Debug APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/cart-paymob-checkout
 
 permissions:
   contents: read
@@ -30,6 +33,31 @@ jobs:
 
       - name: Generate Android platform files for this build
         run: flutter create --platforms=android --org com.kenza --project-name hub .
+
+      - name: Set Android compile SDK required by AndroidX dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          gradle = next((path for path in candidates if path.exists()), None)
+          if gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found.")
+          text = gradle.read_text()
+          if gradle.suffix == ".kts":
+              updated, count = re.subn(r"(?m)^(\\s*)compileSdk\\s*=.*$", r"\\g<1>compileSdk = 35", text)
+          else:
+              updated, count = re.subn(r"(?m)^(\\s*)compileSdkVersion\\s+.*$", r"\\g<1>compileSdkVersion 35", text)
+              if count == 0:
+                  updated, count = re.subn(r"(?m)^(\\s*)compileSdk\\s*=.*$", r"\\g<1>compileSdk = 35", text)
+          if count != 1:
+              raise SystemExit(f"Expected one compileSdk declaration in {gradle}, found {count}.")
+          gradle.write_text(updated)
+          print(f"Set {gradle} compileSdk to API 35 (AndroidX requires API 34 or later).")
+          PY
 
       - name: Configure Android internet permission, app identity, and OAuth callback
         shell: bash
