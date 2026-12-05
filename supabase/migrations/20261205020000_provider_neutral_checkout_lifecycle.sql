@@ -20,7 +20,7 @@ alter table public.product_orders
   add column if not exists buyer_received_at timestamptz,
   add column if not exists protection_expires_at timestamptz,
   add column if not exists protection_status text not null default 'not_selected',
-  add column if not exists cash_collection_status text not null default 'not_applicable';
+  add column if not exists cash_collection_status text not null default 'not_applicable',\n  add column if not exists cash_collected_at timestamptz,\n  add column if not exists cash_collection_reference text;
 
 alter table public.product_orders
   drop constraint if exists product_orders_fulfillment_method_check,
