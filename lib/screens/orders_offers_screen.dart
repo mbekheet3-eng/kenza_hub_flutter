@@ -331,6 +331,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     required String table,
     required String id,
     required String status,
+    bool buyerProtectionSelected = false,
   }) async {
     try {
       if (table == 'product_orders' && status == 'accepted' && buyerProtectionSelected) {
