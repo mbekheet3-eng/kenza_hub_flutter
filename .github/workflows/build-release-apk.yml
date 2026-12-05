@@ -37,6 +37,41 @@ jobs:
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
+      - name: Align geocoding Android plugin with SDK 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
+          candidates = sorted((pub_cache / "hosted" / "pub.dev").glob("geocoding_android-*/android/build.gradle*"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one geocoding_android Gradle file, found {len(candidates)}: {candidates}")
+          gradle = candidates[0]
+          text = gradle.read_text()
+          patterns = [
+              r"(compileSdkVersion\\s+)(\\d+)",
+              r"(compileSdk\\s*=\\s*)(\\d+)",
+              r"(compileSdkVersion\\s*=\\s*)(\\d+)",
+          ]
+          updated = text
+          replacements = 0
+          for pattern in patterns:
+              updated, count = re.subn(
+                  pattern,
+                  lambda match: match.group(1) + str(max(36, int(match.group(2)))),
+                  updated,
+              )
+              replacements += count
+          if replacements == 0:
+              raise SystemExit(f"No numeric compileSdk declaration found in {gradle}")
+          gradle.write_text(updated)
+          print(f"Updated {gradle} to compile against Android API 36.")
+          PY
+
       - name: Generate Android platform with the legacy package identity
         run: flutter create --platforms=android --org com.kenza --project-name hub .
 
