@@ -366,7 +366,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         );
         if (delivery == null || !mounted) return;
       } else {
-        pickup = await _transactionService.getSellerPickupAddressForProduct(product.id);
+        pickup = null;
         if (!mounted) return;
       }
     } catch (error) {
@@ -403,14 +403,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   Text(_l10n.purchaseConfirmMessage),
                   const SizedBox(height: 14),
                   if (fulfillment == 'personal_pickup') ...[
-                    Text(language == 'ar' ? 'عنوان الاستلام من البائع' : language == 'fr' ? 'Adresse de retrait' : 'Seller pickup address',
-                      style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Text((pickup?['address'] ?? '').toString()),
-                    if (pickup?['landmark'] != null && pickup!['landmark'].toString().trim().isNotEmpty)
-                      Text((language == 'ar' ? 'علامة مميزة: ' : 'Landmark: ') + pickup['landmark'].toString()),
-                    if (pickup?['contact_phone'] != null && pickup!['contact_phone'].toString().trim().isNotEmpty)
-                      Text((language == 'ar' ? 'هاتف التواصل: ' : 'Contact: ') + pickup['contact_phone'].toString()),
+                    Text(language == 'ar'
+                        ? 'سيظهر عنوان الاستلام ووسيلة التواصل الخاصة بالبائع داخل تفاصيل الطلب بعد إرساله.'
+                        : language == 'fr'
+                            ? 'L’adresse et les coordonnées privées du vendeur apparaîtront dans les détails de la commande après son envoi.'
+                            : 'The seller’s private pickup address and contact details will appear in the order details after you submit the request.'),
                     const SizedBox(height: 10),
                   ],
                   _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
