@@ -190,6 +190,36 @@ class MarketplaceTransactionService {
     return Map<String, dynamic>.from(data);
   }
 
+  Future<Map<String, dynamic>> getSellerPickupAddressForProduct(String productId) async {
+    await _requireUserId();
+    final result = await _client.rpc(
+      'get_seller_pickup_address_for_product',
+      params: {'p_product_id': productId},
+    );
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw Exception('Seller pickup address is unavailable');
+  }
+
+  Future<String> createPersonalPickupOrder({
+    required String productId,
+    String? variantId,
+    int quantity = 1,
+  }) async {
+    await _requireUserId();
+    final result = await _client.rpc(
+      'create_personal_pickup_product_order',
+      params: {
+        'p_product_id': productId,
+        'p_variant_id': variantId,
+        'p_quantity': quantity,
+      },
+    );
+    if (result is! String || result.isEmpty) {
+      throw Exception('Personal pickup order could not be created');
+    }
+    return result;
+  }
+
   Future<void> createOffer({
     required String productId,
     required String sellerId,
