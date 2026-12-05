@@ -65,7 +65,7 @@ Deno.serve(async(req:Request)=>{
       const timely=order.status==="accepted"&&order.payment_status==="unpaid"&&Number.isFinite(due)&&Date.now()<=due;
       const nextStatus=timely?"paid":"refund_required";
       const {data:updated,error:updateError}=await admin.from("payments").update({
-        status:nextStatus,paid_at:now,provider_transaction_id:transactionId,last_error:timely?null:"Kashier payment succeeded after order payment window or order state ended"
+        status:nextStatus,paid_at:now,provider_transaction_id:transactionId,payment_method:["card","wallet","instapay"].includes(String(data.method))?String(data.method):"card",last_error:timely?null:"Kashier payment succeeded after order payment window or order state ended"
       }).eq("id",payment.id).in("status",["pending","authorized"]).select("id").maybeSingle();
       if(updateError||!updated){await admin.from("payment_webhook_events").update({processing_outcome:"needs_review"}).eq("provider","kashier").eq("event_id",eventId);return json({error:"Payment state requires review"},409);}
       if(timely){
