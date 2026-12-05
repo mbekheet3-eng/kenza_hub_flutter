@@ -258,6 +258,19 @@ class _CheckoutJourneyPreviewScreenState
     primary(t('ادفع الآن', 'Pay now'), () => go(_Step.paymentMethod)),
   ]);
 
+  Widget method(String value, IconData icon, String label) =>
+      RadioListTile<String>(
+        contentPadding: EdgeInsets.zero,
+        value: value,
+        groupValue: _paymentMethod,
+        onChanged: (v) => setState(() {
+          _paymentMethod = v!;
+          if (v == 'cod') _protection = false;
+        }),
+        secondary: Icon(icon),
+        title: Text(label),
+      );
+
   Widget paymentMethod() => ListView(padding: const EdgeInsets.all(16), children: [
     status(
       _paymentMethod == 'card' ? t('الدفع بالبطاقة البنكية', 'Pay by bank card')
