@@ -2,6 +2,9 @@ name: Build Release APK (Internal Testing)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/cart-paymob-checkout
 
 permissions:
   contents: read
@@ -34,8 +37,72 @@ jobs:
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
+      - name: Align geocoding Android plugin with SDK 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
+          candidates = sorted((pub_cache / "hosted" / "pub.dev").glob("geocoding_android-*/android/build.gradle*"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one geocoding_android Gradle file, found {len(candidates)}: {candidates}")
+
+          gradle = candidates[0]
+          lines = gradle.read_text().splitlines()
+          updated = []
+          count = 0
+          for line in lines:
+              stripped = line.lstrip()
+              if stripped.startswith(("compileSdk ", "compileSdk=", "compileSdkVersion ", "compileSdkVersion=")):
+                  indent = line[:len(line) - len(stripped)]
+                  declaration = "compileSdkVersion 36" if stripped.startswith("compileSdkVersion") else "compileSdk 36"
+                  updated.append(indent + declaration)
+                  count += 1
+              else:
+                  updated.append(line)
+          if count == 0:
+              print("\n".join(lines))
+              raise SystemExit(f"No compileSdk/compileSdkVersion declaration found in {gradle}")
+          gradle.write_text("\n".join(updated) + "\n")
+          print(f"Updated {count} compile SDK declaration(s) in {gradle} to Android API 36.")
+          PY
       - name: Generate Android platform with the legacy package identity
         run: flutter create --platforms=android --org com.kenza --project-name hub .
+
+      - name: Set up Android SDK and install Platform 36
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36'
+          accept-android-sdk-licenses: true
+
+      - name: Set Android compile SDK required by AndroidX dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          gradle = next((path for path in candidates if path.exists()), None)
+          if gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found.")
+          lines = gradle.read_text().splitlines()
+          matches = []
+          for index, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("compileSdk =") or stripped.startswith("compileSdkVersion "):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  replacement = "compileSdk = 36" if gradle.suffix == ".kts" or stripped.startswith("compileSdk =") else "compileSdkVersion 36"
+                  lines[index] = indent + replacement
+                  matches.append(index)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one compileSdk declaration in {gradle}, found {len(matches)}.")
+          gradle.write_text("\n".join(lines) + "\n")
+          print(f"Set {gradle} compileSdk to API 36 (required by current AndroidX/Flutter plugins).")
+          PY
 
       - name: Apply Kenza brand mark and Android app identity
         shell: bash
@@ -220,8 +287,9 @@ jobs:
           flutter build apk --release --no-shrink \
             --build-name=0.1.0 \
             --build-number="$(date +%s)" \
-            --dart-define=SUPABASE_URL=https://mxdcfewkajwvtwtjoeia.supabase.co \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_lQr0NWJLqKP6lPx44ZCxAw_CtGsmpE-
+            --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4 \
+            --dart-define=KENZA_CHECKOUT_TEST_MODE=true
 
       - name: Verify package identity and APK
         run: |

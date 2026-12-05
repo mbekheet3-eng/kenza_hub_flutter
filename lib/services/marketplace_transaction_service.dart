@@ -64,7 +64,7 @@ class MarketplaceTransactionService {
     throw Exception('Invalid delivery-distance response');
   }
 
-  Future<void> createOrder({
+  Future<String> createOrder({
     required String productId,
     required String sellerId,
     required double price,
@@ -107,6 +107,9 @@ class MarketplaceTransactionService {
             ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
       throw Exception(data is Map ? (data['error'] ?? data['error_code'] ?? 'Order could not be created').toString() : 'Invalid delivery-order response');
     }
+    final orderId = data['order_id'];
+    if (orderId is! String || orderId.isEmpty) throw Exception('Order id missing from server response');
+    return orderId;
   }
 
   /// Creates a multi-product bundle order after the server verifies
