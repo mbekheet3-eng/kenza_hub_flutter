@@ -285,6 +285,78 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     }
   }
 
+  Future<void> _openProtectionClaim(Map<String, dynamic> row) async {
+    final language = Localizations.localeOf(context).languageCode;
+    final descriptionController = TextEditingController();
+    var reason = 'not_as_photographed';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(language == 'ar' ? 'الإبلاغ عن مشكلة في المنتج' : 'Report an item issue'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                decoration: InputDecoration(labelText: language == 'ar' ? 'سبب الاعتراض' : 'Reason'),
+                items: [
+                  DropdownMenuItem(value: 'not_as_photographed', child: Text(language == 'ar' ? 'مخالف للصور' : 'Different from photos')),
+                  DropdownMenuItem(value: 'quality_mismatch', child: Text(language == 'ar' ? 'مشكلة في الجودة' : 'Quality mismatch')),
+                  DropdownMenuItem(value: 'agreement_mismatch', child: Text(language == 'ar' ? 'مخالف للاتفاق' : 'Different from agreement')),
+                  DropdownMenuItem(value: 'other', child: Text(language == 'ar' ? 'سبب آخر' : 'Other')),
+                ],
+                onChanged: (value) => setDialogState(() => reason = value ?? reason),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descriptionController,
+                minLines: 3,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: language == 'ar' ? 'اشرح المشكلة (10 أحرف على الأقل)' : 'Describe the issue (at least 10 characters)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(language == 'ar' ? 'إلغاء' : 'Cancel')),
+            FilledButton(
+              onPressed: () {
+                final description = descriptionController.text.trim();
+                if (description.length < 10) return;
+                Navigator.pop(dialogContext, {'reason': reason, 'description': description});
+              },
+              child: Text(language == 'ar' ? 'إرسال الاعتراض' : 'Submit claim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    descriptionController.dispose();
+    if (result == null || !mounted) return;
+    try {
+      await _client.from('buyer_protection_claims').insert({
+        'order_id': row['id'],
+        'buyer_id': _userId,
+        'seller_id': row['seller_id'],
+        'reason': result['reason'],
+        'description': result['description'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(language == 'ar' ? 'تم تسجيل الاعتراض وتعليق التسوية لحين مراجعته.' : 'Claim submitted. Seller settlement is on hold for review.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(language == 'ar' ? 'تعذر تسجيل الاعتراض: ' + error.toString() : 'Could not submit claim: ' + error.toString())),
+      );
+    }
+  }
+
   Future<void> _refresh() async {
     setState(() {
       _reload();
@@ -858,6 +930,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               Text(language == 'ar' ? 'طلب التأجيل قيد المراجعة' : language == 'fr' ? 'Demande en attente' : 'Delay request pending'),
             TextButton(onPressed: () => _cancelAccepted(row, sellerSide: false), child: Text(AppStrings.of(context)!.cancelOrderLabel)),
           ]);
+        } else if (!isOffer && !isSeller && row['status'] == 'completed' &&
+            row['buyer_protection_selected'] == true &&
+            row['protection_status'] == 'active' &&
+            DateTime.tryParse(row['protection_expires_at']?.toString() ?? '')?.isAfter(DateTime.now()) == true) {
+          trailing = TextButton(
+            onPressed: () => _openProtectionClaim(row),
+            child: Text(language == 'ar' ? 'الإبلاغ عن مشكلة' : language == 'fr' ? 'Signaler un problème' : 'Report an issue'),
+          );
         } else if (!isOffer && !isSeller && row['status'] == 'delivered') {
           trailing = Column(
             mainAxisSize: MainAxisSize.min,
