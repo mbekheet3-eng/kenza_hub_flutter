@@ -53,9 +53,9 @@ jobs:
           gradle = candidates[0]
           text = gradle.read_text()
           patterns = [
-              r"(compileSdkVersion\\s+)(\\d+)",
-              r"(compileSdk\\s*=\\s*)(\\d+)",
-              r"(compileSdkVersion\\s*=\\s*)(\\d+)",
+              r"(compileSdkVersion\s+)(\d+)",
+              r"(compileSdk\s*=\s*)(\d+)",
+              r"(compileSdkVersion\s*=\s*)(\d+)",
           ]
           updated = text
           replacements = 0
