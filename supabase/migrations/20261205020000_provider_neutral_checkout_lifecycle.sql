@@ -22,7 +22,8 @@ alter table public.product_orders
   add column if not exists protection_status text not null default 'not_selected',
   add column if not exists cash_collection_status text not null default 'not_applicable',
   add column if not exists cash_collected_at timestamptz,
-  add column if not exists cash_collection_reference text;
+  add column if not exists cash_collection_reference text,
+  add column if not exists pickup_address_snapshot jsonb;
 
 alter table public.product_orders
   drop constraint if exists product_orders_fulfillment_method_check,
@@ -235,6 +236,32 @@ create trigger trg_hold_settlement_for_protection_claim
 after insert on public.buyer_protection_claims
 for each row execute function public.hold_settlement_for_protection_claim();
 
+create or replace function public.require_verified_delivery_snapshot()
+returns trigger language plpgsql set search_path='' as $function$
+begin
+  if new.fulfillment_method='personal_pickup' then
+    if new.delivery_service_area_id is not null or new.delivery_address is not null
+       or new.delivery_latitude is not null or new.delivery_longitude is not null
+       or new.delivery_road_distance_km is not null then
+      raise exception 'Personal pickup orders must not carry a delivery route' using errcode='23514';
+    end if;
+    if new.pickup_address_snapshot is null then
+      raise exception 'Seller pickup address snapshot is required' using errcode='23514';
+    end if;
+    return new;
+  end if;
+  if current_setting('kenza.delivery_verified',true) is distinct from 'true' then
+    raise exception 'Delivery coverage must be verified by Kenza before creating an order' using errcode='42501';
+  end if;
+  if new.delivery_service_area_id is null or new.delivery_address is null
+     or new.delivery_latitude is null or new.delivery_longitude is null
+     or new.delivery_road_distance_km is null then
+    raise exception 'Delivery address and verified route are required' using errcode='23514';
+  end if;
+  return new;
+end;
+$function$;
+
 create or replace function public.apply_checkout_order_lifecycle()
 returns trigger language plpgsql set search_path='' as $function$
 begin
@@ -247,7 +274,7 @@ begin
         new.seller_protection_acknowledged_at:=coalesce(new.seller_protection_acknowledged_at,now());
         new.seller_protection_policy_version:=coalesce(new.seller_protection_policy_version,'buyer-protection-v1');
       end if;
-      new.payment_due_at:=now()+interval '24 hours';
+      if new.checkout_payment_method in ('card','wallet','instapay') then\n        new.payment_due_at:=now()+interval '24 hours';\n      else\n        new.payment_due_at:=null;\n      end if;
     elsif old.status='delivered' and new.status='completed' then
       new.buyer_received_at:=now();
       if new.buyer_protection_selected then
@@ -296,6 +323,56 @@ end;
 $function$;
 revoke all on function public.accept_protected_product_order(uuid,text) from public,anon;
 grant execute on function public.accept_protected_product_order(uuid,text) to authenticated;
+
+-- Personal pickup is an offline, unprotected order. The buyer can read the
+-- seller's private pickup details only in this authenticated purchase flow.
+create or replace function public.get_seller_pickup_address_for_product(p_product_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_seller uuid; v_result jsonb;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+  select owner_id into v_seller from public.products where id=p_product_id and status='published';
+  if not found or v_seller=auth.uid() then raise exception 'Product unavailable for pickup' using errcode='42501'; end if;
+  select jsonb_build_object(
+    'address',address,'landmark',landmark,'contact_phone',contact_phone,
+    'pickup_instructions',pickup_instructions,'latitude',latitude,'longitude',longitude
+  ) into v_result from public.seller_pickup_addresses where user_id=v_seller;
+  if v_result is null then raise exception 'seller_pickup_not_configured' using errcode='P0002'; end if;
+  return v_result;
+end;
+$function$;
+revoke all on function public.get_seller_pickup_address_for_product(uuid) from public,anon;
+grant execute on function public.get_seller_pickup_address_for_product(uuid) to authenticated;
+
+create or replace function public.create_personal_pickup_product_order(
+  p_product_id uuid,p_variant_id uuid default null,p_quantity integer default 1
+) returns uuid language plpgsql security definer set search_path='' as $function$
+declare v_order_id uuid; v_seller uuid; v_pickup jsonb; v_price bigint;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+  if p_quantity is null or p_quantity<1 or p_quantity>99 then raise exception 'invalid_quantity' using errcode='22023'; end if;
+  select owner_id into v_seller from public.products where id=p_product_id and status='published';
+  if not found or v_seller=auth.uid() then raise exception 'Product unavailable' using errcode='23514'; end if;
+  select jsonb_build_object(
+    'address',address,'landmark',landmark,'contact_phone',contact_phone,
+    'pickup_instructions',pickup_instructions,'latitude',latitude,'longitude',longitude
+  ) into v_pickup from public.seller_pickup_addresses where user_id=v_seller;
+  if v_pickup is null then raise exception 'seller_pickup_not_configured' using errcode='P0002'; end if;
+  insert into public.product_orders(
+    product_id,variant_id,quantity,fulfillment_method,checkout_payment_method,
+    buyer_protection_selected,protection_fee_cents,shipping_fee_cents,
+    pickup_address_snapshot,protection_status,cash_collection_status
+  ) values (
+    p_product_id,p_variant_id,p_quantity,'personal_pickup','offline',
+    false,0,0,v_pickup,'not_selected','not_applicable'
+  ) returning id into v_order_id;
+  select round(agreed_price*100)::bigint into v_price from public.product_orders where id=v_order_id;
+  update public.product_orders set checkout_total_cents=v_price where id=v_order_id;
+  return v_order_id;
+end;
+$function$;
+revoke all on function public.create_personal_pickup_product_order(uuid,uuid,integer) from public,anon;
+grant execute on function public.create_personal_pickup_product_order(uuid,uuid,integer) to authenticated;
 
 -- Courier/Wasilha integration calls this only after authenticated cash collection.
 create or replace function public.confirm_cash_on_delivery_collection(
