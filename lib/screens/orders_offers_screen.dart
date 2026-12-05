@@ -130,7 +130,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -228,21 +228,48 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   Future<void> _payOrder(Map<String, dynamic> row) async {
     if (!FeatureFlags.paymentsEnabled) return;
     final language = Localizations.localeOf(context).languageCode;
+    final provider = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(language == 'ar' ? 'اختار بوابة الدفع' : 'Choose payment provider'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Kashier'),
+              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
+              onTap: () => Navigator.pop(dialogContext, 'kashier'),
+            ),
+            ListTile(
+              title: const Text('Paymob'),
+              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
+              onTap: () => Navigator.pop(dialogContext, 'paymob'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(language == 'ar' ? 'إلغاء' : 'Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (provider == null || !mounted) return;
     try {
-      final response = await _client.functions.invoke(
-        'paymob-checkout',
-        body: {'order_id': row['id']},
-      );
+      final functionName = provider == 'kashier' ? 'kashier-checkout' : 'paymob-checkout';
+      final response = await _client.functions.invoke(functionName, body: {'order_id': row['id']});
       final data = response.data;
       if (response.status < 200 || response.status >= 300 ||
-          data is! Map || data['success'] != true ||
-          data['checkout_url'] is! String) {
+          data is! Map || data['success'] != true || data['checkout_url'] is! String) {
         final code = data is Map ? data['error_code']?.toString() : null;
         throw Exception(code ?? 'checkout_unavailable');
       }
       final uri = Uri.tryParse(data['checkout_url'] as String);
-      if (uri == null || uri.scheme != 'https' ||
-          uri.host != 'accept.paymob.com') {
+      final allowedHost = provider == 'kashier'
+          ? uri?.host == 'payments.kashier.io'
+          : uri?.host == 'accept.paymob.com';
+      if (uri == null || uri.scheme != 'https' || !allowedHost) {
         throw Exception('invalid_checkout_url');
       }
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -255,6 +282,78 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               ? 'Impossible de lancer le paiement : $error'
               : 'Could not start payment: $error';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _openProtectionClaim(Map<String, dynamic> row) async {
+    final language = Localizations.localeOf(context).languageCode;
+    final descriptionController = TextEditingController();
+    var reason = 'not_as_photographed';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(language == 'ar' ? 'الإبلاغ عن مشكلة في المنتج' : 'Report an item issue'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                decoration: InputDecoration(labelText: language == 'ar' ? 'سبب الاعتراض' : 'Reason'),
+                items: [
+                  DropdownMenuItem(value: 'not_as_photographed', child: Text(language == 'ar' ? 'مخالف للصور' : 'Different from photos')),
+                  DropdownMenuItem(value: 'quality_mismatch', child: Text(language == 'ar' ? 'مشكلة في الجودة' : 'Quality mismatch')),
+                  DropdownMenuItem(value: 'agreement_mismatch', child: Text(language == 'ar' ? 'مخالف للاتفاق' : 'Different from agreement')),
+                  DropdownMenuItem(value: 'other', child: Text(language == 'ar' ? 'سبب آخر' : 'Other')),
+                ],
+                onChanged: (value) => setDialogState(() => reason = value ?? reason),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descriptionController,
+                minLines: 3,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: language == 'ar' ? 'اشرح المشكلة (10 أحرف على الأقل)' : 'Describe the issue (at least 10 characters)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(language == 'ar' ? 'إلغاء' : 'Cancel')),
+            FilledButton(
+              onPressed: () {
+                final description = descriptionController.text.trim();
+                if (description.length < 10) return;
+                Navigator.pop(dialogContext, {'reason': reason, 'description': description});
+              },
+              child: Text(language == 'ar' ? 'إرسال الاعتراض' : 'Submit claim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    descriptionController.dispose();
+    if (result == null || !mounted) return;
+    try {
+      await _client.from('buyer_protection_claims').insert({
+        'order_id': row['id'],
+        'buyer_id': _userId,
+        'seller_id': row['seller_id'],
+        'reason': result['reason'],
+        'description': result['description'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(language == 'ar' ? 'تم تسجيل الاعتراض وتعليق التسوية لحين مراجعته.' : 'Claim submitted. Seller settlement is on hold for review.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(language == 'ar' ? 'تعذر تسجيل الاعتراض: ' + error.toString() : 'Could not submit claim: ' + error.toString())),
+      );
     }
   }
 
@@ -304,8 +403,41 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     required String table,
     required String id,
     required String status,
+    bool buyerProtectionSelected = false,
   }) async {
     try {
+      if (table == 'product_orders' && status == 'accepted' && buyerProtectionSelected) {
+        final language = Localizations.localeOf(context).languageCode;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(language == 'ar' ? 'موافقة مطلوبة على حماية المشتري' : 'Buyer protection acknowledgement'),
+            content: Text(language == 'ar'
+                ? 'هذا الطلب مشمول بحماية المشتري. إذا وصل المنتج مخالفًا للصور أو الجودة أو لما تم الاتفاق عليه بينك وبين المشتري، يحق للمشتري تقديم اعتراض خلال 48 ساعة من تأكيد الاستلام. عند ثبوت المخالفة، يتم تعليق مستحقاتك وتتحمل أنت رسوم إرجاع المنتج أو الشحن المرتبط بإعادته. لا يتحمل المشتري هذه التكاليف.'
+                : language == 'fr'
+                    ? 'Cette commande est protégée. Si le produit diffère des photos, de la qualité ou de ce qui a été convenu, l’acheteur peut ouvrir une réclamation dans les 48 heures suivant la confirmation de réception. Si le manquement est confirmé, vos fonds restent bloqués et vous prenez en charge les frais de retour ou de réexpédition.'
+                    : 'This order is protected. If the item differs from its photos, quality, or what was agreed, the buyer may open a claim within 48 hours after confirming receipt. If the mismatch is upheld, your proceeds remain on hold and you bear the return or return-shipping costs.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(language == 'ar' ? 'رجوع' : 'Back'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(language == 'ar' ? 'أوافق وأقبل الطلب' : 'I agree and accept'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await MarketplaceTransactionService().acceptProtectedOrder(id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context)!.acceptedToast)),
+        );
+        await _refresh();
+        return;
+      }
       if (table == 'product_offers' && status == 'accepted') {
         await MarketplaceTransactionService().acceptOffer(id);
         if (!mounted) return;
@@ -699,9 +831,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final displayColor = ProductVariant(color: variantColor, size: variantSize, quantity: quantity).colorLabel(language);
         final variantSummary = variantColor == null && variantSize == null ? '' :
           '\n$displayColor${variantColor != null && variantSize != null ? ' / ' : ''}${variantSize ?? ''} • ${language == 'ar' ? 'العدد' : language == 'fr' ? 'Quantité' : 'Qty'}: $quantity';
-        final holdDeadline = row['hold_expires_at'];
+        final holdDeadline = row['payment_due_at'] ?? row['hold_expires_at'];
         final holdSummary = !isOffer && row['status'] == 'accepted' && holdDeadline is String
             ? '\n${language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until'}: ${_dateTime(holdDeadline)}'
+            : '';
+        final pickupSnapshot = row['pickup_address_snapshot'];
+        final pickupSummary = !isOffer && row['fulfillment_method'] == 'personal_pickup' && pickupSnapshot is Map
+            ? '\n${language == 'ar' ? 'عنوان الاستلام' : 'Pickup'}: ${pickupSnapshot['address'] ?? ''}'
             : '';
         final postponementSummary = !isOffer && row['postponement_requested_until'] is String
             ? '\n${language == 'ar' ? 'طلب التأجيل حتى' : language == 'fr' ? 'Demande jusqu’au' : 'Requested until'}: ${_dateTime(row['postponement_requested_until'])}'
@@ -716,7 +852,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               if (value == 'counter') {
                 _counterOffer(row);
               } else {
-                _updateStatus(table: table, id: row['id'] as String, status: value);
+                _updateStatus(table: table, id: row['id'] as String, status: value, buyerProtectionSelected: row['buyer_protection_selected'] == true);
               }
             },
             itemBuilder: (_) => [
@@ -780,7 +916,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid')
+            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' && row['checkout_payment_method'] != 'cash_on_delivery' && row['checkout_payment_method'] != 'offline')
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
@@ -794,6 +930,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               Text(language == 'ar' ? 'طلب التأجيل قيد المراجعة' : language == 'fr' ? 'Demande en attente' : 'Delay request pending'),
             TextButton(onPressed: () => _cancelAccepted(row, sellerSide: false), child: Text(AppStrings.of(context)!.cancelOrderLabel)),
           ]);
+        } else if (!isOffer && !isSeller && row['status'] == 'completed' &&
+            row['buyer_protection_selected'] == true &&
+            row['protection_status'] == 'active' &&
+            DateTime.tryParse(row['protection_expires_at']?.toString() ?? '')?.isAfter(DateTime.now()) == true) {
+          trailing = TextButton(
+            onPressed: () => _openProtectionClaim(row),
+            child: Text(language == 'ar' ? 'الإبلاغ عن مشكلة' : language == 'fr' ? 'Signaler un problème' : 'Report an issue'),
+          );
         } else if (!isOffer && !isSeller && row['status'] == 'delivered') {
           trailing = Column(
             mainAxisSize: MainAxisSize.min,
@@ -877,7 +1021,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                           padding: EdgeInsets.zero,
                         ),
                       ),
-                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary'),
+                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary$pickupSummary'),
                     ],
                   ),
                 ),

@@ -75,6 +75,8 @@ class MarketplaceTransactionService {
     required double deliveryLongitude,
     String? variantId,
     int quantity = 1,
+    bool buyerProtectionSelected = false,
+    String checkoutPaymentMethod = "card",
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
@@ -92,6 +94,8 @@ class MarketplaceTransactionService {
         'service_area_id': serviceAreaId, 'delivery_address': deliveryAddress,
         'delivery_landmark': deliveryLandmark, 'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
+        'buyer_protection_selected': buyerProtectionSelected,
+        'checkout_payment_method': checkoutPaymentMethod,
       },
       routingMessage: AppLocale.notifier.value.languageCode == 'ar'
           ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
@@ -186,6 +190,26 @@ class MarketplaceTransactionService {
     return Map<String, dynamic>.from(data);
   }
 
+  Future<String> createPersonalPickupOrder({
+    required String productId,
+    String? variantId,
+    int quantity = 1,
+  }) async {
+    await _requireUserId();
+    final result = await _client.rpc(
+      'create_personal_pickup_product_order',
+      params: {
+        'p_product_id': productId,
+        'p_variant_id': variantId,
+        'p_quantity': quantity,
+      },
+    );
+    if (result is! String || result.isEmpty) {
+      throw Exception('Personal pickup order could not be created');
+    }
+    return result;
+  }
+
   Future<void> createOffer({
     required String productId,
     required String sellerId,
@@ -249,6 +273,14 @@ class MarketplaceTransactionService {
           ? (data['error'] ?? data['error_code'] ?? 'Offer could not be accepted').toString()
           : 'Invalid offer-acceptance response');
     }
+  }
+
+  Future<void> acceptProtectedOrder(String orderId) async {
+    await _requireUserId();
+    await _client.rpc('accept_protected_product_order', params: {
+      'p_order_id': orderId,
+      'p_policy_version': 'buyer-protection-v1',
+    });
   }
 
   Future<void> counterOffer({
