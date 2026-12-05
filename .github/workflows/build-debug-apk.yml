@@ -34,6 +34,14 @@ jobs:
       - name: Generate Android platform files for this build
         run: flutter create --platforms=android --org com.kenza --project-name hub .
 
+      - name: Install Android SDK Platform 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platforms;android-36"
+          test -d "$ANDROID_HOME/platforms/android-36"
+
       - name: Set Android compile SDK required by AndroidX dependencies
         shell: bash
         run: |
@@ -51,13 +59,13 @@ jobs:
               stripped = line.strip()
               if stripped.startswith("compileSdk =") or stripped.startswith("compileSdkVersion "):
                   indent = line[:len(line) - len(line.lstrip())]
-                  replacement = "compileSdk = 35" if gradle.suffix == ".kts" or stripped.startswith("compileSdk =") else "compileSdkVersion 35"
+                  replacement = "compileSdk = 36" if gradle.suffix == ".kts" or stripped.startswith("compileSdk =") else "compileSdkVersion 36"
                   lines[index] = indent + replacement
                   matches.append(index)
           if len(matches) != 1:
               raise SystemExit(f"Expected one compileSdk declaration in {gradle}, found {len(matches)}.")
           gradle.write_text("\n".join(lines) + "\n")
-          print(f"Set {gradle} compileSdk to API 35 (AndroidX requires API 34 or later).")
+          print(f"Set {gradle} compileSdk to API 36 (required by current AndroidX/Flutter plugins).")
           PY
 
       - name: Configure Android internet permission, app identity, and OAuth callback
