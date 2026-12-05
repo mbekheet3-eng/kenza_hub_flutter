@@ -25,13 +25,13 @@ Deno.serve(async (req: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({error_code:"invalid_order_id"},400);
     const admin = createClient(url, service, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:order,error:orderError} = await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,buyer_protection_selected,shipping_fee_cents,payment_due_at")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,shipping_fee_cents,payment_due_at")
       .eq("id",orderId).maybeSingle();
     if (orderError || !order) return json({error_code:"order_not_found"},404);
     if (order.buyer_id !== auth.user.id) return json({error_code:"not_order_buyer"},403);
     if (order.status !== "accepted" || order.payment_status !== "unpaid") return json({error_code:"order_not_payable"},409);
     if (order.currency !== "EGP") return json({error_code:"unsupported_currency"},422);
-    if (order.fulfillment_method !== "kenza_shipping") return json({error_code:"online_payment_not_available_for_fulfillment"},409);
+    if (order.fulfillment_method !== "kenza_shipping" || order.checkout_payment_method === "cash_on_delivery") return json({error_code:"online_payment_not_available_for_fulfillment"},409);
     const paymentDueAt = order.payment_due_at ? Date.parse(order.payment_due_at) : NaN;
     if (!Number.isFinite(paymentDueAt) || Date.now() > paymentDueAt) return json({error_code:"payment_window_expired"},409);
     const price = Math.round(Number(order.agreed_price) * 100);
