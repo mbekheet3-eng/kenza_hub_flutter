@@ -16,7 +16,8 @@ Deno.serve(async(req:Request)=>{
  try{
   const b=await req.json(),area=b?.service_area_id,lat=b?.delivery_latitude,lon=b?.delivery_longitude,address=b?.delivery_address,product=b?.product_id,variant=b?.variant_id??null,quantity=b?.quantity??1;
   const protectionSelected=b?.buyer_protection_selected===true;
-  const paymentMethod=["card","wallet","instapay","cash_on_delivery"].includes(b?.checkout_payment_method)?b.checkout_payment_method:"card";
+  const paymentMethod=b?.checkout_payment_method;
+  if(!["card","wallet","instapay","cash_on_delivery"].includes(paymentMethod))return json({error:"Invalid checkout payment method"},400);
   if(typeof area!=="string"||typeof product!=="string"||typeof address!=="string"||address.trim().length<5||address.length>500||!valid(lat,lon)||!Number.isInteger(quantity)||quantity<1||quantity>99)return json({error:"Invalid order or delivery details"},400);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:inputs,error:areaError}=await admin.rpc("get_service_area_route_input",{p_service_area_id:area});
