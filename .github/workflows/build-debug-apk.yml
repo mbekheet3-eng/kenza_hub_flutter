@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/cart-paymob-checkout
+      - feature/checkout-ui-only
 
 permissions:
   contents: read
