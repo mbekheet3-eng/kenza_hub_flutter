@@ -130,7 +130,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -306,6 +306,36 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     required String status,
   }) async {
     try {
+      if (table == 'product_orders' && status == 'accepted' && buyerProtectionSelected) {
+        final language = Localizations.localeOf(context).languageCode;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(language == 'ar' ? 'موافقة مطلوبة على حماية المشتري' : 'Buyer protection acknowledgement'),
+            content: const Text(
+              'هذا الطلب مشمول بحماية المشتري. إذا وصل المنتج مخالفًا للصور أو الجودة أو لما تم الاتفاق عليه بينك وبين المشتري، يحق للمشتري تقديم اعتراض خلال 48 ساعة من تأكيد الاستلام. عند ثبوت المخالفة، يتم تعليق مستحقاتك وتتحمل أنت رسوم إرجاع المنتج أو الشحن المرتبط بإعادته. لا يتحمل المشتري هذه التكاليف.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(language == 'ar' ? 'رجوع' : 'Back'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(language == 'ar' ? 'أوافق وأقبل الطلب' : 'I agree and accept'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await MarketplaceTransactionService().acceptProtectedOrder(id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context)!.acceptedToast)),
+        );
+        await _refresh();
+        return;
+      }
       if (table == 'product_offers' && status == 'accepted') {
         await MarketplaceTransactionService().acceptOffer(id);
         if (!mounted) return;
@@ -716,7 +746,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               if (value == 'counter') {
                 _counterOffer(row);
               } else {
-                _updateStatus(table: table, id: row['id'] as String, status: value);
+                _updateStatus(table: table, id: row['id'] as String, status: value, buyerProtectionSelected: row['buyer_protection_selected'] == true);
               }
             },
             itemBuilder: (_) => [
