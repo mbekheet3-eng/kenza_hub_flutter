@@ -27,6 +27,18 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+  database-migration:
+    name: Parse provider-neutral migration SQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install pglast
+      - name: Parse candidate migration
+        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261205020000_provider_neutral_checkout_lifecycle.sql').read()); print('SQL syntax parsed')"
+
   edge-functions:
     name: Validate Supabase Edge Functions
     runs-on: ubuntu-latest
