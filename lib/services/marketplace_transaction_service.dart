@@ -253,6 +253,14 @@ class MarketplaceTransactionService {
     }
   }
 
+  Future<void> acceptProtectedOrder(String orderId) async {
+    await _requireUserId();
+    await _client.rpc('accept_protected_product_order', params: {
+      'p_order_id': orderId,
+      'p_policy_version': 'buyer-protection-v1',
+    });
+  }
+
   Future<void> counterOffer({
     required String offerId,
     required double counterPrice,
