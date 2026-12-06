@@ -29,7 +29,7 @@ class _CartScreenState extends State<CartScreen> {
     final first = group.first;
     final product =
         await MarketplaceService().getProduct(first['product_id'] as String);
-    if (!mounted || product == null) return;
+    if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CheckoutScreen(
