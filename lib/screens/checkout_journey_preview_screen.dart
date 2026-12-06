@@ -24,7 +24,9 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false;
   final coupon = TextEditingController(), phone = TextEditingController(), claimDetails = TextEditingController();
   Timer? timer;
+  Timer? protectionTimer;
   int seconds = 86400;
+  int protectionSeconds = 172800;
   double get items => widget.productPrice * (bundle ? 2 : 1);
   double get bundleDiscount => bundle ? 50 : 0; // Example value shown in the supplied PDF.
   double get couponDiscount => 0; // Coupon value is seller-configured; the PDF does not specify a rate.
@@ -34,20 +36,35 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   double get total => items - bundleDiscount - couponDiscount + shipping + protectionFee;
   double get sellerNet => items - bundleDiscount - couponDiscount;
   String money(double n) => n.toStringAsFixed(0) + ' ج';
-  String get countdown {
-    final h = (seconds ~/ 3600).toString().padLeft(2, '0');
-    final m = ((seconds % 3600) ~/ 60).toString().padLeft(2, '0');
-    final s = (seconds % 60).toString().padLeft(2, '0');
+  String formatCountdown(int value) {
+    final h = (value ~/ 3600).toString().padLeft(2, '0');
+    final m = ((value % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (value % 60).toString().padLeft(2, '0');
     return '$h:$m:$s';
   }
+  String get countdown => formatCountdown(seconds);
+  String get protectionCountdown => formatCountdown(protectionSeconds);
   @override
-  void dispose() { timer?.cancel(); coupon.dispose(); phone.dispose(); claimDetails.dispose(); super.dispose(); }
+  void dispose() { timer?.cancel(); protectionTimer?.cancel(); coupon.dispose(); phone.dispose(); claimDetails.dispose(); super.dispose(); }
   void go(_Stage s) => setState(() => stage = s);
   void startWindow() {
     seconds = 86400; timer?.cancel();
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       if (seconds <= 0) { t.cancel(); setState(() {}); } else { setState(() => seconds--); }
+    });
+  }
+  void startProtectionWindow() {
+    protectionSeconds = 172800;
+    protectionTimer?.cancel();
+    protectionTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (protectionSeconds <= 0) {
+        t.cancel();
+        setState(() => protectionSeconds = 0);
+      } else {
+        setState(() => protectionSeconds--);
+      }
     });
   }
   Widget price(String label, double value, {bool bold = false, Color? color}) => Padding(
@@ -213,12 +230,27 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
 
   Widget receipt() => ListView(padding: const EdgeInsets.all(16), children: [
     card(_l10n.checkoutConfirmReceiptTitle, Text(_l10n.checkoutConfirmReceiptBody)),
-    primary(_l10n.checkoutConfirmAndComplete, () => go(protected ? _Stage.protection : _Stage.done)),
+    primary(_l10n.checkoutConfirmAndComplete, () {
+      if (protected) {
+        startProtectionWindow();
+        go(_Stage.protection);
+      } else {
+        go(_Stage.done);
+      }
+    }),
     SizedBox(height: 8), secondary(_l10n.checkoutNotReceivedOrDiffers, () => go(_Stage.claim))]);
   Widget protectionStage() => ListView(padding: const EdgeInsets.all(16), children: [
-    card(_l10n.checkoutProtectionStarted, Text(_l10n.checkoutProtectionStartedBody), icon: Icons.shield_outlined),
-    primary(_l10n.checkoutSubmitClaim, () => go(_Stage.claim)), SizedBox(height: 8),
-    secondary(_l10n.checkoutNoClaimComplete, () => go(_Stage.done))]);
+    card(_l10n.checkoutProtectionStarted, Column(children: [
+      Text(_l10n.checkoutProtectionStartedBody),
+      const SizedBox(height: 12),
+      Text(protectionCountdown, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: red)),
+      Text(protectionSeconds > 0
+          ? 'الوقت المتبقي لتقديم اعتراض'
+          : 'انتهت مهلة حماية المشتري'),
+    ]), icon: Icons.shield_outlined),
+    if (protectionSeconds > 0) primary(_l10n.checkoutSubmitClaim, () => go(_Stage.claim)),
+    SizedBox(height: 8),
+    secondary(_l10n.checkoutNoClaimComplete, () { protectionTimer?.cancel(); go(_Stage.done); })]);
   Widget claim() => ListView(padding: const EdgeInsets.all(16), children: [
     card(_l10n.checkoutSubmitClaimTitle, Column(children: [
       DropdownButtonFormField<String>(value: claimReason, decoration: InputDecoration(labelText: _l10n.checkoutClaimReason, border: OutlineInputBorder()),
