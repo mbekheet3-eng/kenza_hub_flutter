@@ -21,7 +21,7 @@ import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'delivery_address_screen.dart';
 import 'cart_screen.dart';
-import 'checkout_screen.dart';
+import 'checkout_journey_preview_screen.dart';
 import '../services/cart_service.dart';
 import 'seller_profile_screen.dart';
 
@@ -320,10 +320,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (!await _ensureLogin() || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CheckoutScreen(
-          product: product,
-          variantId: variantId,
-          quantity: quantity,
+        builder: (_) => CheckoutJourneyPreviewScreen(
+          productTitle: product.title,
+          productPrice: product.price * quantity,
         ),
       ),
     );
