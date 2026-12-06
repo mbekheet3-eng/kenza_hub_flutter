@@ -1090,5 +1090,47 @@
   "checkoutWalletNumber": "Numéro du portefeuille",
   "checkoutWebhookTruthNote": "La vraie confirmation du paiement vient uniquement de la notification officielle de la passerelle, pas de la page de retour vers l'application.",
   "checkoutYourNetPayout": "Votre versement net",
-  "checkoutZeroCommission": "Zéro commission de vente de Kanza."
+  "checkoutZeroCommission": "Zéro commission de vente de Kanza.",
+  "@checkoutClaimRecordedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutCodAmountDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutConfirmOrder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutPayNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutShippingTo": {
+    "placeholders": {
+      "governorate": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutTotalToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }
