@@ -1090,5 +1090,47 @@
   "checkoutWalletNumber": "رقم المحفظة",
   "checkoutWebhookTruthNote": "تأكيد الدفع الحقيقي يكون من إشعار بوابة الدفع الرسمي فقط، وليس من صفحة الرجوع إلى التطبيق.",
   "checkoutYourNetPayout": "صافي مستحقاتك",
-  "checkoutZeroCommission": "صفر عمولة بيع من كنزا."
+  "checkoutZeroCommission": "صفر عمولة بيع من كنزا.",
+  "@checkoutClaimRecordedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutCodAmountDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutConfirmOrder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutPayNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutShippingTo": {
+    "placeholders": {
+      "governorate": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutTotalToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }
