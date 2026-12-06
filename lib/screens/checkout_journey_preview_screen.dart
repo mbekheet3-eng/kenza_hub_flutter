@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 
@@ -22,7 +21,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   late String claimReason;
   @override
   void didChangeDependencies() { super.didChangeDependencies(); claimReason = _l10n.checkoutClaimDiffersFromPhotos; }
-  bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false, saveCard = true;
+  bool bundle = false, couponApplied = false, protection = false, failed = false, handedOver = false;
   final coupon = TextEditingController(), phone = TextEditingController(), claimDetails = TextEditingController();
   Timer? timer;
   int seconds = 86400;
@@ -156,11 +155,19 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
         if (payment == 'card') ...[
           const Icon(Icons.verified_user_outlined, size: 42, color: navy),
           Text(_l10n.checkoutHostedGatewayNote, textAlign: TextAlign.center),
-          SizedBox(height: 12), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardNumber, border: OutlineInputBorder()), keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [_CardNumberFormatter()]),
-          SizedBox(height: 8), TextField(decoration: InputDecoration(labelText: _l10n.checkoutCardHolder, border: OutlineInputBorder())),
-          const SizedBox(height: 8), Row(children: [Expanded(child: TextField(decoration: InputDecoration(labelText: 'MM/YY', border: OutlineInputBorder()), keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [_ExpiryFormatter()])),
-            SizedBox(width: 8), Expanded(child: TextField(decoration: InputDecoration(labelText: 'CVV', border: OutlineInputBorder()), obscureText: true, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)]))]),
-          CheckboxListTile(value: saveCard, onChanged: (v) => setState(() => saveCard = v ?? false), title: Text(_l10n.checkoutSaveCard)),
+          const SizedBox(height: 12),
+          const Icon(Icons.open_in_new_rounded, size: 42, color: navy),
+          Text(
+            'سيتم إدخال بيانات البطاقة بأمان داخل صفحة بوابة الدفع المستضافة. لن تُطلب بيانات البطاقة داخل تطبيق كنزة.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'هذه معاينة للواجهة فقط؛ لا توجد عملية دفع فعلية أو اتصال ببوابة دفع حاليًا.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: Colors.black54),
+          ),
         ] else ...[
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(
             labelText: payment == 'wallet' ? _l10n.checkoutWalletNumber : _l10n.checkoutInstapayPhone,
@@ -238,31 +245,4 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
         leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () {
           if (stage == _Stage.checkout) Navigator.pop(context); else if (stage == _Stage.payment) go(_Stage.due); else go(_Stage.checkout); })),
       body: SafeArea(child: pageBody())));
-}
-
-// Groups card digits in fours: 4174 4800 3896 7044.
-class _CardNumberFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final limited = digits.length > 19 ? digits.substring(0, 19) : digits;
-    final buffer = StringBuffer();
-    for (var i = 0; i < limited.length; i++) {
-      if (i > 0 && i % 4 == 0) buffer.write(' ');
-      buffer.write(limited[i]);
-    }
-    final text = buffer.toString();
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-  }
-}
-
-// Formats expiry as MM/YY with the slash inserted automatically.
-class _ExpiryFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final limited = digits.length > 4 ? digits.substring(0, 4) : digits;
-    final text = limited.length <= 2 ? limited : '${limited.substring(0, 2)}/${limited.substring(2)}';
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-  }
 }
