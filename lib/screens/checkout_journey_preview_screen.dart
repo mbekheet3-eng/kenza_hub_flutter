@@ -146,7 +146,14 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     card(_l10n.checkoutOrderSummary, Column(children: [price(_l10n.checkoutProductsValue, items), if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount),
       if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount), if (protectionFee > 0) price(_l10n.checkoutProtectionShort, protectionFee),
       price(_l10n.checkoutShipping, shipping), Divider(), price(_l10n.checkoutAmountDue, total, bold: true)])),
-    primary(_l10n.checkoutPayNow(money(total)), () => go(_Stage.payment)),
+    primary(_l10n.checkoutPayNow(money(total)), () {
+      if (seconds <= 0) {
+        timer?.cancel();
+        go(_Stage.rejected);
+        return;
+      }
+      go(_Stage.payment);
+    }),
     SizedBox(height: 8), secondary(_l10n.checkoutCancelOrder, () { timer?.cancel(); go(_Stage.rejected); })]);
 
   Widget paymentEntry() => ListView(padding: const EdgeInsets.all(16), children: [
