@@ -20,6 +20,7 @@ import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'delivery_address_screen.dart';
+import 'checkout_journey_preview_screen.dart';
 import 'seller_profile_screen.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -286,10 +287,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
-    if (!await _ensureLogin()) return;
-    if (!mounted) return;
+    if (!await _ensureLogin() || !mounted) return;
 
-    // Check the buyer's pending offer before showing purchase confirmation.
+    // Keep the existing pending-offer safeguard before opening the local preview.
     try {
       final hasPendingOffer =
           await _transactionService.hasPendingOffer(product.id);
@@ -300,7 +300,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
             : language == 'fr'
                 ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut avant de passer une commande.'
-                : 'You already have a pending offer for this product. Check its status before placing an order.';
+                : 'You already have a pending offer for this product. Check its status before placing a new purchase request.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message)),
         );
@@ -320,52 +320,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
-    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
-    );
-    if (delivery == null || !mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.confirmPurchaseTitle),
-        content: Text(_l10n.purchaseConfirmMessage),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
-        ],
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CheckoutJourneyPreviewScreen(
+          productTitle: product.title,
+          productPrice: product.price * quantity,
+        ),
       ),
     );
-    if (confirmed != true) return;
-    try {
-      await _transactionService.createOrder(
-        productId: product.id,
-        sellerId: product.ownerId,
-        price: product.price,
-        serviceAreaId: delivery['service_area_id'] as String,
-        deliveryAddress: delivery['address'] as String,
-        deliveryLandmark: delivery['landmark'] as String?,
-        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
-        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
-        variantId: variantId,
-        quantity: quantity,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_l10n.orderSentWaiting)),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        final language = Localizations.localeOf(context).languageCode;
-        final message = error.toString().contains('out_of_stock')
-            ? (language == 'ar' ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.' : language == 'fr' ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.' : 'The selected quantity is no longer available. Choose another option.')
-            : '${_l10n.orderSendFailed}: $error';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      }
-    }
   }
-
 
   Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
     final rows = await Supabase.instance.client.from('seller_bundle_tiers')
