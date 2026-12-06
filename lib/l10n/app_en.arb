@@ -1146,5 +1146,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "checkoutActiveOrderExists": "You already have an active purchase request for this product. Follow it from your orders."
 }

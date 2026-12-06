@@ -74,8 +74,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (mounted) setState(() => _orderId = orderId);
     } catch (e) {
       if (mounted) {
+        final raw = e.toString();
+        final message = raw.contains('active purchase request')
+            ? _l10n.checkoutActiveOrderExists
+            : raw.replaceFirst('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(message)),
         );
       }
     } finally {
