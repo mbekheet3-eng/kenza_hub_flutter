@@ -30,7 +30,13 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
   double get items => widget.productPrice * (bundle ? 2 : 1);
   double get bundleDiscount => bundle ? 50 : 0; // Example value shown in the supplied PDF.
   double get couponDiscount => 0; // Coupon value is seller-configured; the PDF does not specify a rate.
-  double get shipping => fulfilment == 'delivery' ? 60 : 0; // Example shipping value shown in the supplied screen.
+  // Intentionally empty until governorate rates are configured from admin settings.
+  static const Map<String, double> shippingRates = <String, double>{};
+  bool get shippingConfigured => fulfilment != 'delivery' || shippingRates.containsKey(governorate);
+  double get shipping => fulfilment == 'delivery' ? (shippingRates[governorate] ?? 0) : 0;
+  String get amountWithShipping => shippingConfigured
+      ? money(total)
+      : '${money(total)} + الشحن يحدد لاحقًا';
   bool get protected => fulfilment == 'delivery' && payment != 'cod' && protection;
   double get protectionFee => protected ? (items - bundleDiscount - couponDiscount) * .08 : 0;
   double get total => items - bundleDiscount - couponDiscount + shipping + protectionFee;
@@ -135,19 +141,23 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
       if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount, color: red),
       if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount, color: red),
       if (protectionFee > 0) price(_l10n.checkoutProtectionFee, protectionFee),
-      if (shipping > 0) price(_l10n.checkoutShippingTo(governorate), shipping), Divider(), price(_l10n.checkoutTotal, total, bold: true)])),
+      if (fulfilment == 'delivery' && shippingConfigured) price(_l10n.checkoutShippingTo(governorate), shipping),
+      if (fulfilment == 'delivery' && !shippingConfigured) const Align(alignment: AlignmentDirectional.centerStart, child: Text('سعر الشحن لهذه المحافظة سيُحدد لاحقًا من إعدادات كنزا.', style: TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600))),
+      Divider(), price(shippingConfigured ? _l10n.checkoutTotal : 'إجمالي المنتجات والرسوم قبل الشحن', total, bold: true)])), 
     card(_l10n.checkoutImportantInfo, Text(fulfilment == 'pickup' ? _l10n.checkoutPickupNoProtectionNote
       : payment == 'cod' ? _l10n.checkoutCodNote
       : protection ? _l10n.checkoutHeldNote
       : _l10n.checkoutProtectionOptionalNote)),
-    primary(_l10n.checkoutConfirmOrder(money(total)), () => go(_Stage.seller)),
+    primary(_l10n.checkoutConfirmOrder(amountWithShipping), () => go(_Stage.seller)),
     SizedBox(height: 8), Text(_l10n.checkoutPreviewOnlyNote, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))]);
 
   Widget seller() => ListView(padding: const EdgeInsets.all(16), children: [
     card(_l10n.checkoutNewPurchaseRequest, Column(children: [productRow(widget.productTitle, widget.productPrice),
       if (bundle) productRow(_l10n.checkoutAnotherProductSameSeller, widget.productPrice), Divider(), price(_l10n.checkoutProductsValue, items),
       if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscountOnYou, -bundleDiscount),
-      if (couponDiscount > 0) price(_l10n.checkoutCouponOnYou, -couponDiscount), price(_l10n.checkoutShippingOnBuyer, shipping),
+      if (couponDiscount > 0) price(_l10n.checkoutCouponOnYou, -couponDiscount),
+      if (shippingConfigured) price(_l10n.checkoutShippingOnBuyer, shipping)
+      else const Align(alignment: AlignmentDirectional.centerStart, child: Text('سعر الشحن سيُحدد لاحقًا من إعدادات كنزا.', style: TextStyle(color: Colors.deepOrange))),
       if (protectionFee > 0) price(_l10n.checkoutProtectionOnBuyer, protectionFee), Divider(),
       price(_l10n.checkoutYourNetPayout, sellerNet, bold: true, color: Colors.green),
       Text(_l10n.checkoutZeroCommission, style: TextStyle(color: Colors.green))])),
@@ -162,8 +172,10 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
     card(_l10n.checkoutTimeLeftToPay, Column(children: [Text(countdown, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: red)), Text(_l10n.checkoutReservationEnds)])),
     card(_l10n.checkoutOrderSummary, Column(children: [price(_l10n.checkoutProductsValue, items), if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount),
       if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount), if (protectionFee > 0) price(_l10n.checkoutProtectionShort, protectionFee),
-      price(_l10n.checkoutShipping, shipping), Divider(), price(_l10n.checkoutAmountDue, total, bold: true)])),
-    primary(_l10n.checkoutPayNow(money(total)), () {
+      if (shippingConfigured) price(_l10n.checkoutShipping, shipping)
+      else const Align(alignment: AlignmentDirectional.centerStart, child: Text('سعر الشحن سيُحدد لاحقًا من إعدادات كنزا.', style: TextStyle(color: Colors.deepOrange))),
+      Divider(), price(shippingConfigured ? _l10n.checkoutAmountDue : 'المطلوب قبل إضافة الشحن', total, bold: true)])),
+    primary(_l10n.checkoutPayNow(amountWithShipping), () {
       if (seconds <= 0) {
         timer?.cancel();
         go(_Stage.rejected);
@@ -175,7 +187,7 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
 
   Widget paymentEntry() => ListView(padding: const EdgeInsets.all(16), children: [
     card(payment == 'card' ? _l10n.checkoutPayByCard : payment == 'wallet' ? _l10n.checkoutPayByWallet : _l10n.checkoutPayByInstapay,
-      Column(children: [Text(_l10n.checkoutTotalToPay(money(total)), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
+      Column(children: [Text(_l10n.checkoutTotalToPay(amountWithShipping), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
         if (payment == 'card') ...[
           const Icon(Icons.verified_user_outlined, size: 42, color: navy),
           Text(_l10n.checkoutHostedGatewayNote, textAlign: TextAlign.center),
@@ -221,9 +233,9 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
 
   Widget fulfilmentStage() => ListView(padding: const EdgeInsets.all(16), children: [
     card(_l10n.checkoutPrepareDeliverTitle, Text(fulfilment == 'pickup' ? _l10n.checkoutSellerPreparesPickup
-      : payment == 'cod' ? _l10n.checkoutCodAmountDue(money(total))
+      : payment == 'cod' ? _l10n.checkoutCodAmountDue(amountWithShipping)
       : _l10n.checkoutSellerShipsBody)),
-    if (payment == 'cod') card(_l10n.checkoutCashOnDeliveryAmount, price(_l10n.checkoutAmountDueFromBuyer, total, bold: true)),
+    if (payment == 'cod') card(_l10n.checkoutCashOnDeliveryAmount, Text('المبلغ قبل الشحن: ${money(total)}\n${shippingConfigured ? 'الشحن: ${money(shipping)}' : 'سعر الشحن سيُحدد لاحقًا من إعدادات كنزا.'}\nالإجمالي: $amountWithShipping', style: const TextStyle(fontWeight: FontWeight.w700))),
     primary(fulfilment == 'pickup' ? _l10n.checkoutSellerReadyForPickup : _l10n.checkoutSellerHandedOver, () => setState(() => handedOver = true)),
     if (handedOver) ...[SizedBox(height: 8), card(_l10n.checkoutOrderStatusUpdated, Text(_l10n.checkoutHandoverRecordedPreview)),
       primary(_l10n.checkoutBuyerConfirmReceipt, () => go(_Stage.receipt))]]);
