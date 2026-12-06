@@ -710,28 +710,32 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         if (isBundle) {
           trailing = null;
         } else if (isSeller && pending) {
-          trailing = PopupMenuButton<String>(
-            tooltip: AppStrings.of(context)!.actionTooltipLabel,
-            onSelected: (value) {
-              if (value == 'counter') {
-                _counterOffer(row);
-              } else {
-                _updateStatus(table: table, id: row['id'] as String, status: value);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'accepted',
+          // Accept/reject stay visible on the order itself, never hidden
+          // behind a dots menu.
+          trailing = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFC62828)),
+                onPressed: () => _updateStatus(
+                    table: table, id: row['id'] as String, status: 'accepted'),
                 child: Text(AppStrings.of(context)!.acceptLabel),
               ),
-              PopupMenuItem(
-                value: 'rejected',
+              TextButton(
+                onPressed: () => _updateStatus(
+                    table: table, id: row['id'] as String, status: 'rejected'),
                 child: Text(AppStrings.of(context)!.rejectLabel),
               ),
               if (isOffer)
-                PopupMenuItem(
-                  value: 'counter',
-                  child: Text(language == 'ar' ? 'عرض مضاد' : language == 'fr' ? 'Contre-offre' : 'Counteroffer'),
+                TextButton(
+                  onPressed: () => _counterOffer(row),
+                  child: Text(language == 'ar'
+                      ? 'عرض مضاد'
+                      : language == 'fr'
+                          ? 'Contre-offre'
+                          : 'Counteroffer'),
                 ),
             ],
           );
