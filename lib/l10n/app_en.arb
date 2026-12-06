@@ -1090,5 +1090,47 @@
   "checkoutWalletNumber": "Wallet number",
   "checkoutWebhookTruthNote": "Real payment confirmation comes only from the official gateway notification, not from the return page to the app.",
   "checkoutYourNetPayout": "Your net payout",
-  "checkoutZeroCommission": "Zero selling commission from Kanza."
+  "checkoutZeroCommission": "Zero selling commission from Kanza.",
+  "@checkoutClaimRecordedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutCodAmountDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutConfirmOrder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutPayNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutShippingTo": {
+    "placeholders": {
+      "governorate": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkoutTotalToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }
