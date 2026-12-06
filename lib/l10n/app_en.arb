@@ -114,8 +114,8 @@
   "confirmHideProduct": "Are you sure you want to hide this product from the marketplace?",
   "hide": "Hide",
   "notificationsTooltip": "Notifications",
-  "cartTitle": "Cart",
-  "cartEmpty": "Your cart is empty",
+  "cartTitle": "Shopping cart",
+  "cartEmpty": "Your cart is empty. Add products you want to buy and they stay saved here.",
   "searchProducts": "Browse products",
   "singleItem": "1 item",
   "subtotal": "Subtotal",
@@ -1147,5 +1147,7 @@
       }
     }
   },
-  "checkoutActiveOrderExists": "You already have an active purchase request for this product. Follow it from your orders."
+  "checkoutActiveOrderExists": "You already have an active purchase request for this product. Follow it from your orders.",
+  "cartCheckoutSeller": "Buy from this seller",
+  "addedToCart": "Added to cart"
 }

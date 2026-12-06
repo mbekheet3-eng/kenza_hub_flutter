@@ -115,7 +115,7 @@
   "hide": "Masquer",
   "notificationsTooltip": "Notifications",
   "cartTitle": "Panier",
-  "cartEmpty": "Votre panier est vide",
+  "cartEmpty": "Votre panier est vide. Ajoutez des produits et ils resteront enregistrés ici.",
   "searchProducts": "Parcourir les produits",
   "singleItem": "1 article",
   "subtotal": "Sous-total",
@@ -1147,5 +1147,7 @@
       }
     }
   },
-  "checkoutActiveOrderExists": "Vous avez déjà une demande d’achat active pour ce produit. Suivez-la depuis vos commandes."
+  "checkoutActiveOrderExists": "Vous avez déjà une demande d’achat active pour ce produit. Suivez-la depuis vos commandes.",
+  "cartCheckoutSeller": "Acheter chez ce vendeur",
+  "addedToCart": "Ajouté au panier"
 }

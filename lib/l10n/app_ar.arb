@@ -114,8 +114,8 @@
   "confirmHideProduct": "هل أنت متأكد من إخفاء هذا المنتج من العرض؟",
   "hide": "إخفاء",
   "notificationsTooltip": "الإشعارات",
-  "cartTitle": "السلة",
-  "cartEmpty": "السلة فارغة",
+  "cartTitle": "سلة الشراء",
+  "cartEmpty": "سلتك فاضية. ضيف منتجات عايز تشتريها وهتفضل محفوظة هنا.",
   "searchProducts": "البحث عن منتجات",
   "singleItem": "قطعة واحدة",
   "subtotal": "المجموع الفرعي",
@@ -175,7 +175,7 @@
   "ownProductCannotBuy": "لا يمكنك شراء منتج قمت بعرضه بنفسك",
   "proSellerCartOnly": "السلة متاحة حاليًا لمنتجات البائع المحترف فقط.",
   "productDetailsTitle": "تفاصيل المنتج",
-  "addToCart": "إضافة إلى السلة",
+  "addToCart": "أضف للسلة",
   "buyNow": "اشتري الآن",
   "description": "الوصف",
   "details": "التفاصيل",
@@ -1147,5 +1147,7 @@
       }
     }
   },
-  "checkoutActiveOrderExists": "عندك طلب شراء قائم على المنتج ده بالفعل. تابعه من طلباتك."
+  "checkoutActiveOrderExists": "عندك طلب شراء قائم على المنتج ده بالفعل. تابعه من طلباتك.",
+  "cartCheckoutSeller": "شراء من البائع ده",
+  "addedToCart": "اتضاف للسلة"
 }
