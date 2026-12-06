@@ -127,8 +127,6 @@ class _CheckoutJourneyPreviewScreenState extends State<CheckoutJourneyPreviewScr
       method('wallet', Icons.account_balance_wallet_outlined, _l10n.checkoutWallet), method('cod', Icons.payments_outlined, _l10n.checkoutCod)])),
     if (fulfilment == 'pickup') card(_l10n.checkoutCompletionMethod, Text(_l10n.checkoutDirectNoProtection)),
     card(_l10n.checkoutOrderSummary, Column(children: [price(_l10n.checkoutProductsPrice, items),
-      if (bundleDiscount > 0) price(_l10n.checkoutBundleDiscount, -bundleDiscount, color: red),
-      if (couponDiscount > 0) price(_l10n.checkoutCouponDiscount, -couponDiscount, color: red),
       if (protectionFee > 0) price(_l10n.checkoutProtectionFee, protectionFee),
       if (fulfilment == 'delivery' && shippingConfigured) price(_l10n.checkoutShippingTo(governorate), shipping),
       if (fulfilment == 'delivery' && !shippingConfigured) const Align(alignment: AlignmentDirectional.centerStart, child: Text('سعر الشحن لهذه المحافظة سيُحدد لاحقًا من إعدادات كنزا.', style: TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600))),
