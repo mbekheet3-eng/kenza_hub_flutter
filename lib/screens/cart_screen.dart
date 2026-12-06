@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
+import '../models/product.dart';
 import '../services/cart_service.dart';
 import '../services/marketplace_service.dart';
 import '../utils/price_format.dart';
@@ -24,18 +25,26 @@ class _CartScreenState extends State<CartScreen> {
   void _reload() => setState(() => _items = _cart.items());
 
   Future<void> _checkoutGroup(List<Map<String, dynamic>> group) async {
-    // Single product: real checkout. Multiple from same seller: bundle
-    // checkout is the next step; start with the first product for now.
-    final first = group.first;
-    final product =
-        await MarketplaceService().getProduct(first['product_id'] as String);
-    if (!mounted) return;
+    // One product: single order. Several from the same seller: bundle
+    // order with the seller's discount tiers applied server-side.
+    final lines = <({Product product, String? variantId, int quantity})>[];
+    for (final item in group) {
+      final product =
+          await MarketplaceService().getProduct(item['product_id'] as String);
+      lines.add((
+        product: product,
+        variantId: item['variant_id'] as String?,
+        quantity: (item['quantity'] as num?)?.toInt() ?? 1,
+      ));
+    }
+    if (!mounted || lines.isEmpty) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CheckoutScreen(
-          product: product,
-          variantId: first['variant_id'] as String?,
-          quantity: (first['quantity'] as num?)?.toInt() ?? 1,
+          product: lines.first.product,
+          variantId: lines.first.variantId,
+          quantity: lines.first.quantity,
+          bundleLines: lines.length >= 2 ? lines : null,
         ),
       ),
     );

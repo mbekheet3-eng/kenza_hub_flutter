@@ -17,11 +17,17 @@ class CheckoutScreen extends StatefulWidget {
     required this.product,
     this.variantId,
     this.quantity = 1,
+    this.bundleLines,
   });
 
   final Product product;
   final String? variantId;
   final int quantity;
+
+  /// Same-seller bundle lines from the cart. When set with 2+ lines the
+  /// order is created as a bundle order; discount tiers are derived
+  /// server-side by the seller's settings.
+  final List<({Product product, String? variantId, int quantity})>? bundleLines;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -38,7 +44,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _submitting = false;
   String? _orderId;
 
-  double get _itemsTotal => widget.product.price * widget.quantity;
+  bool get _isBundle => (widget.bundleLines?.length ?? 0) >= 2;
+  double get _itemsTotal => _isBundle
+      ? widget.bundleLines!
+          .fold(0, (sum, l) => sum + l.product.price * l.quantity)
+      : widget.product.price * widget.quantity;
   double get _shipping =>
       FeatureFlags.shippingFeeEgpPerShipment.toDouble();
   double get _protectionFee =>
@@ -59,6 +69,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
     setState(() => _submitting = true);
     try {
+      if (_isBundle) {
+        final result = await _service.createBundleOrder(
+          sellerId: widget.product.ownerId,
+          items: [
+            for (final l in widget.bundleLines!)
+              {
+                'product_id': l.product.id,
+                'variant_id': l.variantId,
+                'quantity': l.quantity,
+              }
+          ],
+          serviceAreaId: _delivery!['service_area_id'] as String,
+          deliveryAddress: _delivery!['address'] as String,
+          deliveryLatitude: (_delivery!['latitude'] as num).toDouble(),
+          deliveryLongitude: (_delivery!['longitude'] as num).toDouble(),
+        );
+        if (mounted) {
+          setState(() => _orderId =
+              (result['bundle_order_id'] ?? result['order_id'] ?? 'bundle')
+                  .toString());
+        }
+        return;
+      }
       final orderId = await _service.createOrder(
         productId: widget.product.id,
         sellerId: widget.product.ownerId,
@@ -150,7 +183,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _card(
           _l10n.checkoutProducts,
-          Row(children: [
+          _isBundle
+              ? Column(children: [
+                  for (final l in widget.bundleLines!)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.quantity > 1
+                          ? '${l.product.title} × ${l.quantity}'
+                          : l.product.title),
+                      trailing:
+                          Text(formatPrice(l.product.price * l.quantity)),
+                    ),
+                  Text(_l10n.checkoutBundleDiscountOnSeller,
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.black54)),
+                ])
+              : Row(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: product.imageUrls.isNotEmpty
