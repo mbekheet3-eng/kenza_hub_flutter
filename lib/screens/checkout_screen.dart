@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/product.dart';
+import '../config/feature_flags.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
 import 'delivery_address_screen.dart';
@@ -26,7 +27,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _transactions = MarketplaceTransactionService();
-  String _fulfillment = 'kenza_shipping';
+  String _fulfillment = FeatureFlags.paymentsEnabled ? 'kenza_shipping' : 'personal_pickup';
   String _paymentMethod = 'card';
   Map<String, dynamic>? _delivery;
   bool _protection = false;
@@ -41,6 +42,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   double get _shipping => _fulfillment == 'kenza_shipping' ? 70 : 0;
   double get _protectionFee =>
       _fulfillment == 'kenza_shipping' &&
+              FeatureFlags.buyerProtectionEnabled &&
+              FeatureFlags.buyerFeeEnabled &&
               _paymentMethod != 'cash_on_delivery' &&
               _protection
           ? _itemsTotal * 0.08
@@ -70,6 +73,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _submitting = true);
     try {
       late final String orderId;
+      if (_fulfillment == 'kenza_shipping' && !FeatureFlags.paymentsEnabled) {
+        throw Exception(_t(
+          'الشحن والدفع غير متاحين حاليًا.',
+          'Kenza shipping checkout is not enabled yet.',
+          'La livraison Kenza n’est pas encore activée.',
+        ));
+      }
       if (_fulfillment == 'personal_pickup') {
         orderId = await _transactions.createPersonalPickupOrder(
           productId: widget.product.id,
@@ -160,10 +170,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             contentPadding: EdgeInsets.zero,
             value: 'kenza_shipping',
             groupValue: _fulfillment,
-            onChanged: (value) => setState(() {
+            onChanged: FeatureFlags.paymentsEnabled ? (value) => setState(() {
               _fulfillment = value!;
               _paymentMethod = 'card';
-            }),
+            }) : null,
             title: Text(_t('شحن كنزة', 'Kenza shipping', 'Livraison Kenza')),
             subtitle: Text(_t('توصيل للعنوان مع متابعة الطلب', 'Delivery to your address with order tracking', 'Livraison à votre adresse avec suivi')),
           ),
@@ -222,7 +232,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               }),
               title: Text(_t('الدفع نقدًا عند الاستلام', 'Cash on delivery', 'Paiement à la livraison')),
             ),
-            if (_paymentMethod != 'cash_on_delivery')
+            if (FeatureFlags.buyerProtectionEnabled && FeatureFlags.buyerFeeEnabled && _paymentMethod != 'cash_on_delivery')
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _protection,
