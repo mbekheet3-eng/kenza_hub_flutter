@@ -409,7 +409,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     const SizedBox(height: 10),
                   ],
                   _checkoutPriceLine(labels[0], formatPrice(itemTotal)),
-                  if (fulfillment == 'kenza_shipping' && protectionSelected)
+                  if (fulfillment == 'kenza_shipping' && protectionSelected && paymentMethod != 'cash_on_delivery')
                     _checkoutPriceLine(labels[1], formatPrice(protectionFee)),
                   if (fulfillment == 'kenza_shipping')
                     _checkoutPriceLine(labels[2], formatPrice(shippingFee)),
@@ -417,7 +417,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   _checkoutPriceLine(labels[3], formatPrice(total), bold: true),
                   if (fulfillment == 'kenza_shipping') ...[
                     const SizedBox(height: 12),
-                    CheckboxListTile(
+                    if (paymentMethod != 'cash_on_delivery') CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: protectionSelected,
                       onChanged: (value) => setDialogState(() => protectionSelected = value ?? false),
@@ -436,7 +436,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       contentPadding: EdgeInsets.zero,
                       value: 'card',
                       groupValue: paymentMethod,
-                      onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                      onChanged: (value) => setDialogState(() {
+                        paymentMethod = value!;
+                        if (paymentMethod == 'cash_on_delivery') protectionSelected = false;
+                      }),
                       title: Text(language == 'ar' ? 'دفع إلكتروني – بطاقة أو محفظة حسب البوابة' : language == 'fr' ? 'En ligne – carte ou portefeuille selon le prestataire' : 'Online – card or wallet, subject to provider support'),
                     ),
                     RadioListTile<String>(
@@ -457,10 +460,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(language == 'ar'
-                          ? 'مهلة الدفع الإلكتروني ٢٤ ساعة بعد قبول البائع. رسوم الشحن التجريبية ٧٠ جنيهًا للشحنة. عند اختيار الحماية مع الدفع عند الاستلام، تُحصّل رسومها ضمن المبلغ النقدي.'
+                          ? 'مهلة الدفع الإلكتروني ٢٤ ساعة بعد قبول البائع. رسوم الشحن التجريبية ٧٠ جنيهًا للشحنة. رسوم الحماية لا تُضاف حاليًا للدفع عند الاستلام لحين اعتماد السياسة.'
                           : language == 'fr'
-                              ? 'Le paiement en ligne est dû dans les 24 heures suivant l’acceptation. Livraison pilote : 70 EGP par envoi. Avec la protection et le paiement à la livraison, les frais de protection sont collectés en espèces.'
-                              : 'Online payment is due within 24 hours after seller acceptance. Pilot shipping is EGP 70 per shipment. If protection is selected with cash on delivery, its fee is collected with the cash amount.',
+                              ? 'Le paiement en ligne est dû dans les 24 heures suivant l’acceptation. Livraison pilote : 70 EGP par envoi. Les frais de protection ne sont pas ajoutés au paiement à la livraison tant que la règle n’est pas approuvée.'
+                              : 'Online payment is due within 24 hours after seller acceptance. Pilot shipping is EGP 70 per shipment. Buyer protection is not added to cash-on-delivery orders until that policy is approved.',
                         style: Theme.of(dialogContext).textTheme.bodySmall),
                     ),
                 ],
