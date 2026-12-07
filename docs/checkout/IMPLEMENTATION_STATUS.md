@@ -7,10 +7,12 @@ Branch: `integration/checkout-real-main-20261207`
 Project: `kenza-hub-test` only. No LIVE resources were changed.
 
 - Applied `20261205020000_provider_neutral_checkout_lifecycle.sql`; Supabase recorded migration version `20261207215703`.
+- Applied `20261207230000_enforce_checkout_fulfillment_payment.sql`; Supabase recorded migration version `20261207220301`.
 - Verified the new checkout columns on `product_orders` and provider-neutral columns on `payments`.
 - Verified RLS is enabled on `product_orders`, `payments`, `payment_webhook_events`, `buyer_protection_claims`, and `seller_settlements`.
 - Deployed `create-delivery-order` v27, `paymob-checkout` v15, and `paymob-webhook` v12.
 - `create-delivery-order` defaults a missing payment method to card for compatibility with the existing app.
+- Added and verified database guards: online orders cannot be marked delivered before payment is confirmed, and COD orders cannot be completed before courier cash collection.
 - Cash-on-delivery orders cannot select buyer protection until the unresolved policy is approved.
 
 ## Flutter implementation in this branch
@@ -18,11 +20,13 @@ Project: `kenza-hub-test` only. No LIVE resources were changed.
 - Adds a real, scrollable `CheckoutScreen` and routes Product Details > Buy to it after login and pending-offer validation.
 - The screen submits a real order request through `MarketplaceTransactionService` and the TEST Edge Function/RPC; it is not an in-memory preview.
 - Adds personal pickup, Kenza shipping, optional 8% protection for online payment, and COD without protection.
-- Existing Orders & Offers screen reads real order/payment state and contains seller actions, payment initiation, and buyer protection claim entry.
+- Existing Orders & Offers screen reads real order/payment state and contains seller actions, payment initiation, buyer protection claim entry, a ticking 24-hour payment countdown, and fulfillment gates.
+- Only the deployed Paymob card TEST provider is currently exposed in the payment action; Kashier, wallet, and InstaPay are not presented as available.
 - Hosted card checkout remains provider-hosted; Kenza does not collect card details.
 
 ## Not complete / not yet verified end-to-end
 
+- SQL assertions passed on TEST for the two fulfillment guards, and existing order rows remained unchanged.
 - No authenticated device session was used to create a test order after deployment.
 - No Paymob Sandbox transaction or verified callback has been completed after this migration.
 - Kashier functions are included in source but have not been deployed to TEST; required TEST secrets were not inspected.
