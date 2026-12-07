@@ -6,8 +6,8 @@ Branch: `integration/checkout-real-main-20261207`
 
 Project: `kenza-hub-test` only. No LIVE resources were changed.
 
-- Applied `20261205020000_provider_neutral_checkout_lifecycle.sql`; Supabase recorded migration version `20261207215703`.
-- Applied `20261207230000_enforce_checkout_fulfillment_payment.sql`; Supabase recorded migration version `20261207220301`.
+- Applied `20261207215703_provider_neutral_checkout_lifecycle.sql`; Supabase recorded migration version `20261207215703`.
+- Applied `20261207220301_enforce_checkout_fulfillment_payment.sql`; Supabase recorded migration version `20261207220301`.
 - Verified the new checkout columns on `product_orders` and provider-neutral columns on `payments`.
 - Verified RLS is enabled on `product_orders`, `payments`, `payment_webhook_events`, `buyer_protection_claims`, and `seller_settlements`.
 - Deployed `create-delivery-order` v27, `paymob-checkout` v15, and `paymob-webhook` v12.
