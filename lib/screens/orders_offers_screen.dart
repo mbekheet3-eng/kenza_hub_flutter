@@ -928,13 +928,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           );
         } else if (!isOffer && isSeller && row['status'] == 'accepted') {
           final hasPostponement = row['postponement_requested_at'] != null;
+          final requiresOnlinePayment = row['fulfillment_method'] == 'kenza_shipping' &&
+              ['card', 'wallet', 'instapay'].contains(row['checkout_payment_method']);
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (hasPostponement) ...[
               TextButton(onPressed: () => _respondPostponement(row['id'] as String, true), child: Text(language == 'ar' ? 'موافقة على التأجيل' : language == 'fr' ? 'Accepter' : 'Approve delay')),
               TextButton(onPressed: () => _respondPostponement(row['id'] as String, false), child: Text(language == 'ar' ? 'رفض التأجيل' : language == 'fr' ? 'Refuser' : 'Decline delay')),
             ],
-            final requiresOnlinePayment = row['fulfillment_method'] == 'kenza_shipping' &&
-                ['card', 'wallet', 'instapay'].contains(row['checkout_payment_method']);
             if (!requiresOnlinePayment || row['payment_status'] == 'paid')
               TextButton(onPressed: () => _confirmOrderStatusChange(id: row['id'] as String, status: 'delivered'), child: Text(AppStrings.of(context)!.markDeliveredLabel))
             else
