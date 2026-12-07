@@ -272,7 +272,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       if (uri == null || uri.scheme != 'https' || !allowedHost) {
         throw Exception('invalid_checkout_url');
       }
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened) throw Exception('could_not_open_checkout');
     } catch (error) {
       if (!mounted) return;
