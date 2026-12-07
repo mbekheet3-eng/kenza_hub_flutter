@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/provider-neutral-checkout-journey
+      - integration/checkout-real-main-20261207
   pull_request:
     branches:
       - feature/cart-paymob-checkout
@@ -36,8 +37,10 @@ jobs:
         with:
           python-version: '3.x'
       - run: pip install pglast
-      - name: Parse candidate migration
-        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261205020000_provider_neutral_checkout_lifecycle.sql').read()); print('SQL syntax parsed')"
+      - name: Parse provider-neutral lifecycle migration
+        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261205020000_provider_neutral_checkout_lifecycle.sql').read()); print('Lifecycle migration SQL syntax parsed')"
+      - name: Parse fulfillment payment guard migration
+        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261207230000_enforce_checkout_fulfillment_payment.sql').read()); print('Fulfillment guard SQL syntax parsed')"
 
   edge-functions:
     name: Validate Supabase Edge Functions
@@ -55,3 +58,28 @@ jobs:
           deno check supabase/functions/kashier-checkout/index.ts
           deno check supabase/functions/kashier-webhook/index.ts
           deno check supabase/functions/create-delivery-order/index.ts
+
+  build-test-apk:
+    name: Build TEST APK
+    runs-on: ubuntu-latest
+    needs: [flutter]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Android TEST APK
+        run: >
+          flutter build apk --debug
+          --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4
+          --dart-define=KENZA_CHECKOUT_TEST_MODE=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kenza-checkout-test-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
