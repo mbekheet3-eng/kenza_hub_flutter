@@ -9,6 +9,7 @@ Project: `kenza-hub-test` only. No LIVE resources were changed.
 - Applied `20261207215703_provider_neutral_checkout_lifecycle.sql`; Supabase recorded migration version `20261207215703`.
 - Applied `20261207220301_enforce_checkout_fulfillment_payment.sql`; Supabase recorded migration version `20261207220301`.
 - Applied `20261207221014_secure_order_payment_summary.sql`; Supabase recorded migration version `20261207221014`.
+- Applied `20261207221014_secure_order_payment_summary.sql`; Supabase recorded migration version `20261207221014`.
 - Verified the new checkout columns on `product_orders` and provider-neutral columns on `payments`.
 - Verified RLS is enabled on `product_orders`, `payments`, `payment_webhook_events`, `buyer_protection_claims`, and `seller_settlements`.
 - Deployed `create-delivery-order` v27, `paymob-checkout` v15, and `paymob-webhook` v12.
@@ -29,6 +30,7 @@ Project: `kenza-hub-test` only. No LIVE resources were changed.
 
 - SQL assertions passed on TEST for the two fulfillment guards, and existing order rows remained unchanged.
 - Removed the critical SECURITY DEFINER payment-summary view warning by switching to a SECURITY INVOKER view with participant-only RLS and column-level grants. Buyer/unrelated-user access assertions passed; provider transaction IDs remain unreadable to authenticated clients.
+- Supabase's critical security issue count is now zero. Existing warnings remain: leaked-password protection is disabled, and several pre-existing SECURITY DEFINER RPCs are executable by authenticated/anon roles. Those broader auth/RPC warnings were not changed in this checkout task.
 - No authenticated device session was used to create a test order after deployment.
 - No Paymob Sandbox transaction or verified callback has been completed after this migration.
 - Kashier functions are included in source but have not been deployed to TEST; required TEST secrets were not inspected.
@@ -45,3 +47,5 @@ Project: `kenza-hub-test` only. No LIVE resources were changed.
 - Source branch `feature/provider-neutral-checkout-journey` passed Flutter analyze, Flutter tests, Deno checks, and SQL syntax parsing in GitHub Actions runs #11 and #12 on commit `07b1808`.
 - The new full-screen checkout and its Product Details routing were added after those runs. This main-based integration PR must pass its own CI before it is considered verified.
 - No LIVE deployment and no merge to `main` have been performed.
+
+- The PR workflow also builds a TEST-only debug APK with the TEST Supabase URL/key and `KENZA_CHECKOUT_TEST_MODE=true`; the artifact is published by GitHub Actions when that job succeeds.
