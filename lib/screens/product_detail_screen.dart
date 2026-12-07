@@ -20,7 +20,25 @@ import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'delivery_address_screen.dart';
+import 'checkout_screen.dart';
 import 'seller_profile_screen.dart';
+
+Widget _checkoutPriceLine(String label, String value, {bool bold = false}) {
+  final style = bold
+      ? const TextStyle(fontWeight: FontWeight.bold)
+      : null;
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: 12),
+        Text(value, style: style),
+      ],
+    ),
+  );
+}
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, required this.productId});
@@ -286,24 +304,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
-    if (!await _ensureLogin()) return;
-    if (!mounted) return;
+    if (!await _ensureLogin() || !mounted) return;
 
-    // Check the buyer's pending offer before showing purchase confirmation.
     try {
-      final hasPendingOffer =
-          await _transactionService.hasPendingOffer(product.id);
+      final hasPendingOffer = await _transactionService.hasPendingOffer(product.id);
       if (!mounted) return;
       if (hasPendingOffer) {
         final language = Localizations.localeOf(context).languageCode;
         final message = language == 'ar'
             ? 'عندك عرض قائم على المنتج ده. تابع حالة العرض قبل إرسال طلب شراء جديد.'
             : language == 'fr'
-                ? 'Vous avez déjà une offre en attente pour ce produit. Consultez son statut avant de passer une commande.'
-                : 'You already have a pending offer for this product. Check its status before placing an order.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+                ? 'Vous avez déjà une offre en attente. Consultez son statut avant de passer une commande.'
+                : 'You already have a pending offer. Check its status before placing an order.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
         return;
       }
     } catch (_) {
@@ -314,58 +327,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           : language == 'fr'
               ? 'Impossible de vérifier le statut de votre offre. Réessayez avant d’acheter.'
               : 'Could not verify your offer status. Please try again before purchasing.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
-    final delivery = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const DeliveryAddressScreen()),
-    );
-    if (delivery == null || !mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.confirmPurchaseTitle),
-        content: Text(_l10n.purchaseConfirmMessage),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_l10n.backLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_l10n.sendOrderLabel)),
-        ],
+    final orderId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => CheckoutScreen(
+          product: product,
+          variantId: variantId,
+          quantity: quantity,
+        ),
       ),
     );
-    if (confirmed != true) return;
-    try {
-      await _transactionService.createOrder(
-        productId: product.id,
-        sellerId: product.ownerId,
-        price: product.price,
-        serviceAreaId: delivery['service_area_id'] as String,
-        deliveryAddress: delivery['address'] as String,
-        deliveryLandmark: delivery['landmark'] as String?,
-        deliveryLatitude: (delivery['latitude'] as num).toDouble(),
-        deliveryLongitude: (delivery['longitude'] as num).toDouble(),
-        variantId: variantId,
-        quantity: quantity,
+    if (orderId != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_l10n.orderSentWaiting)),
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_l10n.orderSentWaiting)),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        final language = Localizations.localeOf(context).languageCode;
-        final message = error.toString().contains('out_of_stock')
-            ? (language == 'ar' ? 'الكمية المختارة لم تعد متاحة. اختر كمية أو مقاسًا آخر.' : language == 'fr' ? 'La quantité choisie n’est plus disponible. Choisissez une autre option.' : 'The selected quantity is no longer available. Choose another option.')
-            : '${_l10n.orderSendFailed}: $error';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      }
+      _reload();
     }
   }
-
 
   Future<List<Map<String, dynamic>>> _activeBundleTiers(String sellerId) async {
     final rows = await Supabase.instance.client.from('seller_bundle_tiers')
@@ -767,7 +748,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
-                    // Total incl. buyer fee: hidden until the fee model is live.
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'تضاف حماية المشتري ٨٪ + شحن ٧٠ جنيهًا لكل شحنة'
+                          : Localizations.localeOf(context).languageCode == 'fr'
+                              ? 'Protection acheteur 8 % + livraison 70 EGP par envoi'
+                              : 'Buyer protection 8% + EGP 70 shipping per shipment',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.secondary,
+                          ),
+                    ),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'الإجمالي المتوقع للكمية المختارة: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
+                          : Localizations.localeOf(context).languageCode == 'fr'
+                              ? 'Total estimé pour la quantité choisie : ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
+                              : 'Estimated total for selected quantity: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                    ),
+                    // Optional legacy total line remains controlled by Remote Config.
                     if (FeatureFlags.buyerFeeEnabled) ...[
                       const SizedBox(height: 4),
                       Text(
