@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:kenza_hub_flutter/models/product.dart';
-import 'package:kenza_hub_flutter/screens/checkout_screen.dart';
+import 'package:kenza_hub_marketplace/models/product.dart';
+import 'package:kenza_hub_marketplace/screens/checkout_screen.dart';
 
 void main() {
   testWidgets('checkout screen renders the selected product and price summary',
