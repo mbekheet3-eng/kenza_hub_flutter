@@ -1,0 +1,57 @@
+name: Checkout Journey Validation
+
+on:
+  push:
+    branches:
+      - feature/provider-neutral-checkout-journey
+  pull_request:
+    branches:
+      - feature/cart-paymob-checkout
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter analyze and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  database-migration:
+    name: Parse provider-neutral migration SQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install pglast
+      - name: Parse candidate migration
+        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261205020000_provider_neutral_checkout_lifecycle.sql').read()); print('SQL syntax parsed')"
+
+  edge-functions:
+    name: Validate Supabase Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check payment and order functions
+        run: |
+          deno check supabase/functions/paymob-checkout/index.ts
+          deno check supabase/functions/paymob-webhook/index.ts
+          deno check supabase/functions/kashier-checkout/index.ts
+          deno check supabase/functions/kashier-webhook/index.ts
+          deno check supabase/functions/create-delivery-order/index.ts
