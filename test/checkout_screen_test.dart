@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kenza_hub_marketplace/l10n/app_strings.dart';
+import 'package:kenza_hub_marketplace/l10n/kenza_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kenza_hub_marketplace/models/product.dart';
@@ -23,6 +25,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: KenzaLocalizations.delegates,
         home: CheckoutScreen(
           product: product,
           variantId: null,
@@ -30,6 +35,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Test blazer'), findsOneWidget);
     expect(find.text('Checkout'), findsOneWidget);
