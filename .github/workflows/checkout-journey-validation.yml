@@ -41,6 +41,8 @@ jobs:
         run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261207215703_provider_neutral_checkout_lifecycle.sql').read()); print('Lifecycle migration SQL syntax parsed')"
       - name: Parse fulfillment payment guard migration
         run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261207220301_enforce_checkout_fulfillment_payment.sql').read()); print('Fulfillment guard SQL syntax parsed')"
+      - name: Parse payment summary RLS migration
+        run: python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/20261207221014_secure_order_payment_summary.sql').read()); print('Payment summary RLS SQL syntax parsed')"
 
   edge-functions:
     name: Validate Supabase Edge Functions
