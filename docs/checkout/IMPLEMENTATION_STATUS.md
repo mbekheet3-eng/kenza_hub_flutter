@@ -1,40 +1,41 @@
 # Checkout implementation status
 
-Branch: `feature/provider-neutral-checkout-journey`
+Branch: `integration/checkout-real-main-20261207`
 
-## Added on this branch
+## TEST environment deployment — 2026-12-07
 
-- Provider-neutral payment identifiers and webhook ledger migration candidate.
-- Order snapshots for fulfilment method, optional buyer protection, 8% protection fee, shipping fee, payment method, 24-hour online-payment deadline, and 48-hour post-receipt protection deadline.
-- Kenza shipping order creation passes the buyer's protection and payment choices to a server-side RPC; amount snapshots are calculated server-side.
-- Personal pickup order path stores a private seller pickup-address snapshot on the order. The address is not fetched before the buyer submits the request.
-- Seller acceptance for a protected order goes through an explicit acknowledgement RPC and a warning dialog.
-- Buyer claim submission is available during the 48-hour active protection window.
-- Claim creation moves the order to disputed and freezes the settlement ledger.
-- Claim resolution can mark a seller-fault case for refund review or release a rejected claim's settlement.
-- Settlement eligibility is separated from actual transfer. Expired protection windows are processed by a scheduled function when pg_cron is available.
-- Paymob checkout/webhook writes the generic provider fields while retaining legacy Paymob fields.
-- Kashier TEST hosted checkout and HMAC-SHA256 webhook verification are added.
-- CI workflow runs Flutter analyze/tests and Deno type checks on this branch.
+Project: `kenza-hub-test` only. No LIVE resources were changed.
 
-## Not complete / blocked on external integration or further implementation
+- Applied `20261205020000_provider_neutral_checkout_lifecycle.sql`; Supabase recorded migration version `20261207215703`.
+- Verified the new checkout columns on `product_orders` and provider-neutral columns on `payments`.
+- Verified RLS is enabled on `product_orders`, `payments`, `payment_webhook_events`, `buyer_protection_claims`, and `seller_settlements`.
+- Deployed `create-delivery-order` v27, `paymob-checkout` v15, and `paymob-webhook` v12.
+- `create-delivery-order` defaults a missing payment method to card for compatibility with the existing app.
+- Cash-on-delivery orders cannot select buyer protection until the unresolved policy is approved.
 
-- **No migration has been applied** to Supabase TEST or LIVE. The migration is a candidate and still needs database-level review and execution against a disposable PostgreSQL fixture.
-- Kashier cannot be sandbox-tested until the TEST Payment API Key and Secret Key are created and saved as Supabase TEST secrets. Do not paste them into Git or chat.
-- Kashier hosted checkout currently offers card and wallet. InstaPay uses a separate direct-API QR/request-to-pay flow and is not wired into the app yet.
-- COD collection is modeled, but the Wasilha/courier authenticated collection callback is not connected. Until that exists, a COD payment cannot safely become collected/paid.
-- Refunds are marked `refund_required` for staff/provider handling; provider-specific refund execution and reconciliation are not yet wired.
-- Seller settlements are queued as `eligible`; automatic payout transfers are not implemented. A payout provider, seller payout details, and transfer reconciliation are required.
-- Bundle cart/discount/coupon checkout is not yet connected to this single-product checkout path.
-- Shipping is currently the EGP 70 pilot snapshot; the governorate-based shipping-rate table/calculation is not implemented in this branch.
-- No production deployment, LIVE secrets, or LIVE database changes have been made.
+## Flutter implementation in this branch
 
-## Required verification before TEST deployment
+- Adds a real, scrollable `CheckoutScreen` and routes Product Details > Buy to it after login and pending-offer validation.
+- The screen submits a real order request through `MarketplaceTransactionService` and the TEST Edge Function/RPC; it is not an in-memory preview.
+- Adds personal pickup, Kenza shipping, optional 8% protection for online payment, and COD without protection.
+- Existing Orders & Offers screen reads real order/payment state and contains seller actions, payment initiation, and buyer protection claim entry.
+- Hosted card checkout remains provider-hosted; Kenza does not collect card details.
 
-1. Both CI jobs pass.
-2. Run the candidate migration against a disposable PostgreSQL fixture based on the real current schema.
-3. Verify RLS, grants, trigger order, and the new security-definer RPCs.
-4. Run Paymob and Kashier TEST end-to-end: success, failure, duplicate webhook, amount mismatch, late success, and retry.
-5. Run protected order lifecycle: seller acknowledgement, buyer receipt, claim before 48 hours, rejected claim, upheld claim, and settlement eligibility after expiry.
-6. Run COD collection and personal pickup tests.
-7. Only then consider deploying to Supabase TEST with explicit approval. LIVE remains out of scope.
+## Not complete / not yet verified end-to-end
+
+- No authenticated device session was used to create a test order after deployment.
+- No Paymob Sandbox transaction or verified callback has been completed after this migration.
+- Kashier functions are included in source but have not been deployed to TEST; required TEST secrets were not inspected.
+- InstaPay request-to-pay/QR is not wired.
+- Wasilha/courier authenticated COD collection callback is not connected. The COD collection RPC exists, but no courier integration calls it yet.
+- Provider-specific refunds and seller payout transfers are not implemented; these remain staff/provider handling.
+- Bundle cart, bundle discount, and coupon checkout are not connected to this single-product screen.
+- Shipping is currently the EGP 70 TEST pilot snapshot, not the final governorate-based rate table.
+- The PDF leaves the 8% protection fee on COD unresolved. The current implementation does not add it or allow opting into it for COD.
+- 48-hour protection begins only after the backend records buyer receipt. A scheduled expiry job is installed only if `pg_cron` is available.
+
+## Verification
+
+- Source branch `feature/provider-neutral-checkout-journey` passed Flutter analyze, Flutter tests, Deno checks, and SQL syntax parsing in GitHub Actions runs #11 and #12 on commit `07b1808`.
+- The new full-screen checkout and its Product Details routing were added after those runs. This main-based integration PR must pass its own CI before it is considered verified.
+- No LIVE deployment and no merge to `main` have been performed.
