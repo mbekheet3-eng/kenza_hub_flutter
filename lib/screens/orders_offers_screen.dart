@@ -235,37 +235,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   Future<void> _payOrder(Map<String, dynamic> row) async {
     if (!FeatureFlags.paymentsEnabled) return;
     final language = Localizations.localeOf(context).languageCode;
-    final provider = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(language == 'ar' ? 'اختار بوابة الدفع' : 'Choose payment provider'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('Kashier'),
-              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
-              onTap: () => Navigator.pop(dialogContext, 'kashier'),
-            ),
-            ListTile(
-              title: const Text('Paymob'),
-              subtitle: Text(language == 'ar' ? 'الدفع المستضاف – اختبار' : 'Hosted checkout – test'),
-              onTap: () => Navigator.pop(dialogContext, 'paymob'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(language == 'ar' ? 'إلغاء' : 'Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (provider == null || !mounted) return;
     try {
-      final functionName = provider == 'kashier' ? 'kashier-checkout' : 'paymob-checkout';
-      final response = await _client.functions.invoke(functionName, body: {'order_id': row['id']});
+      final response = await _client.functions.invoke(
+        'paymob-checkout',
+        body: {'order_id': row['id']},
+      );
       final data = response.data;
       if (response.status < 200 || response.status >= 300 ||
           data is! Map || data['success'] != true || data['checkout_url'] is! String) {
@@ -273,10 +247,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         throw Exception(code ?? 'checkout_unavailable');
       }
       final uri = Uri.tryParse(data['checkout_url'] as String);
-      final allowedHost = provider == 'kashier'
-          ? uri?.host == 'payments.kashier.io'
-          : uri?.host == 'accept.paymob.com';
-      if (uri == null || uri.scheme != 'https' || !allowedHost) {
+      if (uri == null || uri.scheme != 'https' || uri.host != 'accept.paymob.com') {
         throw Exception('invalid_checkout_url');
       }
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
@@ -284,10 +255,10 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     } catch (error) {
       if (!mounted) return;
       final message = language == 'ar'
-          ? 'تعذر فتح الدفع الآن: $error'
+          ? 'تعذر فتح دفع البطاقة عبر Paymob: $error'
           : language == 'fr'
-              ? 'Impossible de lancer le paiement : $error'
-              : 'Could not start payment: $error';
+              ? 'Impossible de lancer le paiement Paymob : $error'
+              : 'Could not start Paymob card checkout: $error';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
