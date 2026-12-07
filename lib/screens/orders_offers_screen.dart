@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
@@ -46,6 +47,8 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _transactions;
   bool _targetTabResolved = false;
+  DateTime _clock = DateTime.now();
+  Timer? _clockTimer;
 
   String get _userId => _client.auth.currentUser!.id;
 
@@ -58,10 +61,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       initialIndex: widget.initialTab.clamp(0, 1),
     );
     _reload();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() => _clock = DateTime.now());
+    });
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     _tabs.dispose();
     super.dispose();
   }
@@ -130,7 +137,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -384,6 +391,28 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     final hour = date.hour.toString().padLeft(2, '0');
     final minute = date.minute.toString().padLeft(2, '0');
     return '${date.day}/${date.month}/${date.year} $hour:$minute';
+  }
+
+  String _remainingTime(dynamic value) {
+    if (value is! String) return '';
+    final deadline = DateTime.tryParse(value)?.toLocal();
+    if (deadline == null) return '';
+    final remaining = deadline.difference(_clock);
+    final language = Localizations.localeOf(context).languageCode;
+    if (remaining.inSeconds <= 0) {
+      return language == 'ar' ? 'انتهت المهلة' : language == 'fr' ? 'Délai expiré' : 'Time expired';
+    }
+    final days = remaining.inDays;
+    final hours = remaining.inHours % 24;
+    final minutes = remaining.inMinutes % 60;
+    if (language == 'ar') return 'متبقي $days يوم $hours ساعة $minutes دقيقة';
+    if (language == 'fr') return 'Temps restant : $days j $hours h $minutes min';
+    return 'Time left: $days d $hours h $minutes min';
+  }
+
+  bool _deadlineActive(dynamic value) {
+    final deadline = value is String ? DateTime.tryParse(value)?.toLocal() : null;
+    return deadline != null && deadline.isAfter(_clock);
   }
 
   String _status(dynamic value) {
@@ -831,9 +860,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         final displayColor = ProductVariant(color: variantColor, size: variantSize, quantity: quantity).colorLabel(language);
         final variantSummary = variantColor == null && variantSize == null ? '' :
           '\n$displayColor${variantColor != null && variantSize != null ? ' / ' : ''}${variantSize ?? ''} • ${language == 'ar' ? 'العدد' : language == 'fr' ? 'Quantité' : 'Qty'}: $quantity';
-        final holdDeadline = row['payment_due_at'] ?? row['hold_expires_at'];
+        final paymentDeadline = row['payment_due_at'];
+        final holdDeadline = paymentDeadline ?? row['hold_expires_at'];
         final holdSummary = !isOffer && row['status'] == 'accepted' && holdDeadline is String
-            ? '\n${language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until'}: ${_dateTime(holdDeadline)}'
+            ? '\n${paymentDeadline is String
+                ? (language == 'ar' ? 'مهلة الدفع' : language == 'fr' ? 'Délai de paiement' : 'Payment deadline')
+                : (language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until')}: ${paymentDeadline is String ? _remainingTime(paymentDeadline) : _dateTime(holdDeadline)}'
             : '';
         final pickupSnapshot = row['pickup_address_snapshot'];
         final pickupSummary = !isOffer && row['fulfillment_method'] == 'personal_pickup' && pickupSnapshot is Map
@@ -901,7 +933,15 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               TextButton(onPressed: () => _respondPostponement(row['id'] as String, true), child: Text(language == 'ar' ? 'موافقة على التأجيل' : language == 'fr' ? 'Accepter' : 'Approve delay')),
               TextButton(onPressed: () => _respondPostponement(row['id'] as String, false), child: Text(language == 'ar' ? 'رفض التأجيل' : language == 'fr' ? 'Refuser' : 'Decline delay')),
             ],
-            TextButton(onPressed: () => _confirmOrderStatusChange(id: row['id'] as String, status: 'delivered'), child: Text(AppStrings.of(context)!.markDeliveredLabel)),
+            final requiresOnlinePayment = row['fulfillment_method'] == 'kenza_shipping' &&
+                ['card', 'wallet', 'instapay'].contains(row['checkout_payment_method']);
+            if (!requiresOnlinePayment || row['payment_status'] == 'paid')
+              TextButton(onPressed: () => _confirmOrderStatusChange(id: row['id'] as String, status: 'delivered'), child: Text(AppStrings.of(context)!.markDeliveredLabel))
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(language == 'ar' ? 'بانتظار تأكيد الدفع قبل التسليم' : language == 'fr' ? 'En attente du paiement avant expédition' : 'Waiting for payment confirmation before delivery'),
+              ),
             TextButton(onPressed: () => _cancelAccepted(row, sellerSide: true), child: Text(language == 'ar' ? 'إلغاء لسبب حقيقي' : language == 'fr' ? 'Annuler (motif valable)' : 'Cancel for valid reason')),
           ]);
         } else if (!isOffer && !isSeller && pending) {
@@ -916,13 +956,21 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' && row['checkout_payment_method'] != 'cash_on_delivery' && row['checkout_payment_method'] != 'offline')
+            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid' &&
+                row['checkout_payment_method'] != 'cash_on_delivery' &&
+                row['checkout_payment_method'] != 'offline' &&
+                _deadlineActive(row['payment_due_at']))
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
               ),
+            if (row['payment_status'] == 'unpaid' && row['payment_due_at'] is String &&
+                !_deadlineActive(row['payment_due_at']))
+              Text(language == 'ar' ? 'انتهت مهلة الدفع' : language == 'fr' ? 'Délai de paiement expiré' : 'Payment deadline expired'),
             if (row['payment_status'] == 'paid')
-              Text(language == 'ar' ? 'تم الدفع' : language == 'fr' ? 'Payé' : 'Paid'),
+              Text(row['checkout_payment_method'] == 'cash_on_delivery'
+                ? (language == 'ar' ? 'تم تحصيل المبلغ نقدًا' : language == 'fr' ? 'Espèces encaissées' : 'Cash collected')
+                : (language == 'ar' ? 'تم حجز المبلغ' : language == 'fr' ? 'Montant réservé' : 'Payment held securely')),
             TextButton(onPressed: () => _contactSellerForAcceptedOrder(row), child: Text(AppStrings.of(context)!.contactSellerLabel)),
             if (!extended && !hasPostponement)
               TextButton(onPressed: () => _requestPostponement(row), child: Text(language == 'ar' ? 'طلب تأجيل' : language == 'fr' ? 'Demander un délai' : 'Request delay')),
@@ -939,6 +987,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             child: Text(language == 'ar' ? 'الإبلاغ عن مشكلة' : language == 'fr' ? 'Signaler un problème' : 'Report an issue'),
           );
         } else if (!isOffer && !isSeller && row['status'] == 'delivered') {
+          final waitingForCodCollection = row['fulfillment_method'] == 'kenza_shipping' &&
+              row['checkout_payment_method'] == 'cash_on_delivery' &&
+              row['cash_collection_status'] != 'collected';
           trailing = Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -947,13 +998,16 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                 onPressed: () => _contactSellerForAcceptedOrder(row),
                 child: Text(AppStrings.of(context)!.contactSellerLabel),
               ),
-              TextButton(
-                onPressed: () => _confirmOrderStatusChange(
-                  id: row['id'] as String,
-                  status: 'completed',
+              if (waitingForCodCollection)
+                Text(language == 'ar' ? 'بانتظار تأكيد تحصيل المبلغ من شركة الشحن' : language == 'fr' ? 'En attente de la confirmation de collecte' : 'Waiting for courier cash-collection confirmation')
+              else
+                TextButton(
+                  onPressed: () => _confirmOrderStatusChange(
+                    id: row['id'] as String,
+                    status: 'completed',
+                  ),
+                  child: Text(AppStrings.of(context)!.completeOrderLabel),
                 ),
-                child: Text(AppStrings.of(context)!.completeOrderLabel),
-              ),
             ],
           );
         }
