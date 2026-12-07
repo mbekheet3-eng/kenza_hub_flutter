@@ -249,11 +249,19 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       if (!opened) throw Exception('could_not_open_checkout');
     } catch (error) {
       if (!mounted) return;
-      final message = language == 'ar'
-          ? 'تعذر فتح الدفع الآن: $error'
-          : language == 'fr'
-              ? 'Impossible de lancer le paiement : $error'
-              : 'Could not start payment: $error';
+      final raw = error.toString();
+      final expired = raw.contains('payment_window_expired');
+      final message = expired
+          ? (language == 'ar'
+              ? 'مهلة الدفع انتهت، والطلب لم يعد متاحًا للدفع.'
+              : language == 'fr'
+                  ? 'Le délai de paiement a expiré.'
+                  : 'The payment window has expired.')
+          : (language == 'ar'
+              ? 'تعذر فتح الدفع الآن. حاول مرة أخرى.'
+              : language == 'fr'
+                  ? 'Impossible de lancer le paiement. Réessayez.'
+                  : 'Could not start payment. Please try again.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
@@ -784,7 +792,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           final hasPostponement = row['postponement_requested_at'] != null;
           final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
           trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (FeatureFlags.paymentsEnabled && row['payment_status'] == 'unpaid')
+            if (FeatureFlags.paymentsEnabled &&
+                row['payment_status'] == 'unpaid' &&
+                (DateTime.tryParse(row['hold_expires_at']?.toString() ?? '')
+                        ?.isAfter(DateTime.now()) ??
+                    true))
               TextButton(
                 onPressed: () => _payOrder(row),
                 child: Text(language == 'ar' ? 'ادفع الآن' : language == 'fr' ? 'Payer maintenant' : 'Pay now'),
