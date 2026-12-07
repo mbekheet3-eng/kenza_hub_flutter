@@ -19,26 +19,8 @@ import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
-import 'delivery_address_screen.dart';
 import 'checkout_screen.dart';
 import 'seller_profile_screen.dart';
-
-Widget _checkoutPriceLine(String label, String value, {bool bold = false}) {
-  final style = bold
-      ? const TextStyle(fontWeight: FontWeight.bold)
-      : null;
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(child: Text(label, style: style)),
-        const SizedBox(width: 12),
-        Text(value, style: style),
-      ],
-    ),
-  );
-}
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, required this.productId});
