@@ -96,11 +96,15 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
     if (confirmed != true || !mounted) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await Supabase.instance.client.functions.invoke('request-account-deletion');
+      final response = await Supabase.instance.client.functions.invoke('request-account-deletion');
       await AuthService().signOut();
+      final result = response.data is Map ? response.data as Map : const {};
+      final signInBlockPending = result['sign_in_block_pending'] == true;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم تسجيل طلب حذف الحساب.')),
+          SnackBar(content: Text(signInBlockPending
+              ? 'تم تسجيل الطلب، لكن حظر تسجيل الدخول يحتاج إلى استكمال إداري.'
+              : 'تم تسجيل طلب حذف الحساب وحظر تسجيل الدخول.')),
         );
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
