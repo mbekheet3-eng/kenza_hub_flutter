@@ -41,7 +41,8 @@ grant execute on function public.withdraw_marketing_consent() to authenticated;
 
 create table if not exists public.account_deletion_requests (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete restrict,
+  -- Keep the request evidence after the Auth user is deleted.
+  user_id uuid not null,
   requested_at timestamptz not null default now(),
   status text not null default 'pending'
     check (status in ('pending','processing','completed','rejected')),
@@ -82,8 +83,9 @@ grant execute on function public.request_account_deletion() to authenticated;
 
 create table if not exists public.admin_user_data_access_log (
   id uuid primary key default gen_random_uuid(),
-  admin_user_id uuid not null references auth.users(id) on delete restrict,
-  subject_user_id uuid not null references auth.users(id) on delete restrict,
+  -- UUID snapshots intentionally have no Auth FK so audit history survives account deletion.
+  admin_user_id uuid not null,
+  subject_user_id uuid not null,
   action text not null check (action in ('view','export')),
   reason text not null check (char_length(btrim(reason)) between 3 and 500),
   accessed_at timestamptz not null default now()
