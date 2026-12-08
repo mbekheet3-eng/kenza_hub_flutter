@@ -43,6 +43,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _openingSell = false;
   final _notificationService = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notificationStream;
+  Future<int> _ordersActionCount = Future.value(0);
   late final StreamSubscription<AuthState> _authSubscription;
   late final List<GlobalKey<NavigatorState>> _navigatorKeys;
 
@@ -52,6 +53,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     MainNavigationScreen._notificationMessageHandler = _openMessagesFromNotification;
     _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
     _notificationStream = _currentNotificationStream();
+    _ordersActionCount = _loadOrdersActionCount();
     // Refresh the signed-in user's public "last active" timestamp
     // (best-effort; failures are silent).
     MarketplaceService().touchLastActive().catchError((_) {});
@@ -60,6 +62,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (!mounted) return;
       setState(() {
         _notificationStream = _currentNotificationStream();
+        _ordersActionCount = _loadOrdersActionCount();
         _messagesInitialTab = 0;
         if (state.session == null) {
           _selectedIndex = 0;
@@ -116,6 +119,74 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   alignment: Alignment.center,
                   child: Text(
                     unreadCount > 99 ? '99+' : '$unreadCount',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onError,
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Count of orders/offers waiting for my action, for the account-tab badge
+  /// (orders live under the account tab; there is no orders destination).
+  Future<int> _loadOrdersActionCount() async {
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return 0;
+    try {
+      final results = await Future.wait([
+        client.from('product_offers').select('id').eq('seller_id', userId).eq('status', 'pending'),
+        client.from('product_offers').select('id').eq('buyer_id', userId).eq('status', 'pending').not('counter_price', 'is', null),
+        client.from('product_orders').select('id').eq('seller_id', userId).eq('status', 'pending'),
+        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'accepted').eq('payment_status', 'unpaid'),
+        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'delivered'),
+      ]);
+      var count = results.fold<int>(0, (sum, rows) => sum + rows.length);
+      try {
+        final bundles = await client
+            .from('bundle_orders')
+            .select('id')
+            .eq('seller_id', userId)
+            .eq('status', 'pending');
+        count += bundles.length;
+      } catch (_) {
+        // Bundle tables may not exist on every environment yet.
+      }
+      return count;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Widget _accountIcon(double iconSize) {
+    return FutureBuilder<int>(
+      future: _ordersActionCount,
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
+            if (count > 0)
+              PositionedDirectional(
+                top: -4,
+                end: -6,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.error,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    count > 99 ? '99+' : '$count',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onError,
                       fontSize: 9,
@@ -226,6 +297,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     if (mounted) {
       setState(() {
+        _ordersActionCount = _loadOrdersActionCount();
         _returnIndex = index;
         _selectedIndex = index;
         // A normal tap on the Messages destination starts fresh builds on
@@ -321,8 +393,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: strings.messages,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
+            icon: _accountIcon(iconSize),
+            selectedIcon: _accountIcon(iconSize),
             label: strings.accountTab,
           ),
         ],
