@@ -172,6 +172,7 @@ class _SignupScreenState extends State<SignupScreen> {
               controlAffinity: ListTileControlAffinity.leading,
             ),
             const SizedBox(height: 8),
+            // TODO(guardian-consent): add a guardian approval flow after owner/legal approval.
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _adultConfirmed,
