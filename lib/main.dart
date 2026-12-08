@@ -56,6 +56,10 @@ Future<void> main() async {
       !AppEnvironment.isAllowedSupabaseUrl(
         supabaseUrl,
         environment: appEnvironment,
+      ) ||
+      !AppEnvironment.isAllowedAuthRedirectUrl(
+        AppEnvironment.authRedirectUrl,
+        environment: appEnvironment,
       )) {
     runApp(const MissingConfigurationApp());
     return;
