@@ -1,5 +1,7 @@
 /// Build-time environment guard for the Kenza Flutter client.
 abstract final class AppEnvironment {
+  static const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0+2');
+
   static const name = String.fromEnvironment(
     'APP_ENV',
     defaultValue: 'prod',
