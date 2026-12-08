@@ -32,6 +32,13 @@ class _AdminGenderRequestsScreenState extends State<AdminGenderRequestsScreen> {
           .select('id,member_id,current_gender,requested_gender,reason,created_at')
           .eq('status', 'pending')
           .order('created_at');
+      for (final row in rows) {
+        await Supabase.instance.client.rpc('log_admin_user_data_access', params: {
+          'p_subject_user_id': row['member_id'],
+          'p_action': 'view',
+          'p_reason': 'Review pending member gender change request',
+        });
+      }
       if (mounted) setState(() => _requests = rows);
     } catch (error) {
       if (mounted) setState(() => _error = '${AppStrings.of(context)!.adminRequestsLoadFailed}: $error');
