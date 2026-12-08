@@ -18,39 +18,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   const appEnvironment = AppEnvironment.name;
-
-  // Firebase is configured only for the production Android app. TEST must
-  // never initialize the production Firebase project or send its analytics/FCM.
-
-  // Best-effort: if Firebase fails to start, the app still continues and
-  // every feature flag stays off; Supabase init below is unaffected.
-  final List<NavigatorObserver> analyticsObservers = <NavigatorObserver>[];
-  if (appEnvironment == 'prod' &&
-      defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      await Firebase.initializeApp();
-      // Analytics collection is automatic once the plugin is linked; the
-      // observer below adds per-screen screen_view events for pushed
-      // routes. No custom events are logged and no user id is ever set.
-      analyticsObservers.add(
-        FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
-      );
-      FirebaseMessaging.onBackgroundMessage(
-        firebaseMessagingBackgroundHandler,
-      );
-      // Remote Config flags: best-effort, never throws, never blocks the
-      // rest of startup. Offline or failed fetch leaves all flags false.
-      await FeatureFlags.initialize();
-    } catch (error, stackTrace) {
-      debugPrint('Firebase initialization failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-  }
-
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  // Reject cross-environment configuration before initializing any backend
+  // SDK, including Firebase, so a misconfigured TEST build cannot touch PROD.
   if (supabaseUrl.isEmpty ||
       supabasePublishableKey.isEmpty ||
       !AppEnvironment.isAllowedSupabaseUrl(
@@ -63,6 +36,26 @@ Future<void> main() async {
       )) {
     runApp(const MissingConfigurationApp());
     return;
+  }
+
+  // Firebase is configured only for the production Android app. TEST must
+  // never initialize the production Firebase project or send its analytics/FCM.
+  final List<NavigatorObserver> analyticsObservers = <NavigatorObserver>[];
+  if (appEnvironment == 'prod' &&
+      defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await Firebase.initializeApp();
+      analyticsObservers.add(
+        FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
+      );
+      FirebaseMessaging.onBackgroundMessage(
+        firebaseMessagingBackgroundHandler,
+      );
+      await FeatureFlags.initialize();
+    } catch (error, stackTrace) {
+      debugPrint('Firebase initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   await Supabase.initialize(
