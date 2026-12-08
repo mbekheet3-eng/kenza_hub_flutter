@@ -14,7 +14,7 @@
 
 Subject to approved retention and dispute rules, identify and remove:
 - Profile display data and the public member profile.
-- Avatar objects in the `member-avatars` bucket and their profile references.
+- Avatar objects in the `member-avatars` bucket and their profile references.\n- Product image objects belonging to the member's archived listings, after verifying the product/image ownership and that no open order, dispute, or safety review requires the images.
 - Device token rows.
 - Consent rows that are not required to demonstrate the user's privacy consent or marketing withdrawal.
 - Chat content only after confirming it is not required as evidence for an open order, dispute, safety review, or support case.
