@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import 'email_confirmation_success_screen.dart';
+import 'first_login_consent_screen.dart';
 import 'gender_onboarding_screen.dart';
 import 'main_navigation_screen.dart';
 import 'password_recovery_screen.dart';
@@ -66,31 +67,45 @@ class _MemberGenderGate extends StatefulWidget {
 }
 
 class _MemberGenderGateState extends State<_MemberGenderGate> {
-  late Future<String?> _gender;
+  late Future<({String? gender, bool consented})> _state;
 
   @override
   void initState() {
     super.initState();
-    _loadGender();
+    _load();
   }
 
-  void _loadGender() {
-    _gender = Supabase.instance.client
-        .from('profiles')
-        .select('gender')
-        .eq('id', widget.userId)
-        .maybeSingle()
-        .then((row) => row?['gender'] as String?);
+  void _load() {
+    _state = () async {
+      final client = Supabase.instance.client;
+      final profile = await client
+          .from('profiles')
+          .select('gender, adult_confirmed, date_of_birth')
+          .eq('id', widget.userId)
+          .maybeSingle();
+      final consent = await client
+          .from('user_consents')
+          .select('id')
+          .eq('user_id', widget.userId)
+          .eq('consent_type', 'privacy')
+          .isFilter('withdrawn_at', null)
+          .limit(1)
+          .maybeSingle();
+      final consented = consent != null &&
+          profile?['adult_confirmed'] == true &&
+          profile?['date_of_birth'] != null;
+      return (gender: profile?['gender'] as String?, consented: consented);
+    }();
   }
 
   void _completed() {
-    setState(_loadGender);
+    setState(_load);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<String?>(
-      future: _gender,
+    return FutureBuilder<({String? gender, bool consented})>(
+      future: _state,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -100,12 +115,23 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('${AppStrings.of(context)!.accountDataLoadFailed}: ${snapshot.error}'),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(AppStrings.of(context)!.accountDataLoadFailed),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: _completed, child: const Text('إعادة المحاولة')),
+                  TextButton(
+                    onPressed: () => Supabase.instance.client.auth.signOut(),
+                    child: const Text('تسجيل الخروج'),
+                  ),
+                ]),
               ),
             ),
           );
         }
-        if (snapshot.data != 'male' && snapshot.data != 'female') {
+        if (snapshot.data?.consented != true) {
+          return FirstLoginConsentScreen(onCompleted: _completed);
+        }
+        if (snapshot.data?.gender != 'male' && snapshot.data?.gender != 'female') {
           return GenderOnboardingScreen(onCompleted: _completed);
         }
         return const MainNavigationScreen();
