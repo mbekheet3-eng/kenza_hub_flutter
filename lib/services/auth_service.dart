@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/app_environment.dart';
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
 
@@ -10,7 +11,7 @@ import 'push_notification_service.dart';
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  static const _authRedirectUrl = 'com.kenza.hub://login-callback/';
+  static const _authRedirectUrl = AppEnvironment.authRedirectUrl;
   static StreamSubscription<AuthState>? _recoverySubscription;
   static bool _passwordRecoveryPending = false;
 
