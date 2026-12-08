@@ -198,7 +198,7 @@ class _SignupScreenState extends State<SignupScreen> {
               value: _privacyConsent,
               onChanged: _busy ? null : (value) => setState(() => _privacyConsent = value ?? false),
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('أوافق على جمع بياناتي الشخصية واستخدامها وفقاً لما هو موضح في سياسة الخصوصية، وأُقرّ بأن بياناتي تُخزَّن لدى مزوّد استضافة خارج مصر، وأن مدفوعاتي تُعالج عن طريق Paymob.'),
+              title: const Text('أوافق على سياسة الخصوصية، وأفهم أن كنزا تستخدم بياناتي لتشغيل حسابي وطلباتي، وأن الدفع يتم عن طريق مزود دفع إلكتروني آمن.'),
             ),
             Align(
               alignment: AlignmentDirectional.centerStart,

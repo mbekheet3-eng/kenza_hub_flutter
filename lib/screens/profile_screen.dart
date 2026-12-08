@@ -15,6 +15,8 @@ import '../widgets/kenza_asset_icon.dart';
 import 'about_kenza_screen.dart';
 import 'policies_screen.dart';
 import 'password_recovery_screen.dart';
+import '../config/feature_flags.dart';
+import 'cart_screen.dart';
 import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
 import 'my_products_screen.dart';
@@ -497,6 +499,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           );
                         },
                       ),
+                      if (FeatureFlags.cartEnabled)
+                        ListTile(
+                          leading: KenzaAssetIcon('assets/cart.png',
+                              size: 28, scale: 1.25),
+                          title: Text(AppStrings.of(context)!.cartTitle),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const CartScreen()),
+                          ),
+                        ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
