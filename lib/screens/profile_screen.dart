@@ -53,80 +53,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic>? _latestProSellerRequest;
   Map<String, dynamic>? _store;
 
-  /// Same count as the bottom-nav حسابي badge: orders/offers waiting for
-  /// my action. Shown on the طلباتي وعروضي item so the badge is findable.
-  Future<int> _ordersActionCount = Future.value(0);
-
   User? get _user => Supabase.instance.client.auth.currentUser;
 
   @override
   void initState() {
     super.initState();
-    _ordersActionCount = _loadOrdersActionCount();
     _load();
   }
-
-  Future<int> _loadOrdersActionCount() async {
-    final client = Supabase.instance.client;
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return 0;
-    try {
-      final results = await Future.wait([
-        client.from('product_offers').select('id').eq('seller_id', userId).eq('status', 'pending'),
-        client.from('product_offers').select('id').eq('buyer_id', userId).eq('status', 'pending').not('counter_price', 'is', null),
-        client.from('product_orders').select('id').eq('seller_id', userId).eq('status', 'pending'),
-        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'accepted').eq('payment_status', 'unpaid'),
-        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'delivered'),
-      ]);
-      var count = results.fold<int>(0, (sum, rows) => sum + rows.length);
-      try {
-        final bundles = await client
-            .from('bundle_orders')
-            .select('id')
-            .eq('seller_id', userId)
-            .eq('status', 'pending');
-        count += bundles.length;
-      } catch (_) {}
-      return count;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  Widget _ordersActionBadge() {
-    return FutureBuilder<int>(
-      future: _ordersActionCount,
-      builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        if (count <= 0) return const Icon(Icons.chevron_right);
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.error,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                count > 99 ? '99+' : '$count',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onError,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right),
-          ],
-        );
-      },
-    );
-  }
-
 
   Future<void> _load() async {
     final user = _user;
@@ -580,17 +513,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
-                        trailing: _ordersActionBadge(),
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
-                          );
-                          if (mounted) {
-                            setState(() {
-                              _ordersActionCount = _loadOrdersActionCount();
-                            });
-                          }
-                        },
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
+                        ),
                       ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/seller.png', size: 28, scale: 1.25),
