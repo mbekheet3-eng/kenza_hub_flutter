@@ -39,6 +39,26 @@ $$;
 revoke all on function public.withdraw_marketing_consent() from public, anon;
 grant execute on function public.withdraw_marketing_consent() to authenticated;
 
+-- Re-opt-in from settings: inserts a fresh marketing consent row.
+create or replace function public.grant_marketing_consent(
+  p_policy_version text, p_app_version text
+) returns void language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := auth.uid();
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if exists (select 1 from public.user_consents
+             where user_id = v_user and consent_type = 'marketing'
+               and withdrawn_at is null) then
+    return;
+  end if;
+  insert into public.user_consents(user_id,consent_type,policy_version,app_version,screen_name)
+  values(v_user,'marketing',p_policy_version,p_app_version,'data_protection_settings');
+end;
+$$;
+revoke all on function public.grant_marketing_consent(text,text) from public, anon;
+grant execute on function public.grant_marketing_consent(text,text) to authenticated;
+
 create table if not exists public.account_deletion_requests (
   id uuid primary key default gen_random_uuid(),
   -- Keep the request evidence after the Auth user is deleted.
@@ -126,11 +146,18 @@ as $$
 declare
   v_policy text := coalesce(nullif(new.raw_user_meta_data ->> 'privacy_policy_version',''), '2026-12-08');
   v_app text := coalesce(nullif(new.raw_user_meta_data ->> 'app_version',''), 'unknown');
-  v_marketing boolean := coalesce((new.raw_user_meta_data ->> 'marketing_consent')::boolean, false);
+  v_privacy boolean := coalesce(new.raw_user_meta_data ->> 'privacy_consent','') = 'true';
+  v_adult boolean := coalesce(new.raw_user_meta_data ->> 'adult_confirmed','') = 'true';
+  v_marketing boolean := coalesce(new.raw_user_meta_data ->> 'marketing_consent','') = 'true';
   v_gender text := nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'gender'), '');
+  v_provider text := coalesce(new.raw_app_meta_data ->> 'provider', 'email');
 begin
-  if coalesce((new.raw_user_meta_data ->> 'privacy_consent')::boolean, false) is not true
-     or coalesce((new.raw_user_meta_data ->> 'adult_confirmed')::boolean, false) is not true then
+  -- Email signup carries the consent/age declarations in metadata and they
+  -- are mandatory. OAuth (Google/Apple) users never saw the signup screen,
+  -- so their profile is created without declarations; the app must collect
+  -- privacy consent + age confirmation after first OAuth sign-in before
+  -- this migration is relied on for those accounts (owner decision pending).
+  if v_provider = 'email' and (not v_privacy or not v_adult) then
     raise exception 'Required signup declarations are missing';
   end if;
 
@@ -143,11 +170,16 @@ begin
     new.id,
     nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'display_name'),''),
     nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'avatar_url'),''),
-    true
-  ) on conflict (id) do update set adult_confirmed = true, gender = coalesce(excluded.gender, public.profiles.gender);
+    v_gender,
+    v_adult
+  ) on conflict (id) do update
+    set adult_confirmed = excluded.adult_confirmed,
+        gender = coalesce(excluded.gender, public.profiles.gender);
 
-  insert into public.user_consents(user_id,consent_type,policy_version,app_version,screen_name)
-  values(new.id,'privacy',v_policy,v_app,'signup');
+  if v_privacy then
+    insert into public.user_consents(user_id,consent_type,policy_version,app_version,screen_name)
+    values(new.id,'privacy',v_policy,v_app,'signup');
+  end if;
   if v_marketing then
     insert into public.user_consents(user_id,consent_type,policy_version,app_version,screen_name)
     values(new.id,'marketing',v_policy,v_app,'signup');

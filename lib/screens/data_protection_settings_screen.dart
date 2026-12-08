@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/app_environment.dart';
 import '../data/privacy_policy_ar.dart';
 import '../services/auth_service.dart';
 import 'privacy_policy_screen.dart';
@@ -60,12 +61,22 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
     }
   }
 
-  Future<void> _withdrawMarketing() async {
-    if (_busy || !_marketingAccepted) return;
+  Future<void> _setMarketing(bool accepted) async {
+    if (_busy || accepted == _marketingAccepted) return;
     setState(() => _busy = true);
     try {
-      await Supabase.instance.client.rpc('withdraw_marketing_consent');
-      if (mounted) setState(() => _marketingAccepted = false);
+      if (accepted) {
+        await Supabase.instance.client.rpc(
+          'grant_marketing_consent',
+          params: {
+            'p_policy_version': PrivacyPolicyAr.version,
+            'p_app_version': AppEnvironment.appVersion,
+          },
+        );
+      } else {
+        await Supabase.instance.client.rpc('withdraw_marketing_consent');
+      }
+      if (mounted) setState(() => _marketingAccepted = accepted);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -141,7 +152,7 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
                   ),
                   SwitchListTile(
                     value: _marketingAccepted,
-                    onChanged: _busy || !_marketingAccepted ? null : (_) => _withdrawMarketing(),
+                    onChanged: _busy ? null : _setMarketing,
                     title: const Text('الرسائل والعروض التسويقية'),
                     subtitle: const Text('يمكنك سحب هذه الموافقة في أي وقت.'),
                   ),

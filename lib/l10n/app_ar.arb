@@ -715,7 +715,7 @@
   "categoriesLoadScreenError": "تعذر تحميل الأقسام",
   "favoriteAdded": "تمت إضافة المنتج للمفضلة",
   "favoriteUpdateFailed": "تعذر تحديث المفضلة",
-  "signupIncomplete": "أكمل البيانات واختر النوع ووافق على الشروط",
+  "signupIncomplete": "أكمل البيانات، واختر النوع، ووافق على الشروط وسياسة الخصوصية، وأكّد أن عمرك ١٨ سنة أو أكثر.",
   "accountCreated": "تم إنشاء الحساب",
   "emailConfirmationNext": "إذا كان تأكيد البريد مفعّلًا، افتح رسالة التأكيد التي أرسلناها إليك ثم سجّل الدخول.",
   "signupSuccessOk": "حسنًا",
@@ -1024,5 +1024,8 @@
   "validationClaimDescription": "اشرح المشكلة في 10 أحرف على الأقل",
   "validationCancelReason": "وضح السبب في 8 أحرف على الأقل",
   "expiresInLabel": "ينتهي خلال",
-  "protectionWindowLabel": "نافذة الحماية"
+  "protectionWindowLabel": "نافذة الحماية",
+  "passwordStrengthHelper": "يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل، وأن تتضمن حرفًا كبيرًا وحرفًا صغيرًا ورمزًا خاصًا مثل ! أو @ أو #.",
+  "passwordTooWeak": "كلمة المرور ضعيفة. يجب أن تتكون من ٨ أحرف على الأقل، وأن تتضمن حرفًا كبيرًا وحرفًا صغيرًا ورمزًا خاصًا مثل ! أو @ أو #.",
+  "passwordMismatch": "كلمتا المرور غير متطابقتين."
 }

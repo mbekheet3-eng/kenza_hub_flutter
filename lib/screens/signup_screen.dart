@@ -4,6 +4,7 @@ import '../config/app_environment.dart';
 import '../data/privacy_policy_ar.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import '../utils/password_strength.dart';
 import 'email_otp_screen.dart';
 import 'privacy_policy_screen.dart';
 
@@ -38,10 +39,20 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _submit() async {
+    if (!PasswordStrength.isStrong(_password.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.passwordTooWeak)),
+      );
+      return;
+    }
+    if (_password.text != _confirm.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.passwordMismatch)),
+      );
+      return;
+    }
     if (_name.text.trim().isEmpty ||
         _email.text.trim().isEmpty ||
-        _password.text.length < 8 ||
-        _password.text != _confirm.text ||
         _gender == null ||
         !_acceptedTerms ||
         !_privacyConsent ||
@@ -147,6 +158,8 @@ class _SignupScreenState extends State<SignupScreen> {
               obscureText: _hidePassword,
               decoration: InputDecoration(
                 labelText: AppStrings.of(context)!.passwordMinEight,
+                helperText: AppStrings.of(context)!.passwordStrengthHelper,
+                helperMaxLines: 3,
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _hidePassword = !_hidePassword),

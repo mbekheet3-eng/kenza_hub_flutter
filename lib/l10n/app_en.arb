@@ -715,7 +715,7 @@
   "categoriesLoadScreenError": "Could not load categories",
   "favoriteAdded": "Product added to favorites",
   "favoriteUpdateFailed": "Could not update favorites",
-  "signupIncomplete": "Complete all fields, select your gender and accept the terms.",
+  "signupIncomplete": "Complete all fields, select your gender, accept the terms and privacy policy, and confirm you are 18 or older.",
   "accountCreated": "Account created",
   "emailConfirmationNext": "If email confirmation is enabled, open the confirmation message we sent you, then log in.",
   "signupSuccessOk": "OK",
@@ -1024,5 +1024,8 @@
   "validationClaimDescription": "Describe the issue in at least 10 characters",
   "validationCancelReason": "Explain the reason in at least 8 characters",
   "expiresInLabel": "Expires in",
-  "protectionWindowLabel": "Protection window"
+  "protectionWindowLabel": "Protection window",
+  "passwordStrengthHelper": "Password must be at least 8 characters and include an uppercase letter, a lowercase letter and a special symbol such as !, @ or #.",
+  "passwordTooWeak": "Password is too weak. It must be at least 8 characters and include an uppercase letter, a lowercase letter and a special symbol such as !, @ or #.",
+  "passwordMismatch": "Passwords do not match."
 }

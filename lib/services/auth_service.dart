@@ -6,6 +6,7 @@ import '../config/app_environment.dart';
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
 
+import '../utils/password_strength.dart';
 import 'push_notification_service.dart';
 
 class AuthService {
@@ -44,6 +45,10 @@ class AuthService {
     required String appVersion,
     required String privacyPolicyVersion,
   }) async {
+    if (!PasswordStrength.isStrong(password)) {
+      final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
+      throw ArgumentError(strings.passwordTooWeak);
+    }
     if (gender != 'male' && gender != 'female') {
       final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
       throw ArgumentError(strings.genderSelectionRequired);
@@ -150,6 +155,10 @@ class AuthService {
   }
 
   Future<void> updatePassword(String password) async {
+    if (!PasswordStrength.isStrong(password)) {
+      final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
+      throw ArgumentError(strings.passwordTooWeak);
+    }
     await _client.auth.updateUser(UserAttributes(password: password));
   }
 
