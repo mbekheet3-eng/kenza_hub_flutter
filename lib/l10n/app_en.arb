@@ -1027,5 +1027,10 @@
   "protectionWindowLabel": "Protection window",
   "passwordStrengthHelper": "Password must be at least 8 characters and include an uppercase letter, a lowercase letter and a special symbol such as !, @ or #.",
   "passwordTooWeak": "Password is too weak. It must be at least 8 characters and include an uppercase letter, a lowercase letter and a special symbol such as !, @ or #.",
-  "passwordMismatch": "Passwords do not match."
+  "passwordMismatch": "Passwords do not match.",
+  "addedToCart": "Added to cart",
+  "cartCheckoutSeller": "Buy from this seller",
+  "cartItemUnavailable": "This item is not available right now",
+  "cartBundleUnavailable": "Buying several items from one seller (bundle) is not enabled yet",
+  "cartLoadError": "Could not load your cart. Try again."
 }

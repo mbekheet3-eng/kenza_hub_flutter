@@ -23,6 +23,13 @@ abstract final class FeatureFlags {
   static bool _bundlesEnabled =
       AppEnvironment.name == 'test' && _bundlesTestOverride;
 
+  static const bool _cartTestOverride = bool.fromEnvironment(
+    'KENZA_ENABLE_CART',
+    defaultValue: false,
+  );
+  static bool _cartEnabled =
+      AppEnvironment.name == 'test' && _cartTestOverride;
+
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
   static bool get buyerFeeEnabled => _buyerFeeEnabled;
   static bool get shippingPricingEnabled => _shippingPricingEnabled;
@@ -35,6 +42,11 @@ abstract final class FeatureFlags {
   static const int shippingFeeEgpPerShipment = 70;
 
   static bool get bundlesEnabled => _bundlesEnabled;
+
+  /// Saved cart (per-seller checkout). Off by default in every
+  /// environment; TEST builds opt in with KENZA_ENABLE_CART=true,
+  /// production only via Remote Config 'cartEnabled' (default false).
+  static bool get cartEnabled => _cartEnabled;
 
   /// Test-mode flags may only take effect in a TEST build. A PROD build
   /// that somehow receives the defines stays fail-closed.
@@ -77,6 +89,7 @@ abstract final class FeatureFlags {
         'buyerFeeEnabled': false,
         'shippingPricingEnabled': false,
         'bundlesEnabled': false,
+        'cartEnabled': false,
       });
       await remoteConfig.fetchAndActivate();
       _buyerProtectionEnabled =
@@ -86,6 +99,7 @@ abstract final class FeatureFlags {
           remoteConfig.getBool('shippingPricingEnabled');
       _paymentsEnabled = false;
       _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
+      _cartEnabled = remoteConfig.getBool('cartEnabled');
     } catch (error) {
       debugPrint('Remote Config fetch failed, flags stay off: $error');
     }

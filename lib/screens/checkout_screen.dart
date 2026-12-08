@@ -6,20 +6,34 @@ import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
 import 'delivery_address_screen.dart';
 
-/// Real, server-backed single-product checkout request.
-/// Order creation is performed by the TEST Edge Function/RPC; no payment is
-/// claimed at this stage. Payment becomes available after seller acceptance.
+/// Real, server-backed checkout request: a single product, or — when
+/// [bundleLines] carries 2+ lines from the same seller (cart checkout) —
+/// a bundle order whose discount tiers are derived server-side from the
+/// seller's settings. Order creation is performed by the Edge
+/// Function/RPC; no payment is claimed at this stage. Payment becomes
+/// available after seller acceptance.
+///
+/// Bundle limits (adaptation notes, Phase B): bundle orders are
+/// delivery-only (no personal pickup), and the bundle RPC carries no
+/// buyer-protection/payment-method fields yet, so those selectors are
+/// hidden for bundles instead of pretending to persist them.
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
     super.key,
     required this.product,
     required this.variantId,
     required this.quantity,
+    this.bundleLines,
   });
 
   final Product product;
   final String? variantId;
   final int quantity;
+
+  /// Same-seller cart lines. When set with 2+ lines the order is created
+  /// as a bundle order; [product]/[variantId]/[quantity] mirror line 1.
+  final List<({Product product, String? variantId, int quantity})>?
+      bundleLines;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -31,7 +45,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   MarketplaceTransactionService get _transactions =>
       _transactionService ??= MarketplaceTransactionService();
 
-  String _fulfillment = FeatureFlags.shippingPricingEnabled ? 'kenza_shipping' : 'personal_pickup';
+  bool get _isBundle => (widget.bundleLines?.length ?? 0) >= 2;
+
+  // Bundles are delivery-only; single items keep main's behaviour.
+  late String _fulfillment = _isBundle || FeatureFlags.shippingPricingEnabled
+      ? 'kenza_shipping'
+      : 'personal_pickup';
   String _paymentMethod = FeatureFlags.paymentsEnabled ? 'card' : 'cash_on_delivery';
   Map<String, dynamic>? _delivery;
   bool _protection = false;
@@ -42,10 +61,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _t(String ar, String en, [String? fr]) =>
       _ar ? ar : _fr ? (fr ?? en) : en;
 
-  double get _itemsTotal => widget.product.price * widget.quantity;
+  double get _itemsTotal => _isBundle
+      ? widget.bundleLines!
+          .fold(0.0, (sum, l) => sum + l.product.price * l.quantity)
+      : widget.product.price * widget.quantity;
   double get _shipping => _fulfillment == 'kenza_shipping' ? 70 : 0;
   double get _protectionFee =>
-      _fulfillment == 'kenza_shipping' &&
+      !_isBundle &&
+              _fulfillment == 'kenza_shipping' &&
               FeatureFlags.buyerProtectionEnabled &&
               FeatureFlags.buyerFeeEnabled &&
               _paymentMethod != 'cash_on_delivery' &&
@@ -77,7 +100,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _submitting = true);
     try {
       late final String orderId;
-      if (_fulfillment == 'personal_pickup') {
+      if (_isBundle) {
+        final delivery = _delivery!;
+        final result = await _transactions.createBundleOrder(
+          sellerId: widget.product.ownerId,
+          items: [
+            for (final l in widget.bundleLines!)
+              {
+                'product_id': l.product.id,
+                'variant_id': l.variantId,
+                'quantity': l.quantity,
+              },
+          ],
+          serviceAreaId: delivery['service_area_id'] as String,
+          deliveryAddress: delivery['address'] as String,
+          deliveryLatitude: (delivery['latitude'] as num).toDouble(),
+          deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+        );
+        orderId =
+            (result['bundle_order_id'] ?? result['order_id'] ?? '').toString();
+        if (orderId.isEmpty) {
+          throw Exception(_t(
+            'تعذر إرسال طلب الباندل. حاول مرة أخرى.',
+            'The bundle request could not be sent. Try again.',
+            'La demande groupée n’a pas pu être envoyée. Réessayez.',
+          ));
+        }
+      } else if (_fulfillment == 'personal_pickup') {
         orderId = await _transactions.createPersonalPickupOrder(
           productId: widget.product.id,
           variantId: widget.variantId,
@@ -147,11 +196,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Text(_t('المنتج', 'Item', 'Article'),
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  Text(widget.product.title,
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 6),
-                  Text('${formatPrice(widget.product.price)} × ${widget.quantity}'),
-                  if (widget.variantId != null) ...[
+                  if (_isBundle) ...[
+                    for (final l in widget.bundleLines!)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(l.product.title)),
+                            Text(
+                                '${formatPrice(l.product.price)} × ${l.quantity}'),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _t(
+                        'خصم الباندل (إن وجد) بيتحسب من إعدادات البائع وبيظهر في طلب الباندل بعد الإرسال.',
+                        'Any bundle discount comes from the seller’s tiers and shows on the bundle order after sending.',
+                        'La remise groupée éventuelle vient des paliers du vendeur et s’affiche après l’envoi.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ] else ...[
+                    Text(widget.product.title,
+                        style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 6),
+                    Text(
+                        '${formatPrice(widget.product.price)} × ${widget.quantity}'),
+                  ],
+                  if (!_isBundle && widget.variantId != null) ...[
                     const SizedBox(height: 4),
                     Text(_t('المقاس/اللون المختار محفوظ مع الطلب', 'Selected variant will be saved with the order', 'La variante choisie sera enregistrée avec la commande'),
                         style: Theme.of(context).textTheme.bodySmall),
@@ -179,11 +252,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             contentPadding: EdgeInsets.zero,
             value: 'personal_pickup',
             groupValue: _fulfillment,
-            onChanged: (value) => setState(() {
+            // Bundle orders are delivery-only for now.
+            onChanged: _isBundle
+                ? null
+                : (value) => setState(() {
               _fulfillment = value!;
               _protection = false;
-              _paymentMethod = 'offline';
-            }),
+                    _paymentMethod = 'offline';
+                  }),
             title: Text(_t('استلام شخصي من البائع', 'Personal pickup', 'Retrait chez le vendeur')),
             subtitle: Text(_t('اتفاق مباشر بدون شحن أو حماية من كنزة', 'Direct arrangement without Kenza shipping or protection', 'Accord direct sans livraison ni protection Kenza')),
           ),
@@ -210,6 +286,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               if (landmark.isNotEmpty) Text('${_t('علامة مميزة', 'Landmark', 'Repère')}: $landmark'),
             ],
             const Divider(height: 24),
+            if (_isBundle)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  _t(
+                    'طلب الباندل بيتبعت للبائع الأول؛ الدفع وحماية المشتري للباندل لسه مش مفعّلين، فمش هيتخصم أي مبلغ دلوقتي.',
+                    'The bundle request goes to the seller first; bundle payment and buyer protection are not enabled yet, so nothing is charged now.',
+                    'La demande groupée part d’abord au vendeur; le paiement et la protection groupés ne sont pas encore activés.',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else ...[
             Text(_t('طريقة الدفع', 'Payment method', 'Mode de paiement'),
                 style: Theme.of(context).textTheme.titleMedium),
             RadioListTile<String>(
@@ -250,6 +339,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   'La règle de protection pour le paiement à la livraison n’est pas encore approuvée.',
                 ), style: Theme.of(context).textTheme.bodySmall),
               ),
+            ],
           ] else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

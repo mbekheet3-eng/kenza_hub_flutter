@@ -1027,5 +1027,10 @@
   "protectionWindowLabel": "Fenêtre de protection",
   "passwordStrengthHelper": "Le mot de passe doit comporter au moins 8 caractères, une majuscule, une minuscule et un symbole spécial comme !, @ ou #.",
   "passwordTooWeak": "Mot de passe trop faible. Il doit comporter au moins 8 caractères, une majuscule, une minuscule et un symbole spécial comme !, @ ou #.",
-  "passwordMismatch": "Les mots de passe ne correspondent pas."
+  "passwordMismatch": "Les mots de passe ne correspondent pas.",
+  "addedToCart": "Ajouté au panier",
+  "cartCheckoutSeller": "Acheter chez ce vendeur",
+  "cartItemUnavailable": "Cet article n’est pas disponible pour le moment",
+  "cartBundleUnavailable": "L’achat groupé chez un même vendeur n’est pas encore activé",
+  "cartLoadError": "Impossible de charger le panier. Réessayez."
 }

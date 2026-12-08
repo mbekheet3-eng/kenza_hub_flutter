@@ -19,6 +19,8 @@ import 'product_form_screen.dart';
 import 'conversation_screen.dart';
 import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
+import 'cart_screen.dart';
+import '../services/cart_service.dart';
 import 'checkout_screen.dart';
 import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
@@ -139,7 +141,45 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 label: Text(_l10n.offerLabel),
               ),
             ),
-            const SizedBox(width: 10),
+            if (FeatureFlags.cartEnabled) ...[
+              IconButton.filledTonal(
+                tooltip: _l10n.addToCart,
+                icon: const Icon(Icons.add_shopping_cart_outlined),
+                onPressed: outOfStock
+                    ? null
+                    : () async {
+                        if (!await _ensureLogin() || !mounted) return;
+                        try {
+                          await CartService().add(
+                            productId: product.id,
+                            variantId: selectedVariant?.id,
+                            quantity:
+                                product.hasVariants ? selectedQuantity : 1,
+                          );
+                        } catch (_) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(_l10n.cartLoadError)),
+                          );
+                          return;
+                        }
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(_l10n.addedToCart),
+                            action: SnackBarAction(
+                              label: _l10n.cartTitle,
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) => const CartScreen()),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: FilledButton.icon(
                 onPressed: outOfStock
