@@ -1,3 +1,5 @@
+import '../data/egypt_locations.dart';
+
 class ServiceArea {
   const ServiceArea({
     required this.id,
@@ -33,6 +35,11 @@ class ServiceArea {
         : languageCode == 'fr'
             ? (nameFr?.trim().isNotEmpty == true ? nameFr! : nameEn ?? nameAr)
             : (nameEn?.trim().isNotEmpty == true ? nameEn! : nameAr);
-    return '$name — $city';
+    // Stored governorate/city values are English ('Cairo'); show the
+    // Arabic city name in the Arabic UI instead of "المعادي — Cairo".
+    final cityLabel = languageCode == 'ar'
+        ? (EgyptLocations.arabicNameFor(city) ?? city)
+        : city;
+    return '$name — $cityLabel';
   }
 }

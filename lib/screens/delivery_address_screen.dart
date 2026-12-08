@@ -5,6 +5,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/egypt_locations.dart';
+import '../widgets/egypt_location_selector.dart';
+
 class DeliveryAddressScreen extends StatefulWidget {
   const DeliveryAddressScreen({super.key});
 
@@ -18,6 +21,11 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   final _landmark = TextEditingController();
   List<Map<String, dynamic>> _areas = [];
   String? _areaId;
+  // Cascading governorate/city/district view of the operational
+  // area choice. Options are restricted to active service_areas,
+  // and picking a district is what sets _areaId (unchanged stored
+  // value: service_area_id in the popped result).
+  EgyptLocationSelection _areaSelection = EgyptLocationSelection.empty;
   double? _lat;
   double? _lon;
   final MapController _mapController = MapController();
@@ -44,14 +52,30 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
     try {
       final rows = await Supabase.instance.client
           .from('service_areas')
-          .select('id,name_ar,name_en')
+          .select('id,governorate,city,name_ar,name_en,name_fr')
           .eq('is_active', true)
           .order('name_ar');
       if (!mounted) return;
       setState(() {
         _areas = List<Map<String, dynamic>>.from(rows);
         _loading = false;
-        if (_areas.length == 1) _areaId = _areas.first['id'] as String;
+        if (_areas.length == 1) {
+          _areaId = _areas.first['id'] as String;
+          _areaSelection = _selectionForArea(_areas.first);
+        } else {
+          // Preselect governorate/city when coverage spans only one
+          // of each (today: القاهرة / القاهرة), leaving the district
+          // — the actual coverage choice — to the buyer.
+          final options = _areas.map(_selectionForArea).toList();
+          final governorates = options.map((o) => o.governorate).toSet();
+          final cities = options.map((o) => o.city).toSet();
+          if (governorates.length == 1 && cities.length == 1) {
+            _areaSelection = EgyptLocationSelection(
+              governorate: governorates.first,
+              city: cities.first,
+            );
+          }
+        }
       });
     } catch (error) {
       if (mounted) {
@@ -61,6 +85,27 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
         });
       }
     }
+  }
+
+  EgyptLocationSelection _selectionForArea(Map<String, dynamic> area) =>
+      EgyptLocations.selectionForServiceArea(
+        governorate: area['governorate']?.toString() ?? '',
+        city: area['city']?.toString() ?? '',
+        nameAr: area['name_ar']?.toString() ?? '',
+        exactDistrict: true,
+      );
+
+  void _onAreaSelectionChanged(EgyptLocationSelection selection) {
+    setState(() {
+      _areaSelection = selection;
+      _areaId = null;
+      for (final area in _areas) {
+        if (_selectionForArea(area) == selection) {
+          _areaId = area['id'] as String?;
+          break;
+        }
+      }
+    });
   }
 
   Future<void> _setMapPoint(LatLng point) async {
@@ -127,7 +172,15 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       setState(() {
         _address.text = address;
         _addressResolved = true;
-        if (matchedAreaId != null) _areaId = matchedAreaId;
+        if (matchedAreaId != null) {
+          _areaId = matchedAreaId;
+          for (final area in _areas) {
+            if (area['id'] == matchedAreaId) {
+              _areaSelection = _selectionForArea(area);
+              break;
+            }
+          }
+        }
       });
     } catch (_) {
       if (mounted && requestId == _addressLookupSequence) {
@@ -242,23 +295,28 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: _areaId,
-                    decoration: InputDecoration(
-                      labelText: t('منطقة التشغيل', 'Operational area'),
-                      border: const OutlineInputBorder(),
+                  if (_areas.isEmpty)
+                    Text(
+                      t('لا توجد مناطق توصيل مفعّلة حاليًا.',
+                          'No delivery areas are active yet.'),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    )
+                  else
+                    EgyptLocationSelector(
+                    selection: _areaSelection,
+                    districtOptional: false,
+                    // Only covered places are offered: choosing a
+                    // district here is choosing the operational
+                    // area, so the full Egypt dataset would promise
+                    // delivery Kenza does not cover yet.
+                    restrictedOptions:
+                        _areas.map(_selectionForArea).toList(),
+                    helperText: t(
+                      'تظهر فقط المحافظات والمدن والأحياء التي يغطيها التوصيل حاليًا.',
+                      'Only governorates, cities and districts covered by delivery are shown.',
+                      'Seuls les gouvernorats, villes et quartiers couverts sont affichés.',
                     ),
-                    items: _areas
-                        .map((area) => DropdownMenuItem<String>(
-                              value: area['id'] as String,
-                              child: Text((_ar
-                                      ? area['name_ar']
-                                      : (area['name_en'] ?? area['name_ar']))
-                                  .toString()),
-                            ))
-                        .toList(),
-                    onChanged: (value) => setState(() => _areaId = value),
+                    onChanged: _onAreaSelectionChanged,
                   ),
                   const SizedBox(height: 18),
                   TextField(

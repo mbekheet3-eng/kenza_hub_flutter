@@ -84,6 +84,72 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (result != null && mounted) setState(() => _delivery = result);
   }
 
+  /// Maps any checkout-submit failure to a friendly, localized message.
+  /// Raw server/exception text (PostgrestException, error codes such as
+  /// seller_pickup_not_configured, SQLSTATEs) must never reach the buyer:
+  /// known codes get a specific message, already-friendly service
+  /// messages pass through, and everything else falls back to a generic
+  /// "could not send, try again" message.
+  String _friendlyCheckoutError(Object error) {
+    final raw = error.toString();
+    final generic = _t(
+      'تعذر إرسال الطلب حاليًا. لم يتم إرسال أي طلب، حاول مرة أخرى.',
+      'The request could not be sent right now. No order was submitted; please try again.',
+      'La demande n’a pas pu être envoyée. Aucune commande n’a été soumise ; réessayez.',
+    );
+    if (raw.contains('seller_pickup_not_configured')) {
+      // Legacy server before the pickup-without-address migration.
+      // Pickup is agreed with the seller in chat and needs no seller
+      // pickup configuration, so never blame a missing configuration.
+      return _t(
+        'تعذر إرسال طلب الاستلام الشخصي حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.',
+        'The personal-pickup request could not be sent right now. No order was submitted; please try again.',
+        'La demande de retrait personnel n’a pas pu être envoyée. Aucune commande n’a été soumise ; réessayez.',
+      );
+    }
+    if (raw.contains('out_of_stock') ||
+        raw.contains('Product unavailable') ||
+        raw.contains('Product is not available') ||
+        raw.contains('not available for purchase')) {
+      return _t(
+        'المنتج أو الكمية المطلوبة لم تعد متاحة. حدّث الصفحة وحاول مرة أخرى.',
+        'This item or quantity is no longer available. Refresh and try again.',
+        'Cet article ou cette quantité n’est plus disponible. Actualisez et réessayez.',
+      );
+    }
+    if (raw.contains('active purchase request already exists')) {
+      return _t(
+        'عندك طلب قائم على المنتج ده بالفعل. تابعه من طلباتك.',
+        'You already have an active request for this item. Follow it from your orders.',
+        'Vous avez déjà une demande en cours pour cet article. Suivez-la depuis vos commandes.',
+      );
+    }
+    if (raw.contains('Authentication required') ||
+        raw.contains('AuthException') ||
+        raw.contains('42501')) {
+      return _t(
+        'سجّل الدخول الأول وبعدين ابعت الطلب.',
+        'Please sign in first, then send the request.',
+        'Connectez-vous d’abord, puis envoyez la demande.',
+      );
+    }
+    // Preserve messages the service layer already localized for the
+    // buyer, but only when they carry no raw-exception markers.
+    final cleaned = raw.replaceFirst('Exception: ', '').trim();
+    final looksRaw = cleaned.isEmpty ||
+        cleaned.contains('Exception') ||
+        cleaned.contains('Postgrest') ||
+        cleaned.contains('FunctionsHttp') ||
+        cleaned.contains('SocketException') ||
+        cleaned.contains('ClientException') ||
+        cleaned.contains('details:') ||
+        cleaned.contains('hint:') ||
+        cleaned.contains('code:') ||
+        RegExp(r'\b[a-z]+(?:_[a-z]+)+\b').hasMatch(cleaned) ||
+        RegExp(r'\b[0-9A-Z]{5}\b').hasMatch(cleaned);
+    return looksRaw ? generic : cleaned;
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
     if (_fulfillment == 'kenza_shipping' && _delivery == null) {
@@ -153,7 +219,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(_friendlyCheckoutError(error))),
         );
       }
     } finally {
@@ -344,9 +410,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(_t(
-                'الاستلام الشخصي بدون رسوم شحن أو حماية. تفاصيل الاستلام تظهر بعد قبول البائع.',
-                'Personal pickup has no Kenza shipping or buyer-protection fee. Pickup details appear after seller acceptance.',
-                'Le retrait personnel ne comporte pas de frais de livraison ni de protection.',
+                'الاستلام الشخصي باتفاقك مع البائع في شات التطبيق على المكان والوقت، وبدون رسوم شحن أو حماية من كنزا. الدفع للبائع مباشرة عند الاستلام.',
+                'Personal pickup is arranged with the seller in the in-app chat (place and time), with no Kenza shipping or protection fee. You pay the seller directly at pickup.',
+                'Le retrait personnel s’organise avec le vendeur dans la discussion de l’application (lieu et heure), sans frais de livraison ni de protection Kenza. Vous payez le vendeur directement lors du retrait.',
               )),
             ),
           const Divider(height: 24),
@@ -361,11 +427,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _priceLine(_t('الإجمالي', 'Total', 'Total'), _total, bold: true),
           const SizedBox(height: 10),
           Text(
-            _t(
-              'إرسال الطلب لا يخصم أي مبلغ. بعد قبول البائع، يكون أمامك ٢٤ ساعة لإتمام الدفع الإلكتروني.',
-              'Submitting the request does not charge you. After seller acceptance, you have 24 hours to complete online payment.',
-              'L’envoi de la demande ne débite rien. Après acceptation, vous avez 24 heures pour payer en ligne.',
-            ),
+            _fulfillment == 'personal_pickup'
+                ? _t(
+                    'إرسال الطلب لا يخصم أي مبلغ. لو البائع قبل، اتفقوا على مكان ووقت الاستلام في الشات وادفع له مباشرة عند الاستلام.',
+                    'Submitting the request does not charge you. If the seller accepts, agree the pickup place and time in chat and pay them directly at pickup.',
+                    'L’envoi de la demande ne débite rien. Si le vendeur accepte, convenez du lieu et de l’heure dans la discussion et payez-le directement lors du retrait.',
+                  )
+                : _t(
+                    'إرسال الطلب لا يخصم أي مبلغ. بعد قبول البائع، يكون أمامك ٢٤ ساعة لإتمام الدفع الإلكتروني.',
+                    'Submitting the request does not charge you. After seller acceptance, you have 24 hours to complete online payment.',
+                    'L’envoi de la demande ne débite rien. Après acceptation, vous avez 24 heures pour payer en ligne.',
+                  ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 20),
