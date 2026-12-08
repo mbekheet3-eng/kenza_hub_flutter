@@ -37,10 +37,16 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
           .order('accepted_at', ascending: false);
       var privacy = false;
       var marketing = false;
+      var privacySeen = false;
+      var marketingSeen = false;
       for (final row in rows) {
-        if (row['consent_type'] == 'privacy' && !privacy) privacy = true;
-        if (row['consent_type'] == 'marketing' && !marketing) {
+        if (row['consent_type'] == 'privacy' && !privacySeen) {
+          privacy = row['withdrawn_at'] == null;
+          privacySeen = true;
+        }
+        if (row['consent_type'] == 'marketing' && !marketingSeen) {
           marketing = row['withdrawn_at'] == null;
+          marketingSeen = true;
         }
       }
       if (mounted) setState(() {
