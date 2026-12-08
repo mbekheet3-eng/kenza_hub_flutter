@@ -65,6 +65,13 @@ class AccountAccessService {
         .map((row) => row['user_id'] as String)
         .toSet()
         .toList();
+    for (final userId in userIds) {
+      await _client.rpc('log_admin_user_data_access', params: {
+        'p_subject_user_id': userId,
+        'p_action': 'view',
+        'p_reason': 'Review pending Pro Seller application',
+      });
+    }
     final profiles = await _client
         .from('member_public_profiles')
         .select('id,first_name,avatar_url')
