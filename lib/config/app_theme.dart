@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
@@ -56,6 +57,17 @@ final class AppTheme {
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: scheme.surface,
+          statusBarIconBrightness:
+              isLight ? Brightness.dark : Brightness.light,
+          statusBarBrightness: isLight ? Brightness.light : Brightness.dark,
+          systemNavigationBarColor: scheme.surface,
+          systemNavigationBarIconBrightness:
+              isLight ? Brightness.dark : Brightness.light,
+        ),
         elevation: 0,
         centerTitle: true,
         iconTheme: IconThemeData(color: scheme.onSurface),
