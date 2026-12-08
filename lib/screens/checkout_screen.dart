@@ -27,8 +27,8 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _transactions = MarketplaceTransactionService();
-  String _fulfillment = FeatureFlags.paymentsEnabled ? 'kenza_shipping' : 'personal_pickup';
-  String _paymentMethod = 'card';
+  String _fulfillment = FeatureFlags.shippingPricingEnabled ? 'kenza_shipping' : 'personal_pickup';
+  String _paymentMethod = FeatureFlags.paymentsEnabled ? 'card' : 'cash_on_delivery';
   Map<String, dynamic>? _delivery;
   bool _protection = false;
   bool _submitting = false;
@@ -73,13 +73,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _submitting = true);
     try {
       late final String orderId;
-      if (_fulfillment == 'kenza_shipping' && !FeatureFlags.paymentsEnabled) {
-        throw Exception(_t(
-          'الشحن والدفع غير متاحين حاليًا.',
-          'Kenza shipping checkout is not enabled yet.',
-          'La livraison Kenza n’est pas encore activée.',
-        ));
-      }
       if (_fulfillment == 'personal_pickup') {
         orderId = await _transactions.createPersonalPickupOrder(
           productId: widget.product.id,
@@ -170,9 +163,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             contentPadding: EdgeInsets.zero,
             value: 'kenza_shipping',
             groupValue: _fulfillment,
-            onChanged: FeatureFlags.paymentsEnabled ? (value) => setState(() {
+            onChanged: FeatureFlags.shippingPricingEnabled ? (value) => setState(() {
               _fulfillment = value!;
-              _paymentMethod = 'card';
+              _paymentMethod = FeatureFlags.paymentsEnabled ? 'card' : 'cash_on_delivery';
+              _protection = false;
             }) : null,
             title: Text(_t('شحن كنزة', 'Kenza shipping', 'Livraison Kenza')),
             subtitle: Text(_t('توصيل للعنوان مع متابعة الطلب', 'Delivery to your address with order tracking', 'Livraison à votre adresse avec suivi')),
@@ -218,7 +212,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               contentPadding: EdgeInsets.zero,
               value: 'card',
               groupValue: _paymentMethod,
-              onChanged: (value) => setState(() => _paymentMethod = value!),
+              onChanged: FeatureFlags.paymentsEnabled
+                  ? (value) => setState(() => _paymentMethod = value!)
+                  : null,
               title: Text(_t('دفع إلكتروني بعد قبول البائع', 'Online payment after seller acceptance', 'Paiement en ligne après acceptation du vendeur')),
               subtitle: Text(_t('الدفع يتم في صفحة بوابة دفع مستضافة؛ بيانات البطاقة لا تمر على كنزة.', 'Payment opens the provider-hosted page; card details never pass through Kenza.', 'Le paiement se fait sur la page sécurisée du prestataire.')),
             ),
