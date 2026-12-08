@@ -39,7 +39,11 @@ class MarketplaceTransactionService {
           code == 'routing_quota_exceeded') {
         throw Exception(routingMessage);
       }
-      rethrow;
+      // Any other gateway/function failure is also shown to the buyer
+      // only as the friendly routing message; the raw
+      // FunctionsHttpException (status, details, error codes) must
+      // never reach the checkout screen.
+      throw Exception(routingMessage);
     }
   }
 
@@ -109,10 +113,14 @@ class MarketplaceTransactionService {
       if (code == 'routing_temporarily_unavailable' || code == 'routing_quota_exceeded' || code == 'delivery_not_configured')
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
             ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
-      throw Exception(data is Map ? (data['error'] ?? data['error_code'] ?? 'Order could not be created').toString() : 'Invalid delivery-order response');
+      throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+          ? 'تعذر إرسال الطلب حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.'
+          : 'The order could not be sent right now. No order was submitted; please try again.');
     }
     final orderId = data['order_id'];
-    if (orderId is! String || orderId.isEmpty) throw Exception('Order id missing from server response');
+    if (orderId is! String || orderId.isEmpty) throw Exception(AppLocale.notifier.value.languageCode == 'ar'
+        ? 'تعذر تأكيد إرسال الطلب. تابع طلباتك قبل المحاولة مرة أخرى.'
+        : 'The order submission could not be confirmed. Check your orders before trying again.');
     return orderId;
   }
 
@@ -183,9 +191,9 @@ class MarketplaceTransactionService {
             ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
             : 'Road distance could not be verified. The bundle was not submitted.');
       }
-      throw Exception(data is Map
-          ? (data['error'] ?? data['error_code'] ?? 'Bundle order could not be created').toString()
-          : 'Invalid bundle-order response');
+      throw Exception(isArabic
+          ? 'تعذر إرسال طلب الباندل حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.'
+          : 'The bundle request could not be sent right now. No order was submitted; please try again.');
     }
     return Map<String, dynamic>.from(data);
   }
@@ -196,18 +204,49 @@ class MarketplaceTransactionService {
     int quantity = 1,
   }) async {
     await _requireUserId();
-    final result = await _client.rpc(
-      'create_personal_pickup_product_order',
-      params: {
-        'p_product_id': productId,
-        'p_variant_id': variantId,
-        'p_quantity': quantity,
-      },
-    );
-    if (result is! String || result.isEmpty) {
-      throw Exception('Personal pickup order could not be created');
+    final isArabic = AppLocale.notifier.value.languageCode == 'ar';
+    try {
+      final result = await _client.rpc(
+        'create_personal_pickup_product_order',
+        params: {
+          'p_product_id': productId,
+          'p_variant_id': variantId,
+          'p_quantity': quantity,
+        },
+      );
+      if (result is! String || result.isEmpty) {
+        throw Exception(isArabic
+            ? 'تعذر إرسال طلب الاستلام الشخصي. لم يتم إرسال الطلب، حاول مرة أخرى.'
+            : 'The personal-pickup request could not be sent. No order was submitted; please try again.');
+      }
+      return result;
+    } on PostgrestException catch (e) {
+      final message = e.message;
+      if (message.contains('out_of_stock') ||
+          message.contains('Product unavailable') ||
+          message.contains('not available')) {
+        throw Exception(isArabic
+            ? 'المنتج أو الكمية المطلوبة لم تعد متاحة. حدّث الصفحة وحاول مرة أخرى.'
+            : 'This item or quantity is no longer available. Refresh and try again.');
+      }
+      if (message.contains('active purchase request already exists')) {
+        throw Exception(isArabic
+            ? 'عندك طلب قائم على المنتج ده بالفعل. تابعه من طلباتك.'
+            : 'You already have an active request for this item. Follow it from your orders.');
+      }
+      // Includes the legacy seller_pickup_not_configured code: pickup
+      // is agreed in chat and must not require seller configuration.
+      throw Exception(isArabic
+          ? 'تعذر إرسال طلب الاستلام الشخصي حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.'
+          : 'The personal-pickup request could not be sent right now. No order was submitted; please try again.');
+    } catch (e) {
+      // Friendly Exceptions thrown above pass through unchanged;
+      // anything else (network, auth, unexpected) becomes generic.
+      if (e.toString().startsWith('Exception: ')) rethrow;
+      throw Exception(isArabic
+          ? 'تعذر إرسال طلب الاستلام الشخصي حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.'
+          : 'The personal-pickup request could not be sent right now. No order was submitted; please try again.');
     }
-    return result;
   }
 
   Future<void> createOffer({

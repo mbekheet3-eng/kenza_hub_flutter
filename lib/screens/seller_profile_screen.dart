@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/egypt_locations.dart';
 import '../l10n/app_strings.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../utils/relative_time.dart';
+import '../widgets/egypt_location_selector.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
 import 'product_detail_screen.dart';
@@ -60,38 +62,88 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   Future<void> _editLocation() async {
     final strings = AppStrings.of(context)!;
     final location = _details?['location'] as Map<String, dynamic>?;
-    final governorate = TextEditingController(text: location?['governorate'] as String? ?? '');
-    final city = TextEditingController(text: location?['city'] as String? ?? '');
-    final area = TextEditingController(text: location?['area'] as String? ?? '');
+    // Stored governorate/city/area are free text from the old dialog;
+    // parse them into the cascading picker. If they do not parse,
+    // keep them as legacy and re-save verbatim unless the seller
+    // picks a location from the lists.
+    var selection = EgyptLocations.parseParts([
+      location?['governorate'] as String?,
+      location?['city'] as String?,
+      location?['area'] as String?,
+    ]);
+    final legacyGovernorate = location?['governorate'] as String?;
+    final legacyCity = location?['city'] as String?;
+    final legacyArea = location?['area'] as String?;
+    final hasLegacy = selection.isEmpty &&
+        ((legacyGovernorate?.trim().isNotEmpty ?? false) ||
+            (legacyCity?.trim().isNotEmpty ?? false));
+    var touched = false;
     final result = await showDialog<Map<String, String?>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings.sellerLocationTitle),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(strings.sellerLocationPrivacy),
-          const SizedBox(height: 10),
-          TextField(controller: governorate, maxLength: 80, decoration: InputDecoration(labelText: strings.sellerLocationGovernorate)),
-          TextField(controller: city, maxLength: 100, decoration: InputDecoration(labelText: strings.sellerLocationCity)),
-          TextField(controller: area, maxLength: 100, decoration: InputDecoration(labelText: strings.sellerLocationAreaOptional)),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(strings.cancelLabel)),
-          if (location != null)
-            TextButton(onPressed: () => Navigator.pop(dialogContext, {'action': 'hide'}), child: Text(strings.sellerLocationHide)),
-          FilledButton(
-            onPressed: () {
-              if (governorate.text.trim().length < 2 || city.text.trim().length < 2) return;
-              Navigator.pop(dialogContext, {
-                'action': 'save', 'governorate': governorate.text.trim(),
-                'city': city.text.trim(), 'area': area.text.trim(),
-              });
-            },
-            child: Text(strings.sellerLocationSave),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(strings.sellerLocationTitle),
+          content: SingleChildScrollView(
+            child: SizedBox(
+              width: double.maxFinite,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(strings.sellerLocationPrivacy),
+                const SizedBox(height: 12),
+                EgyptLocationSelector(
+                  selection: selection,
+                  helperText: hasLegacy && !touched
+                      ? '${legacyGovernorate ?? ''}، ${legacyCity ?? ''}'
+                          '${(legacyArea?.trim().isNotEmpty ?? false) ? '، $legacyArea' : ''}'
+                      : null,
+                  onChanged: (value) => setDialogState(() {
+                    selection = value;
+                    touched = true;
+                  }),
+                ),
+              ]),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(strings.cancelLabel)),
+            if (location != null)
+              TextButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, {'action': 'hide'}),
+                  child: Text(strings.sellerLocationHide)),
+            FilledButton(
+              onPressed: () {
+                if (!touched && location != null) {
+                  // Untouched: re-save the stored parts verbatim,
+                  // including a district the dataset does not know.
+                  Navigator.pop(dialogContext, {
+                    'action': 'save',
+                    'governorate': legacyGovernorate?.trim() ?? '',
+                    'city': legacyCity?.trim() ?? '',
+                    'area': legacyArea?.trim() ?? '',
+                  });
+                  return;
+                }
+                // seller_public_locations requires governorate + city;
+                // the district (area) stays optional.
+                if (selection.governorate == null ||
+                    selection.city == null) {
+                  return;
+                }
+                Navigator.pop(dialogContext, {
+                  'action': 'save',
+                  'governorate': selection.governorate,
+                  'city': selection.city,
+                  'area': selection.district ?? '',
+                });
+              },
+              child: Text(strings.sellerLocationSave),
+            ),
+          ],
+        ),
       ),
     );
-    governorate.dispose(); city.dispose(); area.dispose();
     if (result == null) return;
     setState(() => _savingLocation = true);
     try {

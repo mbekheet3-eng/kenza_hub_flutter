@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../l10n/app_strings.dart';
 
+import '../data/egypt_locations.dart';
 import '../data/size_systems.dart';
 import '../models/category.dart';
 import '../models/product.dart';
@@ -15,6 +16,7 @@ import '../models/service_area.dart';
 import '../services/marketplace_service.dart';
 import '../services/product_ai_suggestion_service.dart';
 import '../utils/price_format.dart';
+import '../widgets/egypt_location_selector.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({super.key, this.product});
@@ -33,7 +35,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _price = TextEditingController();
-  final _location = TextEditingController();
+  // Location is picked from cascading governorate/city/district
+  // dropdowns and stored composed in products.location (unchanged
+  // column). A legacy free-text value that does not parse into the
+  // dataset is kept in _legacyLocation and re-saved verbatim until
+  // the seller picks a location or clears it.
+  EgyptLocationSelection _locationSelection = EgyptLocationSelection.empty;
+  String? _legacyLocation;
+  // Until the seller touches the picker, saving re-writes the stored
+  // location verbatim (preselection from the delivery area is
+  // display-only and must not silently backfill the column).
+  String? _originalLocation;
+  bool _locationTouched = false;
   final _quantity = TextEditingController(text: '1');
   String? _condition;
   final _size = TextEditingController();
@@ -90,7 +103,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _title.text = product.title;
       _description.text = product.description;
       _price.text = product.price.toStringAsFixed(0);
-      _location.text = product.location ?? '';
+      _originalLocation = product.location;
+      _locationSelection = EgyptLocations.parse(product.location);
+      if (_locationSelection.isEmpty &&
+          (product.location?.trim().isNotEmpty ?? false)) {
+        _legacyLocation = product.location!.trim();
+      }
       _quantity.text = product.quantity.toString();
       _condition = product.condition;
       // The stored size may carry a "(measurements)" suffix; it is split
@@ -116,7 +134,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _title.dispose();
     _description.dispose();
     _price.dispose();
-    _location.dispose();
     _quantity.dispose();
     _size.dispose();
     _sizeLengthCm.dispose();
@@ -175,6 +192,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _gender = gender;
         _isProSeller = isProSeller;
         _serviceAreas = serviceAreas;
+        // Editing a listing that has a delivery area but no stored
+        // location text: preselect the cascading picker from the
+        // area so the seller sees (and keeps) the same place.
+        if (_locationSelection.isEmpty && _legacyLocation == null) {
+          for (final area in serviceAreas) {
+            if (area.id == _serviceAreaId) {
+              _locationSelection = EgyptLocations.selectionForServiceArea(
+                governorate: area.governorate,
+                city: area.city,
+                nameAr: area.nameAr,
+              );
+              break;
+            }
+          }
+        }
         _pickupLatitude = pickupPoint?['latitude'];
         _pickupLongitude = pickupPoint?['longitude'];
         _pickupPointExists = pickupPoint != null;
@@ -1009,6 +1041,43 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return language == 'ar' ? ar : language == 'fr' ? fr : en;
   }
 
+  /// Stored `products.location` value for the current picker state.
+  String get _composedLocation {
+    if (!_locationTouched) return _originalLocation ?? '';
+    final composed = _locationSelection.compose();
+    return composed.isNotEmpty ? composed : (_legacyLocation ?? '');
+  }
+
+  /// Active delivery area matching the picked district, if any.
+  ServiceArea? get _matchedServiceArea {
+    for (final area in _serviceAreas) {
+      if (EgyptLocations.matchesServiceArea(
+        _locationSelection,
+        governorate: area.governorate,
+        city: area.city,
+        nameAr: area.nameAr,
+      )) {
+        return area;
+      }
+    }
+    return null;
+  }
+
+  void _onLocationChanged(EgyptLocationSelection selection) {
+    setState(() {
+      _locationSelection = selection;
+      _locationTouched = true;
+      _legacyLocation = null;
+      // service_area_id follows the picked district: set only on an
+      // exact active-area match, cleared when the seller moves the
+      // listing outside coverage. If the area catalog failed to
+      // load, keep the stored id rather than wiping it blind.
+      if (_serviceAreas.isNotEmpty) {
+        _serviceAreaId = _matchedServiceArea?.id;
+      }
+    });
+  }
+
   Future<void> _capturePickupPoint() async {
     if (_pickupPointLoading || _saving) return;
     setState(() => _pickupPointLoading = true);
@@ -1210,7 +1279,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           categoryId: categoryId,
           audience: _audience,
           condition: condition,
-          location: _location.text,
+          location: _composedLocation,
           serviceAreaId: _serviceAreaId,
           size: size.isEmpty ? null : size,
           brand: brand.isEmpty ? null : brand,
@@ -1234,7 +1303,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           images: _images,
           audience: _audience,
           condition: condition,
-          location: _location.text,
+          location: _composedLocation,
           serviceAreaId: _serviceAreaId,
           size: size.isEmpty ? null : size,
           brand: brand.isEmpty ? null : brand,
@@ -1534,41 +1603,75 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         : null,
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _location,
-                    maxLength: 80,
-                    decoration: InputDecoration(
-                      labelText: _formText('الموقع (اختياري)', 'Location (optional)', 'Lieu (facultatif)'),
-                      hintText: _formText(
-                        'المحافظة أو المدينة أو المنطقة فقط، بدون عنوان تفصيلي',
-                        'Governorate, city or area only — no street address',
-                        'Gouvernorat, ville ou quartier uniquement — sans adresse précise',
-                      ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      _formText('الموقع (اختياري)', 'Location (optional)', 'Lieu (facultatif)'),
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-                  if (_serviceAreas.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _serviceAreas.any((area) => area.id == _serviceAreaId)
-                          ? _serviceAreaId
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: _formText('منطقة التوصيل المتاحة (اختياري)', 'Delivery service area (optional)', 'Zone de livraison (facultatif)'),
+                  const SizedBox(height: 8),
+                  EgyptLocationSelector(
+                    selection: _locationSelection,
+                    enabled: !_saving,
+                    // Active delivery areas are merged into the
+                    // district options so coverage districts stay
+                    // selectable even if the dataset lags behind.
+                    extraOptions: _serviceAreas
+                        .map((area) => EgyptLocations.selectionForServiceArea(
+                              governorate: area.governorate,
+                              city: area.city,
+                              nameAr: area.nameAr,
+                            ))
+                        .toList(),
+                    helperText: _legacyLocation != null
+                        ? _formText(
+                            'الموقع المحفوظ حاليًا: $_legacyLocation — اختر من القوائم لتحديثه.',
+                            'Currently saved location: $_legacyLocation — pick from the lists to update it.',
+                            'Lieu enregistré : $_legacyLocation — choisissez dans les listes pour le mettre à jour.')
+                        : _formText(
+                            'اختر المحافظة ثم المدينة ثم الحي، بدون عنوان تفصيلي.',
+                            'Choose governorate, then city, then district — no street address.',
+                            'Choisissez le gouvernorat, la ville, puis le quartier — sans adresse précise.'),
+                    onChanged: _onLocationChanged,
+                  ),
+                  if (_legacyLocation != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(() {
+                                  _legacyLocation = null;
+                                  _originalLocation = null;
+                                  _locationTouched = true;
+                                }),
+                        icon: const Icon(Icons.clear, size: 18),
+                        label: Text(_formText('مسح الموقع المحفوظ', 'Clear saved location', 'Effacer le lieu enregistré')),
                       ),
-                      items: _serviceAreas.map((area) => DropdownMenuItem<String>(
-                        value: area.id,
-                        child: Text(area.labelFor(Localizations.localeOf(context).languageCode)),
-                      )).toList(),
-                      onChanged: _saving ? null : (value) => setState(() => _serviceAreaId = value),
                     ),
-                  ] else ...[
-                    const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                  if (_serviceAreas.isEmpty)
                     Text(
                       _formText('قائمة مناطق التوصيل قيد التجهيز؛ يمكنك إكمال الإعلان الآن.', 'Delivery areas are being configured; you can publish now.', 'Les zones de livraison sont en cours de configuration ; vous pouvez publier maintenant.'),
                       style: Theme.of(context).textTheme.bodySmall,
+                    )
+                  else if (_matchedServiceArea != null)
+                    Text(
+                      _formText(
+                        'منطقة توصيل متاحة: ${_matchedServiceArea!.labelFor('ar')}',
+                        'Delivery area available: ${_matchedServiceArea!.labelFor('en')}',
+                        'Zone de livraison disponible : ${_matchedServiceArea!.labelFor('fr')}'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    )
+                  else if (_locationSelection.district != null)
+                    Text(
+                      _formText(
+                        'لا توجد منطقة توصيل مفعّلة مطابقة لهذا الحي حاليًا؛ يمكنك إكمال الإعلان الآن.',
+                        'No active delivery area matches this district yet; you can still publish now.',
+                        'Aucune zone de livraison active ne correspond à ce quartier ; vous pouvez publier maintenant.'),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ],
                   const SizedBox(height: 14),
                   Card(
                     child: Padding(
