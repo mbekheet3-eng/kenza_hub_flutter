@@ -10,6 +10,18 @@ abstract final class AppEnvironment {
     defaultValue: 'com.kenza.hub://login-callback/',
   );
 
+  static bool isAllowedAuthRedirectUrl(
+    String redirectUrl, {
+    required String environment,
+  }) {
+    final expectedRedirect = switch (environment) {
+      'test' => 'com.kenza.hub.test://login-callback/',
+      'prod' => 'com.kenza.hub://login-callback/',
+      _ => null,
+    };
+    return expectedRedirect != null && redirectUrl == expectedRedirect;
+  }
+
   /// Only the two explicitly provisioned Supabase projects may be used.
   /// This prevents a TEST build from silently connecting to production and
   /// prevents a PROD build from accidentally targeting the test database.
