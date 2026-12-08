@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'config/app_environment.dart';
 import 'config/app_locale.dart';
 import 'config/feature_flags.dart';
 import 'l10n/app_strings.dart';
@@ -41,11 +42,17 @@ Future<void> main() async {
     }
   }
 
+  const appEnvironment = AppEnvironment.name;
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
-  if (supabaseUrl.isEmpty || supabasePublishableKey.isEmpty) {
+  if (supabaseUrl.isEmpty ||
+      supabasePublishableKey.isEmpty ||
+      !AppEnvironment.isAllowedSupabaseUrl(
+        supabaseUrl,
+        environment: appEnvironment,
+      )) {
     runApp(const MissingConfigurationApp());
     return;
   }
