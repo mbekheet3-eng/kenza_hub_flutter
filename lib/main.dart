@@ -17,11 +17,16 @@ import 'services/push_notification_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Firebase is currently configured for Android only.
+  const appEnvironment = AppEnvironment.name;
+
+  // Firebase is configured only for the production Android app. TEST must
+  // never initialize the production Firebase project or send its analytics/FCM.
+
   // Best-effort: if Firebase fails to start, the app still continues and
   // every feature flag stays off; Supabase init below is unaffected.
   final List<NavigatorObserver> analyticsObservers = <NavigatorObserver>[];
-  if (defaultTargetPlatform == TargetPlatform.android) {
+  if (appEnvironment == 'prod' &&
+      defaultTargetPlatform == TargetPlatform.android) {
     try {
       await Firebase.initializeApp();
       // Analytics collection is automatic once the plugin is linked; the
@@ -42,7 +47,6 @@ Future<void> main() async {
     }
   }
 
-  const appEnvironment = AppEnvironment.name;
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
