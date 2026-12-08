@@ -1,6 +1,8 @@
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 
+import 'app_environment.dart';
+
 /// Launch-time feature flags. Payment remains disabled in production until
 /// the complete sandbox flow has passed end-to-end verification.
 abstract final class FeatureFlags {
@@ -18,7 +20,8 @@ abstract final class FeatureFlags {
     'KENZA_ENABLE_BUNDLES',
     defaultValue: false,
   );
-  static bool _bundlesEnabled = _bundlesTestOverride;
+  static bool _bundlesEnabled =
+      AppEnvironment.name == 'test' && _bundlesTestOverride;
 
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
   static bool get buyerFeeEnabled => _buyerFeeEnabled;
@@ -33,16 +36,31 @@ abstract final class FeatureFlags {
 
   static bool get bundlesEnabled => _bundlesEnabled;
 
+  /// Test-mode flags may only take effect in a TEST build. A PROD build
+  /// that somehow receives the defines stays fail-closed.
+  static bool checkoutTestModeAllowed({
+    required String environment,
+    required bool requested,
+  }) =>
+      environment == 'test' && requested;
+
   /// TEST builds bypass Remote Config for checkout flags so a production
   /// Firebase Remote Config value cannot accidentally disable or enable them.
   static Future<void> initialize() async {
-    if (_checkoutTestMode) {
-      _buyerProtectionEnabled = true;
-      _buyerFeeEnabled = true;
-      _shippingPricingEnabled = true;
-      _paymentsEnabled = true;
-      _bundlesEnabled = _bundlesTestOverride;
-      debugPrint('Kenza checkout TEST mode enabled; Supabase TEST only.');
+    if (AppEnvironment.name == 'test') {
+      // TEST never initializes production Firebase, so Remote Config is
+      // unavailable by design; flags come only from the test defines.
+      if (checkoutTestModeAllowed(
+        environment: AppEnvironment.name,
+        requested: _checkoutTestMode,
+      )) {
+        _buyerProtectionEnabled = true;
+        _buyerFeeEnabled = true;
+        _shippingPricingEnabled = true;
+        _paymentsEnabled = true;
+        _bundlesEnabled = _bundlesTestOverride;
+        debugPrint('Kenza checkout TEST mode enabled; Supabase TEST only.');
+      }
       return;
     }
 
@@ -67,8 +85,7 @@ abstract final class FeatureFlags {
       _shippingPricingEnabled =
           remoteConfig.getBool('shippingPricingEnabled');
       _paymentsEnabled = false;
-      _bundlesEnabled =
-          _bundlesTestOverride || remoteConfig.getBool('bundlesEnabled');
+      _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
     } catch (error) {
       debugPrint('Remote Config fetch failed, flags stay off: $error');
     }

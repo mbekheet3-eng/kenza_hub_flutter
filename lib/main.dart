@@ -51,12 +51,16 @@ Future<void> main() async {
       FirebaseMessaging.onBackgroundMessage(
         firebaseMessagingBackgroundHandler,
       );
-      await FeatureFlags.initialize();
     } catch (error, stackTrace) {
       debugPrint('Firebase initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
+
+  // Feature flags initialize in every environment. In TEST this never
+  // touches Firebase/Remote Config (see FeatureFlags.initialize); in PROD
+  // it runs after the Firebase attempt above, exactly as before.
+  await FeatureFlags.initialize();
 
   await Supabase.initialize(
     url: supabaseUrl,
