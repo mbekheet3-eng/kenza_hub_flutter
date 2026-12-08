@@ -40,6 +40,9 @@ class AuthService {
     required String email,
     required String password,
     required String gender,
+    required bool marketingConsent,
+    required String appVersion,
+    required String privacyPolicyVersion,
   }) async {
     if (gender != 'male' && gender != 'female') {
       final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
@@ -51,6 +54,11 @@ class AuthService {
       data: {
         'display_name': displayName.trim(),
         'gender': gender,
+        'privacy_consent': true,
+        'marketing_consent': marketingConsent,
+        'adult_confirmed': true,
+        'app_version': appVersion,
+        'privacy_policy_version': privacyPolicyVersion,
       },
     );
 
