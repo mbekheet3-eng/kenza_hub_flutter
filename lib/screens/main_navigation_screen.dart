@@ -92,15 +92,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         : _notificationService.watchNotifications();
   }
 
-  /// Messages tab icon with the live unread-notifications badge.
-  /// Notifications no longer have a bell in the home header.
+  /// Messages tab icon badge = unread notifications + unread messages,
+  /// matching the two tab counts inside the inbox.
   Widget _messagesIcon(double iconSize) {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final messagesStream = userId == null
+        ? Stream.value(const <Map<String, dynamic>>[])
+        : Supabase.instance.client
+            .from('messages')
+            .stream(primaryKey: ['id']);
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: _notificationStream,
-      builder: (context, snapshot) {
-        final unreadCount = (snapshot.data ?? const [])
-            .where((notification) => notification['is_read'] != true)
+      stream: messagesStream,
+      builder: (context, messageSnapshot) {
+        final unreadMessages = (messageSnapshot.data ?? const [])
+            .where((m) => m['sender_id'] != userId && m['read_at'] == null)
             .length;
+        return StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _notificationStream,
+          builder: (context, snapshot) {
+            final unreadCount = unreadMessages +
+                (snapshot.data ?? const [])
+                    .where((notification) => notification['is_read'] != true)
+                    .length;
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -128,6 +141,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
               ),
           ],
+            );
+          },
         );
       },
     );

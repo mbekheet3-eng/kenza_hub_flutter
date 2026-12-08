@@ -97,11 +97,48 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
 
   Future<List<Map<String, dynamic>>> _loadConversations() async {
     final rows = await _client.from('conversations')
-        .select('id,product_id,buyer_id,seller_id,created_at,products(title),messages(body,created_at)')
+        .select('id,product_id,buyer_id,seller_id,created_at,products(title),messages(body,created_at,sender_id,read_at)')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
   }
+
+  int _unreadIn(Map<String, dynamic> row) {
+    final messages =
+        (row['messages'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    return messages
+        .where((m) => m['sender_id'] != _userId && m['read_at'] == null)
+        .length;
+  }
+
+  Widget _countBadge(int count) {
+    if (count <= 0) return const SizedBox.shrink();
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.error,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onError,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _tabLabel(String label, int count) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          if (count > 0) ...[const SizedBox(width: 6), _countBadge(count)],
+        ],
+      );
 
   String _otherMemberName(Map<String, dynamic> row) {
     final name = row['_other_member_name'] as String?;
@@ -257,14 +294,56 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         final messages = (row['messages'] as List?)?.cast<Map<String, dynamic>>() ?? [];
         messages.sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
         final preview = messages.isEmpty ? AppStrings.of(context)!.startConversationShort : (messages.first['body']?.toString() ?? AppStrings.of(context)!.messagePreviewFallback);
+        final unread = _unreadIn(row);
         return ListTile(
+          tileColor: unread > 0
+              ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+              : null,
           leading: CircleAvatar(child: KenzaAssetIcon('assets/message.png', size: 24, scale: 1.3)),
-          title: Text(_productTitle(row), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${_otherMemberName(row)} • $preview', maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Text(_date(row['created_at']), style: Theme.of(context).textTheme.bodySmall),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: row['id'] as String)),
-          ).then((_) => _refresh()),
+          title: Text(
+            _productTitle(row),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w500),
+          ),
+          subtitle: Text(
+            '${_otherMemberName(row)} • $preview',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w400),
+          ),
+          trailing: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
+                  color: unread > 0 ? Theme.of(context).colorScheme.error : null,
+                ),
+              ),
+              if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
+            ],
+          ),
+          onTap: () async {
+            if (unread > 0) {
+              try {
+                await _client
+                    .from('messages')
+                    .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+                    .eq('conversation_id', row['id'] as String)
+                    .neq('sender_id', _userId)
+                    .isFilter('read_at', null);
+              } catch (_) {}
+            }
+            if (!context.mounted) return;
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: row['id'] as String)),
+            );
+            _refresh();
+          },
         );
       },
     );
@@ -293,15 +372,39 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
                 : const SizedBox.shrink(),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
-          tabs: [
-            Tab(text: strings.messagesTab),
-            Tab(text: strings.notificationsTitle),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight),
+          child: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _notificationService.watchNotifications(),
+            builder: (context, notifSnapshot) {
+              final unreadNotifications = (notifSnapshot.data ?? const [])
+                  .where((n) => n['is_read'] != true)
+                  .length;
+              return FutureBuilder<List<Map<String, dynamic>>>(
+                future: _conversations,
+                builder: (context, convSnapshot) {
+                  final unreadMessages = (convSnapshot.data ?? const [])
+                      .fold<int>(0, (sum, row) => sum + _unreadIn(row));
+                  return TabBar(
+                    controller: _tabs,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                    labelStyle:
+                        const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    unselectedLabelStyle: const TextStyle(fontSize: 12),
+                    tabs: [
+                      Tab(child: _tabLabel(strings.messagesTab, unreadMessages)),
+                      Tab(
+                        child: _tabLabel(
+                          strings.notificationsTitle,
+                          unreadNotifications,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
       body: TabBarView(

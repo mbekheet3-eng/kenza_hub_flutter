@@ -166,6 +166,12 @@ class _NotificationsListState extends State<NotificationsList> {
             final row = rows[index];
             final unread = row['is_read'] != true;
             return ListTile(
+              tileColor: unread
+                  ? Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.35)
+                  : null,
               onTap: () => _openNotification(row),
               leading: CircleAvatar(
                 backgroundColor: unread
@@ -184,6 +190,9 @@ class _NotificationsListState extends State<NotificationsList> {
                 "${row['body'] ?? ''}\n${_date(row['created_at'])}",
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
+                ),
               ),
               isThreeLine: true,
               trailing: Row(
