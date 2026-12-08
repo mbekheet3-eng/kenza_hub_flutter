@@ -37,6 +37,30 @@ void main() {
       );
     });
 
+    test('OAuth callback scheme must match the selected environment', () {
+      expect(
+        AppEnvironment.isAllowedAuthRedirectUrl(
+          'com.kenza.hub.test://login-callback/',
+          environment: 'test',
+        ),
+        isTrue,
+      );
+      expect(
+        AppEnvironment.isAllowedAuthRedirectUrl(
+          'com.kenza.hub://login-callback/',
+          environment: 'test',
+        ),
+        isFalse,
+      );
+      expect(
+        AppEnvironment.isAllowedAuthRedirectUrl(
+          'com.kenza.hub://login-callback/',
+          environment: 'prod',
+        ),
+        isTrue,
+      );
+    });
+
     test('rejects unknown environments and non-HTTPS URLs', () {
       expect(
         AppEnvironment.isAllowedSupabaseUrl(
