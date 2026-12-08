@@ -49,7 +49,7 @@ class PushNotificationService {
     try {
       await _localNotifications.initialize(
         const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('@drawable/ic_launcher'),
         ),
         onDidReceiveNotificationResponse: (_) => _openNotifications(),
       );

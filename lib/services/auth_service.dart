@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/app_environment.dart';
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
 
+import '../utils/password_strength.dart';
 import 'push_notification_service.dart';
 
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  static const _authRedirectUrl = 'com.kenza.hub://login-callback/';
+  static const _authRedirectUrl = AppEnvironment.authRedirectUrl;
   static StreamSubscription<AuthState>? _recoverySubscription;
   static bool _passwordRecoveryPending = false;
 
@@ -39,7 +41,14 @@ class AuthService {
     required String email,
     required String password,
     required String gender,
+    required bool marketingConsent,
+    required String appVersion,
+    required String privacyPolicyVersion,
   }) async {
+    if (!PasswordStrength.isStrong(password)) {
+      final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
+      throw ArgumentError(strings.passwordTooWeak);
+    }
     if (gender != 'male' && gender != 'female') {
       final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
       throw ArgumentError(strings.genderSelectionRequired);
@@ -50,6 +59,11 @@ class AuthService {
       data: {
         'display_name': displayName.trim(),
         'gender': gender,
+        'privacy_consent': true,
+        'marketing_consent': marketingConsent,
+        'adult_confirmed': true,
+        'app_version': appVersion,
+        'privacy_policy_version': privacyPolicyVersion,
       },
     );
 
@@ -141,6 +155,10 @@ class AuthService {
   }
 
   Future<void> updatePassword(String password) async {
+    if (!PasswordStrength.isStrong(password)) {
+      final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
+      throw ArgumentError(strings.passwordTooWeak);
+    }
     await _client.auth.updateUser(UserAttributes(password: password));
   }
 

@@ -1,6 +1,6 @@
 # Kenza Supabase Test Environment
 
-This document describes the isolated development backend for the Flutter app.
+This document describes the isolated TEST backend and Android app identity.
 
 ## Test project
 
@@ -8,22 +8,51 @@ This document describes the isolated development backend for the Flutter app.
 - Project ref: `zmsqdmctgmquxfnyzzvl`
 - Region: `eu-central-1`
 - API URL: `https://zmsqdmctgmquxfnyzzvl.supabase.co`
-- API key: use the project's **publishable** key (or legacy anon key only for compatibility).
+- Client key: use only this project's **publishable** key. Never use a service-role or secret key in Flutter, Git, CI build arguments, or any public client.
 
-Never put a Supabase `service_role` key or secret API key in Flutter, Git, CI build arguments, or any public client.
+## Environment guard
 
-## Flutter configuration
+The Flutter app reads these compile-time values:
 
-The app already reads these compile-time values in `lib/main.dart`:
-
+- `APP_ENV`: `test` or `prod`
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
+- `AUTH_REDIRECT_URL`
 
-For a local test build, pass the test project's URL and publishable key with `--dart-define`. Do not reuse production values.
+Startup rejects a URL that does not match the explicitly selected environment:
+
+- `test` accepts only `zmsqdmctgmquxfnyzzvl.supabase.co`.
+- `prod` accepts only `mxdcfewkajwvtwtjoeia.supabase.co`.
+
+Unknown environment names, HTTP URLs, and cross-environment URLs are rejected.
+
+## Android application identity
+
+- TEST Debug application ID: `com.kenza.hub.test`
+- Production Release application ID: `com.kenza.hub`
+- TEST OAuth callback: `com.kenza.hub.test://login-callback/`
+- Production OAuth callback: `com.kenza.hub://login-callback/`
+
+The TEST app can be installed beside the production app. The TEST build uses a visible `Kenza TEST` label.
+
+Add the TEST OAuth callback to the TEST Supabase project's Authentication → URL Configuration → Redirect URLs before testing Google/Apple OAuth or any flow that returns through the callback.
 
 ## GitHub Actions
 
-The Debug APK workflow on this branch is configured to build against the test project only. It is manual-only so routine pushes do not create APK builds. Run it from the Actions tab after the team is ready to build and install a test APK.
+The **Build Debug APK** workflow is manual-only and is restricted to `integration/checkout-real-main-20261207`. It:
+
+1. Verifies the selected branch and exact TEST Supabase URL/key.
+2. Builds with `APP_ENV=test`.
+3. Uses the `.test` Android application ID and TEST OAuth callback.
+4. Uploads a TEST-only Debug APK.
+
+The workflow does not build or deploy a production APK. The separate Release workflow remains on the production Supabase project and the production Android application ID.
+
+## Firebase boundary
+
+The repository currently contains a Firebase Android registration for the production package `com.kenza.hub` only. The TEST package is different, so the TEST Debug build deliberately skips the Google Services processing task. Firebase Analytics, Remote Config, and FCM are therefore disabled in TEST until a separate TEST Android app is registered in a non-production Firebase project and its matching `google-services.json` is provisioned.
+
+Do not reuse the production Firebase registration or production FCM credentials for TEST.
 
 ## Backend readiness
 
@@ -40,7 +69,7 @@ Configure these only in the **test project's** Edge Function secrets. Do not cop
 
 ## Safety boundaries
 
-- Production project remains unchanged.
+- Production Supabase project and production database remain unchanged.
 - No production users, profiles, listings, orders, chats, or other user-generated records were copied.
 - No production database migrations or deployments are run from this branch.
 - Do not merge this branch into `main` or the production implementation branch without explicit review and approval.

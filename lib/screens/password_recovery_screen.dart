@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 
 import '../services/auth_service.dart';
+import '../utils/password_strength.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({super.key});
@@ -24,9 +25,15 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   }
 
   Future<void> _save() async {
-    if (_password.text.length < 8 || _password.text != _confirm.text) {
+    if (!PasswordStrength.isStrong(_password.text)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)!.passwordMismatchOrTooShort)),
+        SnackBar(content: Text(AppStrings.of(context)!.passwordTooWeak)),
+      );
+      return;
+    }
+    if (_password.text != _confirm.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.passwordMismatch)),
       );
       return;
     }
@@ -64,7 +71,11 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
           TextField(
             controller: _password,
             obscureText: true,
-            decoration: InputDecoration(labelText: AppStrings.of(context)!.password),
+            decoration: InputDecoration(
+              labelText: AppStrings.of(context)!.passwordMinEight,
+              helperText: AppStrings.of(context)!.passwordStrengthHelper,
+              helperMaxLines: 3,
+            ),
           ),
           const SizedBox(height: 14),
           TextField(

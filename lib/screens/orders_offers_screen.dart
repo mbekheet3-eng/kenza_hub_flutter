@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
@@ -12,6 +13,7 @@ import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
 ///
@@ -45,6 +47,11 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _transactions;
   bool _targetTabResolved = false;
+  DateTime _clock = DateTime.now();
+  // 0 needs my action (default), 1 ongoing, 2 finished, 3 all.
+  int _filterIncoming = 0;
+  int _filterOutgoing = 0;
+  Timer? _clockTimer;
 
   String get _userId => _client.auth.currentUser!.id;
 
@@ -57,10 +64,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       initialIndex: widget.initialTab.clamp(0, 1),
     );
     _reload();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() => _clock = DateTime.now());
+    });
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     _tabs.dispose();
     super.dispose();
   }
@@ -121,7 +132,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOffers() async {
     final rows = await _client.from('product_offers')
-        .select('id,product_id,buyer_id,seller_id,offered_price,counter_price,counter_message,countered_at,currency,status,message,created_at,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,offered_price,counter_price,counter_message,countered_at,currency,status,message,created_at,products(title,price,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -129,7 +140,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,price,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -137,7 +148,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadBundles() async {
     final rows = await _client.from('bundle_orders')
-        .select('id,buyer_id,seller_id,total_price,currency,status,created_at,expires_at,hold_expires_at,bundle_order_items(product_id,products(title))')
+        .select('id,buyer_id,seller_id,total_price,currency,status,created_at,expires_at,hold_expires_at,bundle_order_items(product_id,quantity,products(title,product_images(storage_path,sort_order)))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -168,10 +179,8 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           ...row,
           '_kind': 'bundle',
           'products': {
-            'title': Localizations.localeOf(context).languageCode == 'ar'
-                ? 'طلب مجموعة (${(row['bundle_order_items'] as List? ?? const []).length} منتجات)'
-                : 'Bundle order (${(row['bundle_order_items'] as List? ?? const []).length} products)',
-            'product_images': const [],
+            'title': _bundleTitle(row),
+            'product_images': _bundleImages(row),
           },
         },
     ];
@@ -224,6 +233,110 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         : AppStrings.of(context)!.memberFallback;
   }
 
+  Future<void> _payOrder(Map<String, dynamic> row) async {
+    if (!FeatureFlags.paymentsEnabled) return;
+    try {
+      final response = await _client.functions.invoke(
+        'paymob-checkout',
+        body: {'order_id': row['id']},
+      );
+      final data = response.data;
+      if (response.status < 200 || response.status >= 300 ||
+          data is! Map || data['success'] != true || data['checkout_url'] is! String) {
+        final code = data is Map ? data['error_code']?.toString() : null;
+        throw Exception(code ?? 'checkout_unavailable');
+      }
+      final uri = Uri.tryParse(data['checkout_url'] as String);
+      if (uri == null || uri.scheme != 'https' || uri.host != 'accept.paymob.com') {
+        throw Exception('invalid_checkout_url');
+      }
+      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+      if (!opened) throw Exception('could_not_open_checkout');
+    } catch (error) {
+      if (!mounted) return;
+      debugPrint('Paymob checkout failed: $error');
+      final message = AppStrings.of(context)!.paymentFailedFriendly;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _openProtectionClaim(Map<String, dynamic> row) async {
+    final language = Localizations.localeOf(context).languageCode;
+    final descriptionController = TextEditingController();
+    var reason = 'not_as_photographed';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(language == 'ar' ? 'الإبلاغ عن مشكلة في المنتج' : 'Report an item issue'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                decoration: InputDecoration(labelText: language == 'ar' ? 'سبب الاعتراض' : 'Reason'),
+                items: [
+                  DropdownMenuItem(value: 'not_as_photographed', child: Text(language == 'ar' ? 'مخالف للصور' : 'Different from photos')),
+                  DropdownMenuItem(value: 'quality_mismatch', child: Text(language == 'ar' ? 'مشكلة في الجودة' : 'Quality mismatch')),
+                  DropdownMenuItem(value: 'agreement_mismatch', child: Text(language == 'ar' ? 'مخالف للاتفاق' : 'Different from agreement')),
+                  DropdownMenuItem(value: 'other', child: Text(language == 'ar' ? 'سبب آخر' : 'Other')),
+                ],
+                onChanged: (value) => setDialogState(() => reason = value ?? reason),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descriptionController,
+                minLines: 3,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: language == 'ar' ? 'اشرح المشكلة (10 أحرف على الأقل)' : 'Describe the issue (at least 10 characters)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(language == 'ar' ? 'إلغاء' : 'Cancel')),
+            FilledButton(
+              onPressed: () {
+                final description = descriptionController.text.trim();
+                if (description.length < 10) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text(AppStrings.of(dialogContext)!.validationClaimDescription)),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, {'reason': reason, 'description': description});
+              },
+              child: Text(language == 'ar' ? 'إرسال الاعتراض' : 'Submit claim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    descriptionController.dispose();
+    if (result == null || !mounted) return;
+    try {
+      await _client.from('buyer_protection_claims').insert({
+        'order_id': row['id'],
+        'buyer_id': _userId,
+        'seller_id': row['seller_id'],
+        'reason': result['reason'],
+        'description': result['description'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(language == 'ar' ? 'تم تسجيل الاعتراض وتعليق التسوية لحين مراجعته.' : 'Claim submitted. Seller settlement is on hold for review.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)!.claimFailedFriendly)),
+      );
+    }
+  }
+
   Future<void> _refresh() async {
     setState(() {
       _reload();
@@ -253,6 +366,51 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     return '${date.day}/${date.month}/${date.year} $hour:$minute';
   }
 
+  String _remainingTime(dynamic value) {
+    if (value is! String) return '';
+    final deadline = DateTime.tryParse(value)?.toLocal();
+    if (deadline == null) return '';
+    final remaining = deadline.difference(_clock);
+    final language = Localizations.localeOf(context).languageCode;
+    if (remaining.inSeconds <= 0) {
+      return AppStrings.of(context)!.deadlineExpiredLabel;
+    }
+    final days = remaining.inDays;
+    final hours = remaining.inHours % 24;
+    final minutes = remaining.inMinutes % 60;
+    if (language == 'ar') {
+      String unit(int n, String one, String two, String few, String many) =>
+          n == 1 ? one : n == 2 ? two : n <= 10 ? '$n $few' : '$n $many';
+      final parts = <String>[
+        if (days > 0) unit(days, 'يوم', 'يومان', 'أيام', 'يومًا'),
+        if (hours > 0) unit(hours, 'ساعة', 'ساعتان', 'ساعات', 'ساعة'),
+        if (days == 0 && minutes > 0)
+          unit(minutes, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة'),
+      ];
+      if (parts.isEmpty) return 'أقل من دقيقة';
+      return 'متبقي ${parts.join(' و')}';
+    }
+    if (language == 'fr') {
+      final parts = <String>[
+        if (days > 0) '$days j',
+        if (hours > 0) '$hours h',
+        if (days == 0 && minutes > 0) '$minutes min',
+      ];
+      return parts.isEmpty ? 'Moins d’une minute' : 'Temps restant : ${parts.join(' ')}';
+    }
+    final parts = <String>[
+      if (days > 0) '$days d',
+      if (hours > 0) '$hours h',
+      if (days == 0 && minutes > 0) '$minutes min',
+    ];
+    return parts.isEmpty ? 'Less than a minute' : 'Time left: ${parts.join(' ')}';
+  }
+
+  bool _deadlineActive(dynamic value) {
+    final deadline = value is String ? DateTime.tryParse(value)?.toLocal() : null;
+    return deadline != null && deadline.isAfter(_clock);
+  }
+
   String _status(dynamic value) {
     switch (value) {
       case 'pending': return AppStrings.of(context)!.statusPending;
@@ -262,7 +420,8 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       case 'completed': return AppStrings.of(context)!.statusCompleted;
       case 'delivered': return AppStrings.of(context)!.statusDelivered;
       case 'expired': return AppStrings.of(context)!.statusExpired;
-      default: return value?.toString() ?? '';
+      case 'withdrawn': return AppStrings.of(context)!.statusWithdrawn;
+      default: return AppStrings.of(context)!.statusUnknown;
     }
   }
 
@@ -270,8 +429,41 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     required String table,
     required String id,
     required String status,
+    bool buyerProtectionSelected = false,
   }) async {
     try {
+      if (table == 'product_orders' && status == 'accepted' && buyerProtectionSelected) {
+        final language = Localizations.localeOf(context).languageCode;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(language == 'ar' ? 'موافقة مطلوبة على حماية المشتري' : 'Buyer protection acknowledgement'),
+            content: Text(language == 'ar'
+                ? 'هذا الطلب مشمول بحماية المشتري. إذا وصل المنتج مخالفًا للصور أو الجودة أو لما تم الاتفاق عليه بينك وبين المشتري، يحق للمشتري تقديم اعتراض خلال 48 ساعة من تأكيد الاستلام. عند ثبوت المخالفة، يتم تعليق مستحقاتك وتتحمل أنت رسوم إرجاع المنتج أو الشحن المرتبط بإعادته. لا يتحمل المشتري هذه التكاليف.'
+                : language == 'fr'
+                    ? 'Cette commande est protégée. Si le produit diffère des photos, de la qualité ou de ce qui a été convenu, l’acheteur peut ouvrir une réclamation dans les 48 heures suivant la confirmation de réception. Si le manquement est confirmé, vos fonds restent bloqués et vous prenez en charge les frais de retour ou de réexpédition.'
+                    : 'This order is protected. If the item differs from its photos, quality, or what was agreed, the buyer may open a claim within 48 hours after confirming receipt. If the mismatch is upheld, your proceeds remain on hold and you bear the return or return-shipping costs.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(language == 'ar' ? 'رجوع' : 'Back'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(language == 'ar' ? 'أوافق وأقبل الطلب' : 'I agree and accept'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await MarketplaceTransactionService().acceptProtectedOrder(id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context)!.acceptedToast)),
+        );
+        await _refresh();
+        return;
+      }
       if (table == 'product_offers' && status == 'accepted') {
         await MarketplaceTransactionService().acceptOffer(id);
         if (!mounted) return;
@@ -348,7 +540,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           FilledButton(
             onPressed: () {
               final price = double.tryParse(priceController.text.trim());
-              if (price != null && price > 0) {
+              if (price == null || price <= 0) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  SnackBar(content: Text(AppStrings.of(dialogContext)!.validationCounterPrice)),
+                );
+                return;
+              }
+              if (price > 0) {
                 Navigator.pop(dialogContext, {
                   'price': price.toString(),
                   'message': messageController.text.trim(),
@@ -499,7 +697,15 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         ),
       );
       controller.dispose();
-      if (note == null || note.trim().length < 8) return;
+      if (note == null) return;
+      if (note.trim().length < 8) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppStrings.of(context)!.validationCancelReason)),
+          );
+        }
+        return;
+      }
     } else {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -597,13 +803,6 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     );
   }
 
-  Widget _tab(Future<List<Map<String, dynamic>>> future, Widget Function(List<Map<String, dynamic>>) content) {
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: _loadList(future, content),
-    );
-  }
-
   /// Product thumbnail (first image, signed URL) or the generic icon when the
   /// product has no image or the URL failed to resolve.
   Widget _thumbnail(Map<String, dynamic> row, bool isOffer) {
@@ -630,268 +829,632 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     );
   }
 
+  String _bundleTitle(Map<String, dynamic> row) {
+    final items = (row['bundle_order_items'] as List?) ?? const [];
+    final names = <String>[];
+    for (final item in items) {
+      if (item is Map && item['products'] is Map) {
+        final title = (item['products'] as Map)['title'];
+        if (title is String && title.isNotEmpty) names.add(title);
+      }
+    }
+    if (names.isEmpty) return AppStrings.of(context)!.bundleOrderLabel;
+    final shown = names.take(2).join('، ');
+    return names.length > 2 ? '$shown +${names.length - 2}' : shown;
+  }
+
+  List<dynamic> _bundleImages(Map<String, dynamic> row) {
+    final items = (row['bundle_order_items'] as List?) ?? const [];
+    for (final item in items) {
+      if (item is Map && item['products'] is Map) {
+        final images = (item['products'] as Map)['product_images'];
+        if (images is List && images.isNotEmpty) return images;
+      }
+    }
+    return const [];
+  }
+
+  bool _requiresOnlinePayment(Map<String, dynamic> row) =>
+      row['fulfillment_method'] == 'kenza_shipping' &&
+      ['card', 'wallet', 'instapay'].contains(row['checkout_payment_method']);
+
+  bool _canPay(Map<String, dynamic> row) =>
+      FeatureFlags.paymentsEnabled &&
+      row['payment_status'] == 'unpaid' &&
+      row['checkout_payment_method'] != 'cash_on_delivery' &&
+      row['checkout_payment_method'] != 'offline' &&
+      _deadlineActive(row['payment_due_at']);
+
+  bool _protectionClaimable(Map<String, dynamic> row) =>
+      row['_kind'] == 'order' &&
+      row['buyer_id'] == _userId &&
+      row['status'] == 'completed' &&
+      row['buyer_protection_selected'] == true &&
+      row['protection_status'] == 'active' &&
+      DateTime.tryParse(row['protection_expires_at']?.toString() ?? '')
+              ?.isAfter(_clock) ==
+          true;
+
+  /// True when the next step is mine (drives counters, filter and sorting).
+  bool _needsMyAction(Map<String, dynamic> row) {
+    final isSeller = row['seller_id'] == _userId;
+    final status = row['status'];
+    if (_protectionClaimable(row)) return true;
+    if (isSeller) {
+      if (status == 'pending') return true;
+      if (status == 'accepted') {
+        if (row['postponement_requested_at'] != null) return true;
+        return !_requiresOnlinePayment(row) ||
+            row['payment_status'] == 'paid';
+      }
+      return false;
+    }
+    if (row['_kind'] == 'offer') {
+      return status == 'pending' && row['counter_price'] != null;
+    }
+    if (status == 'accepted') return _canPay(row);
+    if (status == 'delivered') {
+      final waitingCod = row['fulfillment_method'] == 'kenza_shipping' &&
+          row['checkout_payment_method'] == 'cash_on_delivery' &&
+          row['cash_collection_status'] != 'collected';
+      return !waitingCod;
+    }
+    return false;
+  }
+
+  bool _isFinished(Map<String, dynamic> row) =>
+      ['rejected', 'cancelled', 'expired', 'withdrawn'].contains(row['status']) ||
+      (row['status'] == 'completed' && !_protectionClaimable(row));
+
+  DateTime? _deadlineOf(Map<String, dynamic> row) {
+    for (final key in ['payment_due_at', 'expires_at', 'hold_expires_at', 'protection_expires_at']) {
+      final value = row[key];
+      if (value is String) {
+        final parsed = DateTime.tryParse(value)?.toLocal();
+        if (parsed != null && parsed.isAfter(_clock)) return parsed;
+      }
+    }
+    return null;
+  }
+
+  int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
+    int rank(Map<String, dynamic> r) =>
+        _needsMyAction(r) ? 0 : _isFinished(r) ? 2 : 1;
+    final byRank = rank(a).compareTo(rank(b));
+    if (byRank != 0) return byRank;
+    final da = _deadlineOf(a);
+    final db = _deadlineOf(b);
+    if (da != null && db != null) return da.compareTo(db);
+    if (da != null) return -1;
+    if (db != null) return 1;
+    return (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString());
+  }
+
+  /// "Whose turn is it" line shown at the top of each card.
+  (String, bool)? _nextAction(Map<String, dynamic> row) {
+    final strings = AppStrings.of(context)!;
+    final isSeller = row['seller_id'] == _userId;
+    final status = row['status'];
+    final remaining = _remainingTime(
+      row['payment_due_at'] is String ? row['payment_due_at'] : row['expires_at'],
+    );
+    if (_protectionClaimable(row)) {
+      return ('${strings.nextProtectionActive} • ${_remainingTime(row['protection_expires_at'])}', true);
+    }
+    if (isSeller) {
+      if (status == 'pending') {
+        return (remaining.isEmpty
+            ? strings.nextAwaitingYourAccept
+            : '${strings.nextAwaitingYourAccept} — ${strings.expiresInLabel} ${remaining.replaceFirst('متبقي ', '')}', true);
+      }
+      if (status == 'accepted' && row['postponement_requested_at'] != null) {
+        return (strings.nextPostponementReview, true);
+      }
+      if (status == 'accepted') {
+        if (_requiresOnlinePayment(row) && row['payment_status'] != 'paid') {
+          return (strings.nextAwaitingBuyerPayment, false);
+        }
+        return (strings.nextDeliverOrder, true);
+      }
+      return null;
+    }
+    if (row['_kind'] == 'offer' && status == 'pending') {
+      return row['counter_price'] != null
+          ? (strings.nextCounterOffer, true)
+          : (strings.nextAwaitingSeller, false);
+    }
+    if (status == 'pending') return (strings.nextAwaitingSeller, false);
+    if (status == 'accepted') {
+      if (_canPay(row)) {
+        return ('${strings.nextPayWithin} ${remaining.replaceFirst('متبقي ', '')} ${strings.nextPayConsequence}', true);
+      }
+      if (row['payment_status'] == 'paid') {
+        return (strings.amountHeldLabel, false);
+      }
+      return (strings.nextAwaitingDelivery, false);
+    }
+    if (status == 'delivered') return (strings.nextConfirmReceipt, true);
+    return null;
+  }
+
+  String? _paymentFulfillmentLabel(Map<String, dynamic> row) {
+    if (row['_kind'] != 'order') return null;
+    final strings = AppStrings.of(context)!;
+    final payment = switch (row['checkout_payment_method']) {
+      'card' => strings.payCardLabel,
+      'wallet' => strings.payWalletLabel,
+      'instapay' => strings.payInstapayLabel,
+      'cash_on_delivery' => strings.payCodLabel,
+      'offline' => strings.payOfflineLabel,
+      _ => null,
+    };
+    final fulfillment = switch (row['fulfillment_method']) {
+      'kenza_shipping' => strings.fulfillKenzaShippingLabel,
+      'direct_shipping' => strings.fulfillDirectLabel,
+      'personal_pickup' => strings.fulfillPickupLabel,
+      _ => null,
+    };
+    final parts = [if (payment != null) payment, if (fulfillment != null) fulfillment];
+    return parts.isEmpty ? null : parts.join(' • ');
+  }
+
+  Widget _actionButtons(Map<String, dynamic> row) {
+    final strings = AppStrings.of(context)!;
+    final isBundle = row['_kind'] == 'bundle';
+    final isOffer = row['_kind'] == 'offer';
+    final table = isBundle
+        ? 'bundle_orders'
+        : isOffer
+            ? 'product_offers'
+            : 'product_orders';
+    final isSeller = row['seller_id'] == _userId;
+    final status = row['status'];
+    final id = row['id'] as String;
+    final primary = <Widget>[];
+    final secondary = <Widget>[];
+    final menu = <PopupMenuEntry<String>>[];
+
+    void accept() => _updateStatus(
+          table: table,
+          id: id,
+          status: 'accepted',
+          buyerProtectionSelected: row['buyer_protection_selected'] == true,
+        );
+
+    if (isSeller && status == 'pending') {
+      primary.add(FilledButton(onPressed: accept, child: Text(strings.acceptLabel)));
+      secondary.add(OutlinedButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'rejected'),
+        child: Text(strings.rejectLabel),
+      ));
+      if (isOffer) {
+        secondary.add(OutlinedButton(
+          onPressed: () => _counterOffer(row),
+          child: Text(strings.counterOfferLabel),
+        ));
+      }
+    } else if (isOffer && !isSeller && status == 'pending' && row['counter_price'] != null) {
+      primary.add(FilledButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'accepted'),
+        child: Text(strings.acceptCounterLabel),
+      ));
+      secondary.add(OutlinedButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'withdrawn'),
+        child: Text(strings.declineCounterLabel),
+      ));
+    } else if (isBundle && !isSeller && status == 'pending') {
+      secondary.add(OutlinedButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'cancelled'),
+        child: Text(strings.cancelOrderLabel),
+      ));
+    } else if (isBundle && isSeller && status == 'accepted') {
+      primary.add(FilledButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'delivered'),
+        child: Text(strings.markDeliveredLabel),
+      ));
+    } else if (isBundle && !isSeller && status == 'delivered') {
+      primary.add(FilledButton(
+        onPressed: () => _updateStatus(table: table, id: id, status: 'completed'),
+        child: Text(strings.completeOrderLabel),
+      ));
+    } else if (!isOffer && !isBundle && isSeller && status == 'accepted') {
+      if (row['postponement_requested_at'] != null) {
+        primary.add(FilledButton(
+          onPressed: () => _respondPostponement(id, true),
+          child: Text(strings.approveDelayLabel),
+        ));
+        secondary.add(OutlinedButton(
+          onPressed: () => _respondPostponement(id, false),
+          child: Text(strings.declineDelayLabel),
+        ));
+      }
+      if (!_requiresOnlinePayment(row) || row['payment_status'] == 'paid') {
+        primary.add(FilledButton(
+          onPressed: () => _confirmOrderStatusChange(id: id, status: 'delivered'),
+          child: Text(strings.markDeliveredLabel),
+        ));
+      }
+      menu.add(PopupMenuItem(value: 'cancel_valid', child: Text(strings.cancelValidReasonLabel)));
+    } else if (!isOffer && !isBundle && !isSeller && status == 'pending') {
+      menu.add(PopupMenuItem(value: 'cancel_pending', child: Text(strings.cancelOrderLabel)));
+    } else if (!isOffer && !isBundle && !isSeller && status == 'accepted') {
+      if (_canPay(row)) {
+        primary.add(FilledButton(onPressed: () => _payOrder(row), child: Text(strings.payNowLabel)));
+      }
+      secondary.add(OutlinedButton(
+        onPressed: () => _contactSellerForAcceptedOrder(row),
+        child: Text(strings.contactSellerLabel),
+      ));
+      final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
+      if (!extended && row['postponement_requested_at'] == null) {
+        menu.add(PopupMenuItem(value: 'postpone', child: Text(strings.requestDelayLabel)));
+      }
+      menu.add(PopupMenuItem(value: 'cancel_accepted', child: Text(strings.cancelOrderLabel)));
+    } else if (_protectionClaimable(row)) {
+      secondary.add(OutlinedButton(
+        onPressed: () => _openProtectionClaim(row),
+        child: Text(strings.reportIssueLabel),
+      ));
+    } else if (!isOffer && !isBundle && !isSeller && status == 'delivered') {
+      final waitingCod = row['fulfillment_method'] == 'kenza_shipping' &&
+          row['checkout_payment_method'] == 'cash_on_delivery' &&
+          row['cash_collection_status'] != 'collected';
+      if (!waitingCod) {
+        primary.add(FilledButton(
+          onPressed: () => _confirmOrderStatusChange(id: id, status: 'completed'),
+          child: Text(strings.completeOrderLabel),
+        ));
+      }
+      secondary.add(OutlinedButton(
+        onPressed: () => _contactSellerForAcceptedOrder(row),
+        child: Text(strings.contactSellerLabel),
+      ));
+    }
+
+    if (primary.isEmpty && secondary.isEmpty && menu.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(spacing: 8, runSpacing: 8, children: [...primary, ...secondary]),
+          ),
+          if (menu.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: strings.actionTooltipLabel,
+              onSelected: (value) {
+                switch (value) {
+                  case 'cancel_valid':
+                    _cancelAccepted(row, sellerSide: true);
+                  case 'cancel_accepted':
+                    _cancelAccepted(row, sellerSide: false);
+                  case 'cancel_pending':
+                    _confirmOrderStatusChange(id: id, status: 'cancelled');
+                  case 'postpone':
+                    _requestPostponement(row);
+                }
+              },
+              itemBuilder: (_) => menu,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> row) {
+    final strings = AppStrings.of(context)!;
+    final isBundle = row['_kind'] == 'bundle';
+    final isOffer = row['_kind'] == 'offer';
+    final price = row[isBundle ? 'total_price' : isOffer ? 'offered_price' : 'agreed_price'];
+    final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
+    final counterPrice = row['counter_price'];
+    final product = row['products'];
+    final originalPrice = product is Map ? product['price'] : null;
+    final showOriginal = originalPrice is num &&
+        price is num &&
+        (originalPrice.toDouble() - price.toDouble()).abs() > 0.009;
+    final variantColor = row['variant_color'] as String?;
+    final variantSize = row['variant_size'] as String?;
+    final quantity = (row['quantity'] as num?)?.toInt() ?? 1;
+    final language = Localizations.localeOf(context).languageCode;
+    final displayColor =
+        ProductVariant(color: variantColor, size: variantSize, quantity: quantity)
+            .colorLabel(language);
+    final status = row['status']?.toString() ?? '';
+    final statusColor = switch (status) {
+      'accepted' || 'completed' || 'delivered' => Colors.green,
+      'rejected' || 'cancelled' || 'expired' || 'withdrawn' =>
+        Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.primary,
+    };
+    final next = _nextAction(row);
+    final payFulfill = _paymentFulfillmentLabel(row);
+    final pickupSnapshot = row['pickup_address_snapshot'];
+    final theme = Theme.of(context);
+
+    Widget chip(String label, Color color) => Chip(
+          visualDensity: VisualDensity.compact,
+          label: Text(label),
+          side: BorderSide(color: color.withValues(alpha: 0.35)),
+          backgroundColor: color.withValues(alpha: 0.08),
+          labelStyle: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
+          padding: EdgeInsets.zero,
+        );
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          final route = isBundle
+              ? MaterialPageRoute<void>(
+                  builder: (_) => BundleOrderDetailsScreen(bundleOrderId: row['id'] as String),
+                )
+              : MaterialPageRoute<void>(
+                  builder: (_) => TransactionDetailsScreen(
+                    transaction: row,
+                    isOffer: isOffer,
+                    currentUserId: _userId,
+                  ),
+                );
+          Navigator.of(context).push(route).then((_) => _refresh());
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (next != null) ...[
+                Row(
+                  children: [
+                    Icon(
+                      next.$2 ? Icons.bolt : Icons.schedule,
+                      size: 16,
+                      color: next.$2
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        next.$1,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: next.$2
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _thumbnail(row, isOffer),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _productTitle(row),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '${isBundle ? strings.bundleOrderLabel : isOffer ? strings.offerPriceLabel : strings.purchaseOrderLabel}: $priceText',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            if (showOriginal)
+                              Text(
+                                '${strings.originalPriceLabel}: ${formatPrice(originalPrice.toDouble())}',
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (isOffer && counterPrice != null)
+                          Text('${strings.sellerCounterLabel}: ${counterPrice is num ? formatPrice(counterPrice.toDouble()) : counterPrice}'),
+                        if (isOffer && row['counter_message'] is String && (row['counter_message'] as String).isNotEmpty)
+                          Text(row['counter_message'] as String),
+                        Text(
+                          '${_otherMemberName(row)} • ${_date(row['created_at'])}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (variantColor != null || variantSize != null || quantity > 1)
+                          Text(
+                            [
+                              if (variantColor != null) displayColor,
+                              if (variantSize != null) variantSize,
+                              '${strings.quantityLabel}: $quantity',
+                            ].join(' • '),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        if (payFulfill != null)
+                          Text(payFulfill, style: theme.textTheme.bodySmall),
+                        if (!isOffer && !isBundle && row['fulfillment_method'] == 'personal_pickup' && pickupSnapshot is Map)
+                          Text(
+                            '${strings.fulfillPickupLabel}: ${pickupSnapshot['address'] ?? ''}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        if (!isOffer && row['postponement_requested_until'] is String)
+                          Text(
+                            '${strings.delayPendingLabel}: ${_dateTime(row['postponement_requested_until'])}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        if (!isOffer && !isBundle && row['status'] == 'accepted' &&
+                            row['payment_status'] == 'unpaid' &&
+                            row['payment_due_at'] is String &&
+                            !_deadlineActive(row['payment_due_at']))
+                          Text(strings.paymentDeadlineExpiredLabel,
+                              style: TextStyle(color: theme.colorScheme.error)),
+                        if (!isOffer && !isBundle && row['payment_status'] == 'paid')
+                          Text(
+                            row['checkout_payment_method'] == 'cash_on_delivery'
+                                ? strings.cashCollectedLabel
+                                : strings.amountHeldLabel,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  chip(_status(status), statusColor),
+                  if (row['buyer_protection_selected'] == true)
+                    chip(strings.buyerProtectionBadge, theme.colorScheme.tertiary),
+                ],
+              ),
+              _actionButtons(row),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _transactionList(
     List<Map<String, dynamic>> rows, {
     required bool incoming,
   }) {
-    final visibleRows = rows
+    final strings = AppStrings.of(context)!;
+    final tabRows = rows
         .where((row) => (row['seller_id'] == _userId) == incoming)
-        .toList();
-    if (visibleRows.isEmpty) {
-      return _empty(AppStrings.of(context)!.noOrdersOrOffers);
-    }
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: visibleRows.length,
-      itemBuilder: (context, index) {
-        final row = visibleRows[index];
-        // Each row carries its own kind, so prices, labels and actions
-        // resolve per row rather than per tab.
-        final isBundle = row['_kind'] == 'bundle';
-        final isOffer = row['_kind'] == 'offer';
-        final table = isOffer ? 'product_offers' : 'product_orders';
-        final isSeller = row['seller_id'] == _userId;
-        final pending = row['status'] == 'pending';
-        final price = row[isBundle ? 'total_price' : isOffer ? 'offered_price' : 'agreed_price'];
-        final priceText = price is num ? formatPrice(price.toDouble()) : '$price';
-        final counterPrice = row['counter_price'];
-        final counterPriceText =
-            counterPrice is num ? formatPrice(counterPrice.toDouble()) : '$counterPrice';
-        final variantColor = row['variant_color'] as String?;
-        final variantSize = row['variant_size'] as String?;
-        final quantity = (row['quantity'] as num?)?.toInt() ?? 1;
-        final language = Localizations.localeOf(context).languageCode;
-        final displayColor = ProductVariant(color: variantColor, size: variantSize, quantity: quantity).colorLabel(language);
-        final variantSummary = variantColor == null && variantSize == null ? '' :
-          '\n$displayColor${variantColor != null && variantSize != null ? ' / ' : ''}${variantSize ?? ''} • ${language == 'ar' ? 'العدد' : language == 'fr' ? 'Quantité' : 'Qty'}: $quantity';
-        final holdDeadline = row['hold_expires_at'];
-        final holdSummary = !isOffer && row['status'] == 'accepted' && holdDeadline is String
-            ? '\n${language == 'ar' ? 'الحجز حتى' : language == 'fr' ? 'Réservé jusqu’au' : 'Reserved until'}: ${_dateTime(holdDeadline)}'
-            : '';
-        final postponementSummary = !isOffer && row['postponement_requested_until'] is String
-            ? '\n${language == 'ar' ? 'طلب التأجيل حتى' : language == 'fr' ? 'Demande jusqu’au' : 'Requested until'}: ${_dateTime(row['postponement_requested_until'])}'
-            : '';
-        Widget? trailing;
-        if (isBundle) {
-          trailing = null;
-        } else if (isSeller && pending) {
-          trailing = PopupMenuButton<String>(
-            tooltip: AppStrings.of(context)!.actionTooltipLabel,
-            onSelected: (value) {
-              if (value == 'counter') {
-                _counterOffer(row);
-              } else {
-                _updateStatus(table: table, id: row['id'] as String, status: value);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'accepted',
-                child: Text(AppStrings.of(context)!.acceptLabel),
-              ),
-              PopupMenuItem(
-                value: 'rejected',
-                child: Text(AppStrings.of(context)!.rejectLabel),
-              ),
-              if (isOffer)
-                PopupMenuItem(
-                  value: 'counter',
-                  child: Text(language == 'ar' ? 'عرض مضاد' : language == 'fr' ? 'Contre-offre' : 'Counteroffer'),
-                ),
-            ],
-          );
-        } else if (isOffer && !isSeller && pending && row['counter_price'] != null) {
-          trailing = Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => _updateStatus(
-                  table: 'product_offers',
-                  id: row['id'] as String,
-                  status: 'accepted',
-                ),
-                child: Text(language == 'ar' ? 'قبول العرض المضاد' : language == 'fr' ? 'Accepter la contre-offre' : 'Accept counteroffer'),
-              ),
-              TextButton(
-                onPressed: () => _updateStatus(
-                  table: 'product_offers',
-                  id: row['id'] as String,
-                  status: 'withdrawn',
-                ),
-                child: Text(language == 'ar' ? 'رفض العرض المضاد' : language == 'fr' ? 'Refuser la contre-offre' : 'Decline counteroffer'),
-              ),
-            ],
-          );
-        } else if (!isOffer && isSeller && row['status'] == 'accepted') {
-          final hasPostponement = row['postponement_requested_at'] != null;
-          trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (hasPostponement) ...[
-              TextButton(onPressed: () => _respondPostponement(row['id'] as String, true), child: Text(language == 'ar' ? 'موافقة على التأجيل' : language == 'fr' ? 'Accepter' : 'Approve delay')),
-              TextButton(onPressed: () => _respondPostponement(row['id'] as String, false), child: Text(language == 'ar' ? 'رفض التأجيل' : language == 'fr' ? 'Refuser' : 'Decline delay')),
-            ],
-            TextButton(onPressed: () => _confirmOrderStatusChange(id: row['id'] as String, status: 'delivered'), child: Text(AppStrings.of(context)!.markDeliveredLabel)),
-            TextButton(onPressed: () => _cancelAccepted(row, sellerSide: true), child: Text(language == 'ar' ? 'إلغاء لسبب حقيقي' : language == 'fr' ? 'Annuler (motif valable)' : 'Cancel for valid reason')),
-          ]);
-        } else if (!isOffer && !isSeller && pending) {
-          trailing = TextButton(
-            onPressed: () => _confirmOrderStatusChange(
-              id: row['id'] as String,
-              status: 'cancelled',
-            ),
-            child: Text(AppStrings.of(context)!.cancelOrderLabel),
-          );
-        } else if (!isOffer && !isSeller && row['status'] == 'accepted') {
-          final hasPostponement = row['postponement_requested_at'] != null;
-          final extended = ((row['postponement_extension_count'] as num?)?.toInt() ?? 0) >= 1;
-          trailing = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            TextButton(onPressed: () => _contactSellerForAcceptedOrder(row), child: Text(AppStrings.of(context)!.contactSellerLabel)),
-            if (!extended && !hasPostponement)
-              TextButton(onPressed: () => _requestPostponement(row), child: Text(language == 'ar' ? 'طلب تأجيل' : language == 'fr' ? 'Demander un délai' : 'Request delay')),
-            if (hasPostponement)
-              Text(language == 'ar' ? 'طلب التأجيل قيد المراجعة' : language == 'fr' ? 'Demande en attente' : 'Delay request pending'),
-            TextButton(onPressed: () => _cancelAccepted(row, sellerSide: false), child: Text(AppStrings.of(context)!.cancelOrderLabel)),
-          ]);
-        } else if (!isOffer && !isSeller && row['status'] == 'delivered') {
-          trailing = Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => _contactSellerForAcceptedOrder(row),
-                child: Text(AppStrings.of(context)!.contactSellerLabel),
-              ),
-              TextButton(
-                onPressed: () => _confirmOrderStatusChange(
-                  id: row['id'] as String,
-                  status: 'completed',
-                ),
-                child: Text(AppStrings.of(context)!.completeOrderLabel),
-              ),
-            ],
-          );
-        }
-
-        final status = row['status']?.toString() ?? '';
-        final statusColor = switch (status) {
-          'accepted' || 'completed' || 'delivered' => Colors.green,
-          'rejected' || 'cancelled' || 'expired' => Theme.of(context).colorScheme.error,
-          _ => Theme.of(context).colorScheme.primary,
+        .toList()
+      ..sort(_compareRows);
+    final filter = incoming ? _filterIncoming : _filterOutgoing;
+    bool matches(Map<String, dynamic> row, int f) => switch (f) {
+          0 => _needsMyAction(row),
+          1 => !_needsMyAction(row) && !_isFinished(row),
+          2 => _isFinished(row),
+          _ => true,
         };
-
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              final route = isBundle
-                  ? MaterialPageRoute<void>(
-                      builder: (_) => BundleOrderDetailsScreen(
-                        bundleOrderId: row['id'] as String,
-                      ),
-                    )
-                  : MaterialPageRoute<void>(
-                      builder: (_) => TransactionDetailsScreen(
-                        transaction: row,
-                        isOffer: isOffer,
-                        currentUserId: _userId,
-                      ),
-                    );
-              Navigator.of(context).push(route).then((_) => _refresh());
-            },
-            child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _thumbnail(row, isOffer),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _productTitle(row),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text('${isOffer ? AppStrings.of(context)!.offerPriceLabel : AppStrings.of(context)!.purchaseOrderLabel}: $priceText'),
-                      if (isOffer && row['counter_price'] != null)
-                        Text('${language == 'ar' ? 'عرض البائع المضاد' : language == 'fr' ? 'Contre-offre du vendeur' : 'Seller counteroffer'}: $counterPriceText'),
-                      if (isOffer && row['counter_message'] is String && (row['counter_message'] as String).isNotEmpty)
-                        Text(row['counter_message'] as String),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Chip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text(_status(status)),
-                          side: BorderSide(color: statusColor.withValues(alpha: 0.35)),
-                          backgroundColor: statusColor.withValues(alpha: 0.08),
-                          labelStyle: TextStyle(color: statusColor, fontWeight: FontWeight.w600),
-                          padding: EdgeInsets.zero,
-                        ),
-                      ),
-                      Text('${_otherMemberName(row)} • ${_date(row['created_at'])}$variantSummary$holdSummary$postponementSummary'),
-                    ],
-                  ),
+    final labels = [
+      strings.filterNeedsAction,
+      strings.filterOngoing,
+      strings.filterFinished,
+      strings.filterAll,
+    ];
+    final visible = tabRows.where((row) => matches(row, filter)).toList();
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++) ...[
+                ChoiceChip(
+                  label: Text('${labels[i]} (${tabRows.where((r) => matches(r, i)).length})'),
+                  selected: filter == i,
+                  onSelected: (_) => setState(() {
+                    if (incoming) {
+                      _filterIncoming = i;
+                    } else {
+                      _filterOutgoing = i;
+                    }
+                  }),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  trailing,
-                ],
+                const SizedBox(width: 8),
               ],
-            ),
+            ],
           ),
-          ),
-        );
-      },
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? _empty(switch (filter) {
+                  0 => strings.emptyNeedsAction,
+                  1 => strings.emptyOngoing,
+                  2 => strings.emptyFinished,
+                  _ => strings.noOrdersOrOffers,
+                })
+              : ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) => _card(visible[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabLabel(String label, int count) {
+    if (count == 0) return Tab(text: label);
+    return Tab(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          const SizedBox(width: 6),
+          Badge(label: Text('$count')),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
-        bottom: TabBar(
-          controller: _tabs,
-          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
-          tabs: [
-            Tab(text: AppStrings.of(context)!.ordersIncomingTab),
-            Tab(text: AppStrings.of(context)!.ordersOutgoingTab),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              AppStrings.of(context)!.ordersAndOffersSubtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
+    final strings = AppStrings.of(context)!;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _transactions,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        int needsCount(bool incoming) => rows
+            .where((row) =>
+                (row['seller_id'] == _userId) == incoming && _needsMyAction(row))
+            .length;
+        return Scaffold(
+          appBar: AppBar(
+            centerTitle: true,
+            title: Text(strings.ordersAndOffersTitle),
+            bottom: TabBar(
               controller: _tabs,
-              children: [
-                _tab(_transactions, (rows) => _transactionList(rows, incoming: true)),
-                _tab(_transactions, (rows) => _transactionList(rows, incoming: false)),
+              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontSize: 13),
+              tabs: [
+                _tabLabel(strings.ordersIncomingTab, needsCount(true)),
+                _tabLabel(strings.ordersOutgoingTab, needsCount(false)),
               ],
             ),
           ),
-        ],
-      ),
+          body: TabBarView(
+            controller: _tabs,
+            children: [
+              RefreshIndicator(
+                onRefresh: _refresh,
+                child: _loadList(_transactions, (r) => _transactionList(r, incoming: true)),
+              ),
+              RefreshIndicator(
+                onRefresh: _refresh,
+                child: _loadList(_transactions, (r) => _transactionList(r, incoming: false)),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

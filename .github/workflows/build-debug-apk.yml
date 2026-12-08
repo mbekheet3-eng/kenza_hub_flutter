@@ -15,6 +15,29 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Guard TEST-only build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/integration/checkout-real-main-20261207" ]]; then
+            echo "::error::TEST APKs may only be built from integration/checkout-real-main-20261207."
+            exit 1
+          fi
+          TEST_SUPABASE_URL="https://zmsqdmctgmquxfnyzzvl.supabase.co"
+          TEST_SUPABASE_PUBLISHABLE_KEY="sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4"
+          [[ "$TEST_SUPABASE_URL" == "https://zmsqdmctgmquxfnyzzvl.supabase.co" ]] || {
+            echo "::error::Unexpected Supabase URL for TEST build."; exit 1;
+          }
+          [[ "$TEST_SUPABASE_PUBLISHABLE_KEY" == "sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4" ]] || {
+            echo "::error::Unexpected Supabase publishable key for TEST build."; exit 1;
+          }
+          [[ "$TEST_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* ]] || {
+            echo "::error::A publishable key is required; secret/service keys are forbidden."; exit 1;
+          }
+          {
+            echo "KENZA_TEST_SUPABASE_URL=$TEST_SUPABASE_URL"
+            echo "KENZA_TEST_SUPABASE_PUBLISHABLE_KEY=$TEST_SUPABASE_PUBLISHABLE_KEY"
+          } >> "$GITHUB_ENV"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -27,6 +50,9 @@ jobs:
 
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
 
       - name: Generate Android platform files for this build
         run: flutter create --platforms=android --org com.kenza --project-name hub .
@@ -48,13 +74,17 @@ jobs:
               if manifest_start < 0 or manifest_end < 0:
                   raise SystemExit("Could not locate Android manifest root.")
               text = text[:manifest_end + 1] + "\n    " + permission + text[manifest_end + 1:]
+          text = text.replace(
+              'android:scheme="com.kenza.hub"',
+              'android:scheme="${authRedirectScheme}"',
+          )
           if 'android:host="login-callback"' not in text:
               callback = """
                       <intent-filter>
                           <action android:name="android.intent.action.VIEW" />
                           <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="com.kenza.hub" android:host="login-callback" />
+                          <data android:scheme="${authRedirectScheme}" android:host="login-callback" />
                       </intent-filter>"""
               launcher = '<category android:name="android.intent.category.LAUNCHER" />'
               if launcher not in text:
@@ -65,6 +95,7 @@ jobs:
                   raise SystemExit("Could not locate the launcher intent-filter boundary.")
               launcher_end += len("</intent-filter>")
               text = text[:launcher_end] + "\n" + callback + text[launcher_end:]
+          text = re.sub(r'android:label="[^"]*"', 'android:label="Kenza TEST"', text, count=1)
           manifest.write_text(text)
 
           gradle_files = list(Path("android/app").glob("build.gradle*"))
@@ -88,13 +119,70 @@ jobs:
           if namespace_count != 1:
               raise SystemExit("Could not set Android namespace.")
           gradle.write_text("\n".join(lines) + "\n")
+
+          if gradle.suffix != ".kts":
+              raise SystemExit("Expected Kotlin DSL Android Gradle file for the TEST build.")
+          gtext = gradle.read_text()
+          if 'manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"' not in gtext:
+              gtext = gtext.replace(
+                  'applicationId = "com.kenza.hub"',
+                  'applicationId = "com.kenza.hub"\n        manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"',
+                  1,
+              )
+          if 'applicationIdSuffix = ".test"' not in gtext:
+              gtext = gtext.replace(
+                  '    buildTypes {',
+                  '    buildTypes {\n        getByName("debug") {\n            applicationIdSuffix = ".test"\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"\n        }',
+                  1,
+              )
+          if 'manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"' not in gtext:
+              gtext = gtext.replace(
+                  'applicationIdSuffix = ".test"',
+                  'applicationIdSuffix = ".test"\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"',
+                  1,
+              )
+          firebase_guard = 'tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {\n    enabled = false\n}'
+          if firebase_guard not in gtext:
+              gtext += '\n// TEST must not send analytics or push tokens to the production Firebase project.\n' + firebase_guard + '\n'
+          if 'applicationIdSuffix = ".test"' not in gtext:
+              raise SystemExit("Could not isolate the TEST Android package identity.")
+          if 'com.kenza.hub.test' not in gtext:
+              raise SystemExit("Could not configure the TEST OAuth scheme.")
+          gradle.write_text(gtext)
           PY
+
+      - name: Verify TEST Android build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'applicationIdSuffix = ".test"' android/app/build.gradle.kts
+          grep -Fq 'authRedirectScheme"] = "com.kenza.hub.test"' android/app/build.gradle.kts
+          grep -Fq 'processDebugGoogleServices' android/app/build.gradle.kts
+          grep -Fq 'android:scheme="${authRedirectScheme}"' android/app/src/main/AndroidManifest.xml
 
       - name: Build internal testing APK
         run: >
           flutter build apk --debug
-          --dart-define=SUPABASE_URL=https://mxdcfewkajwvtwtjoeia.supabase.co
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_lQr0NWJLqKP6lPx44ZCxAw_CtGsmpE-
+          --dart-define=APP_ENV=test
+          --dart-define=SUPABASE_URL=$KENZA_TEST_SUPABASE_URL
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=$KENZA_TEST_SUPABASE_PUBLISHABLE_KEY
+          --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
+          --dart-define=KENZA_CHECKOUT_TEST_MODE=true
+          --dart-define=KENZA_ENABLE_BUNDLES=true
+
+      - name: Verify TEST APK application ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          apkanalyzer="$(find "$sdk_root" -type f -name apkanalyzer -perm -u+x -print -quit)"
+          test -n "$apkanalyzer"
+          package_id="$("$apkanalyzer" manifest application-id build/app/outputs/flutter-apk/app-debug.apk)"
+          if [[ "$package_id" != "com.kenza.hub.test" ]]; then
+            echo "::error::Expected com.kenza.hub.test but built $package_id"
+            exit 1
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
