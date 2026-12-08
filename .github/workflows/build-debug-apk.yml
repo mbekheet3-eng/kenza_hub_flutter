@@ -123,24 +123,24 @@ jobs:
           if 'manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"' not in gtext:
               gtext = gtext.replace(
                   'applicationId = "com.kenza.hub"',
-                  'applicationId = "com.kenza.hub"\\n        manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"',
+                  'applicationId = "com.kenza.hub"\n        manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"',
                   1,
               )
           if 'applicationIdSuffix = ".test"' not in gtext:
               gtext = gtext.replace(
                   '    buildTypes {',
-                  '    buildTypes {\\n        getByName("debug") {\\n            applicationIdSuffix = ".test"\\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"\\n        }',
+                  '    buildTypes {\n        getByName("debug") {\n            applicationIdSuffix = ".test"\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"\n        }',
                   1,
               )
           if 'manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"' not in gtext:
               gtext = gtext.replace(
                   'applicationIdSuffix = ".test"',
-                  'applicationIdSuffix = ".test"\\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"',
+                  'applicationIdSuffix = ".test"\n            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"',
                   1,
               )
-          firebase_guard = 'tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {\\n    enabled = false\\n}'
+          firebase_guard = 'tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {\n    enabled = false\n}'
           if firebase_guard not in gtext:
-              gtext += '\\n// TEST must not send analytics or push tokens to the production Firebase project.\\n' + firebase_guard + '\\n'
+              gtext += '\n// TEST must not send analytics or push tokens to the production Firebase project.\n' + firebase_guard + '\n'
           if 'applicationIdSuffix = ".test"' not in gtext:
               raise SystemExit("Could not isolate the TEST Android package identity.")
           if 'com.kenza.hub.test' not in gtext:
