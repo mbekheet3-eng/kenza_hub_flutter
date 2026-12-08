@@ -43,6 +43,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _openingSell = false;
   final _notificationService = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notificationStream;
+
+  /// Cached once per auth state: _messagesIcon runs for both icon and
+  /// selectedIcon on every build, and creating realtime streams there
+  /// resubscribes duplicate channel topics and can throw.
+  late Stream<List<Map<String, dynamic>>> _messagesStream;
   Future<int> _ordersActionCount = Future.value(0);
   late final StreamSubscription<AuthState> _authSubscription;
   late final List<GlobalKey<NavigatorState>> _navigatorKeys;
@@ -53,6 +58,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     MainNavigationScreen._notificationMessageHandler = _openMessagesFromNotification;
     _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
     _notificationStream = _currentNotificationStream();
+    _messagesStream = _currentMessagesStream();
     _ordersActionCount = _loadOrdersActionCount();
     // Refresh the signed-in user's public "last active" timestamp
     // (best-effort; failures are silent).
@@ -62,6 +68,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (!mounted) return;
       setState(() {
         _notificationStream = _currentNotificationStream();
+        _messagesStream = _currentMessagesStream();
         _ordersActionCount = _loadOrdersActionCount();
         _messagesInitialTab = 0;
         if (state.session == null) {
@@ -92,17 +99,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         : _notificationService.watchNotifications();
   }
 
+  Stream<List<Map<String, dynamic>>> _currentMessagesStream() {
+    if (Supabase.instance.client.auth.currentUser == null) {
+      return Stream.value(const <Map<String, dynamic>>[]);
+    }
+    try {
+      return Supabase.instance.client
+          .from('messages')
+          .stream(primaryKey: ['id']);
+    } catch (_) {
+      return Stream.value(const <Map<String, dynamic>>[]);
+    }
+  }
+
   /// Messages tab icon badge = unread notifications + unread messages,
   /// matching the two tab counts inside the inbox.
   Widget _messagesIcon(double iconSize) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    final messagesStream = userId == null
-        ? Stream.value(const <Map<String, dynamic>>[])
-        : Supabase.instance.client
-            .from('messages')
-            .stream(primaryKey: ['id']);
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: messagesStream,
+      stream: _messagesStream,
       builder: (context, messageSnapshot) {
         final unreadMessages = (messageSnapshot.data ?? const [])
             .where((m) => m['sender_id'] != userId && m['read_at'] == null)

@@ -36,7 +36,12 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
   late final TabController _tabs;
   late Future<List<Map<String, dynamic>>> _conversations;
 
-  String get _userId => _client.auth.currentUser!.id;
+  /// Cached once: creating a realtime stream inside build() resubscribes on
+  /// every rebuild and can throw on duplicate channel topics, blanking the
+  /// whole screen. Counts must never be able to take the screen down.
+  late final Stream<List<Map<String, dynamic>>> _notificationsStream;
+
+  String? get _userId => _client.auth.currentUser?.id;
 
   @override
   void initState() {
@@ -49,6 +54,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     MessagesInboxScreen._showTabHandler = (index) {
       if (mounted) _tabs.animateTo(index.clamp(0, 1));
     };
+    _notificationsStream = _safeNotificationsStream();
     _reload();
   }
 
@@ -63,15 +69,37 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     _conversations = _loadConversations();
   }
 
+  Stream<List<Map<String, dynamic>>> _safeNotificationsStream() {
+    try {
+      return _notificationService.watchNotifications();
+    } catch (_) {
+      return Stream.value(const <Map<String, dynamic>>[]);
+    }
+  }
+
+  /// Defensive parse: embedded rows are not guaranteed to be
+  /// Map<String, dynamic> in every payload shape; a bad cast here used to
+  /// throw inside builders and blank the screen.
+  List<Map<String, dynamic>> _messagesOf(Map<String, dynamic> row) {
+    final raw = row['messages'];
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
+  }
+
   Future<List<Map<String, dynamic>>> _attachOtherMemberNames(
     List<dynamic> rawRows,
   ) async {
     final rows = rawRows.cast<Map<String, dynamic>>();
-    final otherMemberIds = rows.map((row) {
-      return row['buyer_id'] == _userId
-          ? row['seller_id'] as String
-          : row['buyer_id'] as String;
-    }).toSet().toList();
+    final otherMemberIds = rows
+        .map((row) => row['buyer_id'] == _userId
+            ? row['seller_id']?.toString()
+            : row['buyer_id']?.toString())
+        .whereType<String>()
+        .toSet()
+        .toList();
 
     if (otherMemberIds.isEmpty) return [];
 
@@ -79,15 +107,16 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         .from('member_public_profiles')
         .select('id,first_name')
         .inFilter('id', otherMemberIds);
-    final names = {
+    final names = <String, String?>{
       for (final profile in profiles)
-        profile['id'] as String: profile['first_name'] as String?,
+        if (profile['id'] != null)
+          profile['id'].toString(): profile['first_name']?.toString(),
     };
 
     return rows.map((row) {
       final otherId = row['buyer_id'] == _userId
-          ? row['seller_id'] as String
-          : row['buyer_id'] as String;
+          ? row['seller_id']?.toString()
+          : row['buyer_id']?.toString();
       return {
         ...row,
         '_other_member_name': names[otherId],
@@ -96,6 +125,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
   }
 
   Future<List<Map<String, dynamic>>> _loadConversations() async {
+    if (_userId == null) return const [];
     final rows = await _client.from('conversations')
         .select('id,product_id,buyer_id,seller_id,created_at,products(title),messages(body,created_at,sender_id,read_at)')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
@@ -104,11 +134,14 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
   }
 
   int _unreadIn(Map<String, dynamic> row) {
-    final messages =
-        (row['messages'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    return messages
-        .where((m) => m['sender_id'] != _userId && m['read_at'] == null)
-        .length;
+    try {
+      return _messagesOf(row)
+          .where((m) =>
+              m['sender_id']?.toString() != _userId && m['read_at'] == null)
+          .length;
+    } catch (_) {
+      return 0;
+    }
   }
 
   Widget _countBadge(int count) {
@@ -291,7 +324,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final row = rows[index];
-        final messages = (row['messages'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+        final messages = _messagesOf(row);
         messages.sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
         final preview = messages.isEmpty ? AppStrings.of(context)!.startConversationShort : (messages.first['body']?.toString() ?? AppStrings.of(context)!.messagePreviewFallback);
         final unread = _unreadIn(row);
@@ -375,16 +408,26 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight),
           child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: _notificationService.watchNotifications(),
+            stream: _notificationsStream,
             builder: (context, notifSnapshot) {
-              final unreadNotifications = (notifSnapshot.data ?? const [])
-                  .where((n) => n['is_read'] != true)
-                  .length;
+              var unreadNotifications = 0;
+              try {
+                unreadNotifications = (notifSnapshot.data ?? const [])
+                    .where((n) => n['is_read'] != true)
+                    .length;
+              } catch (_) {
+                unreadNotifications = 0;
+              }
               return FutureBuilder<List<Map<String, dynamic>>>(
                 future: _conversations,
                 builder: (context, convSnapshot) {
-                  final unreadMessages = (convSnapshot.data ?? const [])
-                      .fold<int>(0, (sum, row) => sum + _unreadIn(row));
+                  var unreadMessages = 0;
+                  try {
+                    unreadMessages = (convSnapshot.data ?? const [])
+                        .fold<int>(0, (sum, row) => sum + _unreadIn(row));
+                  } catch (_) {
+                    unreadMessages = 0;
+                  }
                   return TabBar(
                     controller: _tabs,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 2),
