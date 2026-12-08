@@ -51,6 +51,9 @@ jobs:
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
+      - name: Run Flutter tests
+        run: flutter test
+
       - name: Generate Android platform files for this build
         run: flutter create --platforms=android --org com.kenza --project-name hub .
 
@@ -164,6 +167,20 @@ jobs:
           --dart-define=SUPABASE_URL=$KENZA_TEST_SUPABASE_URL
           --dart-define=SUPABASE_PUBLISHABLE_KEY=$KENZA_TEST_SUPABASE_PUBLISHABLE_KEY
           --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
+
+      - name: Verify TEST APK application ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          apkanalyzer="$(find "$sdk_root" -type f -name apkanalyzer -perm -u+x -print -quit)"
+          test -n "$apkanalyzer"
+          package_id="$("$apkanalyzer" manifest application-id build/app/outputs/flutter-apk/app-debug.apk)"
+          if [[ "$package_id" != "com.kenza.hub.test" ]]; then
+            echo "::error::Expected com.kenza.hub.test but built $package_id"
+            exit 1
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
