@@ -25,6 +25,8 @@ import 'pro_seller_request_screen.dart';
 import 'seller_profile_screen.dart';
 import 'store_management_screen.dart';
 import 'seller_pickup_address_screen.dart';
+import 'privacy_policy_screen.dart';
+import 'data_protection_settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -639,6 +641,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.privacy_tip_outlined),
+                        title: const Text('الخصوصية وحماية البيانات'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const DataProtectionSettingsScreen()),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.policy_outlined),
+                        title: const Text('سياسة الخصوصية'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
                         ),
                       ),
                       ListTile(
