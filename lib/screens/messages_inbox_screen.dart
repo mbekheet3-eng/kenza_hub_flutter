@@ -367,7 +367,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
                     .from('messages')
                     .update({'read_at': DateTime.now().toUtc().toIso8601String()})
                     .eq('conversation_id', row['id'] as String)
-                    .neq('sender_id', _userId)
+                    .neq('sender_id', _userId ?? '')
                     .isFilter('read_at', null);
               } catch (_) {}
             }
