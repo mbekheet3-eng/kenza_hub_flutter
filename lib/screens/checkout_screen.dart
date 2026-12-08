@@ -26,7 +26,11 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  final _transactions = MarketplaceTransactionService();
+  MarketplaceTransactionService? _transactionService;
+
+  MarketplaceTransactionService get _transactions =>
+      _transactionService ??= MarketplaceTransactionService();
+
   String _fulfillment = FeatureFlags.shippingPricingEnabled ? 'kenza_shipping' : 'personal_pickup';
   String _paymentMethod = FeatureFlags.paymentsEnabled ? 'card' : 'cash_on_delivery';
   Map<String, dynamic>? _delivery;
@@ -180,7 +184,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _protection = false;
               _paymentMethod = 'offline';
             }),
-            title: Text(_t('استلام شخصي من البائع', 'Personal pickup from seller', 'Retrait chez le vendeur')),
+            title: Text(_t('استلام شخصي من البائع', 'Personal pickup', 'Retrait chez le vendeur')),
             subtitle: Text(_t('اتفاق مباشر بدون شحن أو حماية من كنزة', 'Direct arrangement without Kenza shipping or protection', 'Accord direct sans livraison ni protection Kenza')),
           ),
           const Divider(height: 24),
