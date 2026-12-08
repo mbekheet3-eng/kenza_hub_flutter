@@ -167,6 +167,8 @@ jobs:
           --dart-define=SUPABASE_URL=$KENZA_TEST_SUPABASE_URL
           --dart-define=SUPABASE_PUBLISHABLE_KEY=$KENZA_TEST_SUPABASE_PUBLISHABLE_KEY
           --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
+          --dart-define=KENZA_CHECKOUT_TEST_MODE=true
+          --dart-define=KENZA_ENABLE_BUNDLES=true
 
       - name: Verify TEST APK application ID
         shell: bash
