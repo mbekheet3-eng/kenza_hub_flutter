@@ -158,13 +158,18 @@ grant execute on function public.handle_new_user() to supabase_auth_admin;
 
 
 -- Hide public member cards as soon as an account deletion request is accepted.
+create or replace function public.is_active_member_profile(p_user_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $
+  select exists (
+    select 1 from public.profiles p
+    where p.id = p_user_id and p.account_status = 'active'
+  );
+$;
+revoke all on function public.is_active_member_profile(uuid) from public;
+grant execute on function public.is_active_member_profile(uuid) to anon, authenticated;
+
 drop policy if exists "Public member profiles are readable by everyone" on public.member_public_profiles;
 create policy "Active members public profiles are readable"
 on public.member_public_profiles for select to anon, authenticated
-using (
-  exists (
-    select 1 from public.profiles p
-    where p.id = member_public_profiles.id
-      and p.account_status = 'active'
-  )
-);
+using (public.is_active_member_profile(id));
