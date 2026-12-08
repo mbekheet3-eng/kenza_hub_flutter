@@ -23,9 +23,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub"
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["authRedirectScheme"] = "com.kenza.hub.test"
+        }
         release {
             // Keep the current debug signing fallback until the original upload
             // keystore is supplied through the protected CI secrets.
@@ -46,4 +51,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// TEST builds intentionally skip the production Firebase Android registration.
+// Firebase/FCM remain disabled in TEST until a separate TEST Firebase app is configured.
+tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
+    enabled = false
 }
