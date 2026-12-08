@@ -48,7 +48,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   /// selectedIcon on every build, and creating realtime streams there
   /// resubscribes duplicate channel topics and can throw.
   late Stream<List<Map<String, dynamic>>> _messagesStream;
-  Future<int> _ordersActionCount = Future.value(0);
   late final StreamSubscription<AuthState> _authSubscription;
   late final List<GlobalKey<NavigatorState>> _navigatorKeys;
 
@@ -59,7 +58,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
     _notificationStream = _currentNotificationStream();
     _messagesStream = _currentMessagesStream();
-    _ordersActionCount = _loadOrdersActionCount();
     // Refresh the signed-in user's public "last active" timestamp
     // (best-effort; failures are silent).
     MarketplaceService().touchLastActive().catchError((_) {});
@@ -69,7 +67,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() {
         _notificationStream = _currentNotificationStream();
         _messagesStream = _currentMessagesStream();
-        _ordersActionCount = _loadOrdersActionCount();
         _messagesInitialTab = 0;
         if (state.session == null) {
           _selectedIndex = 0;
@@ -112,8 +109,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
   }
 
-  /// Messages tab icon badge = unread notifications + unread messages,
-  /// matching the two tab counts inside the inbox.
+  /// Messages tab icon badge = unread messages + unread notifications,
+  /// matching the two tab counts inside the inbox. Order/offer events
+  /// arrive as notifications, so there is no badge on the account tab.
   Widget _messagesIcon(double iconSize) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     return StreamBuilder<List<Map<String, dynamic>>>(
@@ -158,74 +156,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ],
             );
           },
-        );
-      },
-    );
-  }
-
-  /// Count of orders/offers waiting for my action, for the account-tab badge
-  /// (orders live under the account tab; there is no orders destination).
-  Future<int> _loadOrdersActionCount() async {
-    final client = Supabase.instance.client;
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return 0;
-    try {
-      final results = await Future.wait([
-        client.from('product_offers').select('id').eq('seller_id', userId).eq('status', 'pending'),
-        client.from('product_offers').select('id').eq('buyer_id', userId).eq('status', 'pending').not('counter_price', 'is', null),
-        client.from('product_orders').select('id').eq('seller_id', userId).eq('status', 'pending'),
-        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'accepted').eq('payment_status', 'unpaid'),
-        client.from('product_orders').select('id').eq('buyer_id', userId).eq('status', 'delivered'),
-      ]);
-      var count = results.fold<int>(0, (sum, rows) => sum + rows.length);
-      try {
-        final bundles = await client
-            .from('bundle_orders')
-            .select('id')
-            .eq('seller_id', userId)
-            .eq('status', 'pending');
-        count += bundles.length;
-      } catch (_) {
-        // Bundle tables may not exist on every environment yet.
-      }
-      return count;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  Widget _accountIcon(double iconSize) {
-    return FutureBuilder<int>(
-      future: _ordersActionCount,
-      builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
-            if (count > 0)
-              PositionedDirectional(
-                top: -4,
-                end: -6,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.error,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onError,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-          ],
         );
       },
     );
@@ -327,7 +257,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     if (mounted) {
       setState(() {
-        _ordersActionCount = _loadOrdersActionCount();
         _returnIndex = index;
         _selectedIndex = index;
         // A normal tap on the Messages destination starts fresh builds on
@@ -423,8 +352,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: strings.messages,
           ),
           NavigationDestination(
-            icon: _accountIcon(iconSize),
-            selectedIcon: _accountIcon(iconSize),
+            icon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
+            selectedIcon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
             label: strings.accountTab,
           ),
         ],
