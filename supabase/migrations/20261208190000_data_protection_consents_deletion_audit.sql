@@ -125,19 +125,24 @@ declare
   v_policy text := coalesce(nullif(new.raw_user_meta_data ->> 'privacy_policy_version',''), '2026-12-08');
   v_app text := coalesce(nullif(new.raw_user_meta_data ->> 'app_version',''), 'unknown');
   v_marketing boolean := coalesce((new.raw_user_meta_data ->> 'marketing_consent')::boolean, false);
+  v_gender text := nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'gender'), '');
 begin
   if coalesce((new.raw_user_meta_data ->> 'privacy_consent')::boolean, false) is not true
      or coalesce((new.raw_user_meta_data ->> 'adult_confirmed')::boolean, false) is not true then
     raise exception 'Required signup declarations are missing';
   end if;
 
-  insert into public.profiles(id,display_name,avatar_url,adult_confirmed)
+  if v_gender is not null and v_gender not in ('male','female') then
+    raise exception 'Invalid member gender';
+  end if;
+
+  insert into public.profiles(id,display_name,avatar_url,gender,adult_confirmed)
   values (
     new.id,
     nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'display_name'),''),
     nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'avatar_url'),''),
     true
-  ) on conflict (id) do update set adult_confirmed = true;
+  ) on conflict (id) do update set adult_confirmed = true, gender = coalesce(excluded.gender, public.profiles.gender);
 
   insert into public.user_consents(user_id,consent_type,policy_version,app_version,screen_name)
   values(new.id,'privacy',v_policy,v_app,'signup');
@@ -150,3 +155,16 @@ end;
 $$;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.handle_new_user() to supabase_auth_admin;
+
+
+-- Hide public member cards as soon as an account deletion request is accepted.
+drop policy if exists "Public member profiles are readable by everyone" on public.member_public_profiles;
+create policy "Active members public profiles are readable"
+on public.member_public_profiles for select to anon, authenticated
+using (
+  exists (
+    select 1 from public.profiles p
+    where p.id = member_public_profiles.id
+      and p.account_status = 'active'
+  )
+);
