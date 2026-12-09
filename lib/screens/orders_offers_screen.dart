@@ -238,7 +238,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     if (!FeatureFlags.paymentsEnabled) return;
     try {
       final response = await _client.functions.invoke(
-        'kashier-checkout',
+        'payment-checkout',
         body: {'order_id': row['id']},
       );
       final data = response.data;
@@ -248,14 +248,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         throw Exception(code ?? 'checkout_unavailable');
       }
       final uri = Uri.tryParse(data['checkout_url'] as String);
-      if (uri == null || uri.scheme != 'https' || uri.host != 'payments.kashier.io') {
+      if (uri == null || uri.scheme != 'https' || !const {'payments.kashier.io', 'accept.paymob.com'}.contains(uri.host)) {
         throw Exception('invalid_checkout_url');
       }
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened) throw Exception('could_not_open_checkout');
     } catch (error) {
       if (!mounted) return;
-      debugPrint('Kashier checkout failed: $error');
+      debugPrint('Payment checkout failed: $error');
       final message = AppStrings.of(context)!.paymentFailedFriendly;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }

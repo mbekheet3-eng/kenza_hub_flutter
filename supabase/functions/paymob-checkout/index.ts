@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -14,11 +13,12 @@ Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("PAYMOB_SECRET_KEY") ?? "";
   const publicKey = Deno.env.get("PAYMOB_PUBLIC_KEY") ?? "";
   const configuredIntegration = (Deno.env.get("PAYMOB_CARD_INTEGRATION_ID") ?? "").trim();
-  const integrationRaw = configuredIntegration;
   // Environment is an explicit server-side choice (trial phase: PROD may
   // talk to Paymob test). Paymob uses one API host; the keys decide test vs
   // live, so guard against mixing them. Default: test. Invalid: fail closed.
   const environment = (Deno.env.get("PAYMOB_ENVIRONMENT") ?? "test").trim().toLowerCase();
+  // Test trials always use the account's UIG test integration.
+  const integrationRaw = environment === "test" ? "6084713" : configuredIntegration;
   if (environment !== "test" && environment !== "live") return json({error_code:"paymob_environment_invalid"},503);
   const keyMismatch = environment === "test"
     ? (secret.includes("_live_") || publicKey.includes("_live_"))
