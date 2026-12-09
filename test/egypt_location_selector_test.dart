@@ -55,7 +55,9 @@ void main() {
     await tester.tap(find.text('المحافظة'));
     await tester.pumpAndSettle();
 
-    final dialogRect = tester.getRect(find.byType(Dialog));
+    final dialogRect = tester.getRect(
+      find.byKey(const ValueKey('egypt-location-picker')),
+    );
     final publishRect = tester.getRect(find.text('نشر المنتج'));
     expect(dialogRect.height, lessThanOrEqualTo(440));
     expect(dialogRect.bottom, lessThan(publishRect.top));

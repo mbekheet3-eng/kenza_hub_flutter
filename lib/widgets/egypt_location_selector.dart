@@ -113,6 +113,7 @@ class EgyptLocationSelector extends StatelessWidget {
       builder: (dialogContext) => Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: ConstrainedBox(
+          key: const ValueKey('egypt-location-picker'),
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Column(
             mainAxisSize: MainAxisSize.min,
