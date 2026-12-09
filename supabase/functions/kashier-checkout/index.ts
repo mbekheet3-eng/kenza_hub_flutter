@@ -77,7 +77,7 @@ Deno.serve(async(req:Request)=>{
       defaultMethod:"card",
       description:"Kenza order payment",failureRedirect:false,manualCapture:false,
       customer:{email,reference},
-      serverWebhook:`${url}/functions/v1/kashier-webhook`,
+      serverWebhook:"https://zmsqdmctgmquxfnyzzvl.supabase.co/functions/v1/kashier-webhook",
       metaData:{kenzaOrderId:orderId,kenzaPaymentId:paymentId,customerName:fullName}
     };
     let response:Response;
