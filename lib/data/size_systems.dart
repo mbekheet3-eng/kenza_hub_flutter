@@ -100,6 +100,39 @@ class SizeSystems {
     return null;
   }
 
+  /// Every size from [from] to [to] inclusive, in system order.
+  ///
+  /// An empty [to] means a single size. When [system] is known both ends
+  /// must belong to it and [from] must not come after [to]. Without a
+  /// system, a numeric range expands in whole steps (half steps when an
+  /// end has a fraction). Returns an empty list for an invalid range so
+  /// the form can reject it instead of silently saving one size.
+  static List<String> rangeBetween(List<String>? system, String from, String to) {
+    final start = from.trim();
+    final end = to.trim();
+    if (start.isEmpty) return const [];
+    if (end.isEmpty || end == start) return [start];
+    if (system != null && system.contains(start) && system.contains(end)) {
+      final a = system.indexOf(start);
+      final b = system.indexOf(end);
+      if (a > b) return const [];
+      return system.sublist(a, b + 1);
+    }
+    if (system != null) return const [];
+    final a = double.tryParse(start);
+    final b = double.tryParse(end);
+    if (a == null || b == null || b < a) return const [];
+    final step = (a % 1 != 0 || b % 1 != 0) ? 0.5 : 1.0;
+    final count = ((b - a) / step).round() + 1;
+    if (count > 60) return const [];
+    return List.generate(count, (i) {
+      final value = a + i * step;
+      return value == value.roundToDouble()
+          ? value.toInt().toString()
+          : value.toString();
+    });
+  }
+
   /// The canonical size part of a stored size: everything before an
   /// optional `" (measurements)"` suffix. `"M (الطول 70 سم)"` → `"M"`.
   static String baseOf(String stored) {

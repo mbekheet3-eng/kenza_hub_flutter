@@ -87,6 +87,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _pickupPointExists = false;
   bool _pickupPointLoading = false;
   final List<_VariantDraft> _variantDrafts = [];
+  bool _variantDraftsGrouped = false;
   bool _saving = false;
   bool _aiLoading = false;
   Map<String, dynamic>? _aiSuggestion;
@@ -189,6 +190,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           ..clear()
           ..addAll(path.reversed);
         _splitStoredSizeForSystem();
+        _groupVariantDrafts();
         _gender = gender;
         _isProSeller = isProSeller;
         _serviceAreas = serviceAreas;
@@ -925,7 +927,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   /// Variant-row equivalent of [_sizeDropdownItems] for a Pro seller's
   /// size draft.
-  List<DropdownMenuItem<String>> _variantSizeItems(_VariantDraft row) {
+  List<DropdownMenuItem<String>> _variantSizeItems(TextEditingController controller) {
     final system = _currentSizeSystem;
     if (system == null) return const [];
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -935,7 +937,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               child: Text(SizeSystems.labelFor(value, languageCode)),
             ))
         .toList();
-    final current = row.size.text.trim();
+    final current = controller.text.trim();
     if (current.isNotEmpty && !system.contains(current)) {
       items.add(DropdownMenuItem(
         value: current,
@@ -950,9 +952,91 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   /// Variant-row equivalent of [_sizeDropdownValue].
-  String? _variantSizeValue(_VariantDraft row) {
-    final current = row.size.text.trim();
+  String? _variantSizeValue(TextEditingController controller) {
+    final current = controller.text.trim();
     return current.isEmpty ? null : current;
+  }
+
+  /// Collapse stored one-row-per-size variants back into one editor row
+  /// per color when they form a contiguous size range with one quantity
+  /// per size, e.g. beige 42/44/46/48 x6 becomes beige 42 -> 48 x6.
+  /// Existing row ids are kept per size so saving updates the same rows.
+  void _groupVariantDrafts() {
+    if (_variantDraftsGrouped || _variantDrafts.length < 2) return;
+    _variantDraftsGrouped = true;
+    final system = _currentSizeSystem;
+    int orderOf(String size) {
+      final index = system?.indexOf(size) ?? -1;
+      if (index >= 0) return index;
+      return 10000 + ((double.tryParse(size) ?? 0) * 2).round();
+    }
+    bool contiguous(String a, String b) {
+      final sizes = SizeSystems.rangeBetween(system, a, b);
+      return sizes.length == 2;
+    }
+    final groups = <String, List<_VariantDraft>>{};
+    for (final row in _variantDrafts) {
+      final key = '${row.color.text.trim().toLowerCase()}|${row.quantity.text.trim()}';
+      groups.putIfAbsent(key, () => []).add(row);
+    }
+    final grouped = <_VariantDraft>[];
+    for (final rows in groups.values) {
+      final sized = rows.where((r) => r.sizeFrom.text.trim().isNotEmpty).toList()
+        ..sort((a, b) => orderOf(a.sizeFrom.text.trim()).compareTo(orderOf(b.sizeFrom.text.trim())));
+      grouped.addAll(rows.where((r) => r.sizeFrom.text.trim().isEmpty));
+      var run = <_VariantDraft>[];
+      void flush() {
+        if (run.isEmpty) return;
+        if (run.length == 1) {
+          grouped.add(run.single);
+        } else {
+          grouped.add(_VariantDraft(
+            color: run.first.color.text,
+            sizeFrom: run.first.sizeFrom.text.trim(),
+            sizeTo: run.last.sizeFrom.text.trim(),
+            quantity: int.tryParse(run.first.quantity.text.trim()) ?? 0,
+            idsBySize: {
+              for (final r in run)
+                r.sizeFrom.text.trim().toLowerCase(): r.idsBySize[r.sizeFrom.text.trim().toLowerCase()],
+            },
+          ));
+          for (final r in run) { r.dispose(); }
+        }
+        run = [];
+      }
+      for (final row in sized) {
+        if (run.isNotEmpty &&
+            !contiguous(run.last.sizeFrom.text.trim(), row.sizeFrom.text.trim())) {
+          flush();
+        }
+        run.add(row);
+      }
+      flush();
+    }
+    _variantDrafts
+      ..clear()
+      ..addAll(grouped);
+  }
+
+  Widget _variantSizeField(TextEditingController controller, String label) {
+    if (_currentSizeSystem != null) {
+      return DropdownButtonFormField<String>(
+        isExpanded: true,
+        value: _variantSizeValue(controller),
+        decoration: InputDecoration(labelText: label),
+        items: _variantSizeItems(controller),
+        onChanged: _saving
+            ? null
+            : (value) => setState(() => controller.text = value ?? ''),
+      );
+    }
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: _variantText('مثال: 42', 'e.g. 42', 'ex. 42'),
+      ),
+    );
   }
 
   Widget _buildVariantEditor() {
@@ -969,7 +1053,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               if (value && _variantDrafts.isEmpty) _variantDrafts.add(_VariantDraft());
             }),
             title: Text(_variantText('إدارة مخزون الألوان والمقاسات','Manage color and size stock','Gérer le stock par couleur et taille')),
-            subtitle: Text(_variantText('اختياري للتجار Pro فقط. كل سطر يمثل اختيارًا متاحًا وكمّيته. المقاس يمكن تركه فارغًا. السعر واحد لكل الاختيارات.','Optional for Pro Sellers. Each row is an available option and its quantity. Size may be left blank. One price applies to all options.','Facultatif pour les vendeurs Pro. Chaque ligne représente une option et sa quantité. La taille peut rester vide. Un seul prix pour toutes les options.')),
+            subtitle: Text(_variantText('اختياري للتجار Pro فقط. كل سطر لون واحد ونطاق مقاسات من مقاس إلى مقاس، والكمية لكل مقاس. اترك «إلى مقاس» فارغًا لمقاس واحد. السعر واحد لكل الاختيارات.','Optional for Pro Sellers. Each row is one color with a size range from/to and a quantity per size. Leave the to-size blank for a single size. One price applies to all options.','Facultatif pour les vendeurs Pro. Chaque ligne est une couleur avec une plage de tailles de/à et une quantité par taille. Laissez la taille finale vide pour une seule taille. Un seul prix pour toutes les options.')),
           ),
           if (_hasVariants) ...[
             const Divider(),
@@ -984,23 +1068,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       controller: row.color,
                       decoration: InputDecoration(labelText: _variantText('اللون','Color','Couleur'), hintText: _variantText('أسود','Black','Noir'), suffixIcon: PopupMenuButton<String>(icon: const Icon(Icons.palette_outlined), onSelected: (value) => setState(() => row.color.text = value), itemBuilder: (_) => ['black','white','blue','red','green','yellow','pink','brown','gray','beige'].map((value) => PopupMenuItem(value: value, child: Text(_variantColorLabel(value)))).toList())),
                     )),
-                    const SizedBox(width: 8),
-                    Expanded(child: _currentSizeSystem != null
-                        ? DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            value: _variantSizeValue(row),
-                            decoration: InputDecoration(
-                              labelText: _variantText('المقاس (اختياري)', 'Size (optional)', 'Taille (facultatif)'),
-                            ),
-                            items: _variantSizeItems(row),
-                            onChanged: _saving
-                                ? null
-                                : (value) => setState(() => row.size.text = value ?? ''),
-                          )
-                        : TextFormField(
-                            controller: row.size,
-                            decoration: InputDecoration(labelText: _variantText('المقاس','Size','Taille'), hintText: _variantText('مثال: L أو 42 أو 6 سنوات','e.g. L, 42, age 6','ex. L, 42, 6 ans'), suffixIcon: PopupMenuButton<String>(icon: const Icon(Icons.straighten), onSelected: (value) => setState(() => row.size.text = value), itemBuilder: (_) => SizeSystems.oneSize.map((value) => PopupMenuItem(value: value, child: Text(value))).toList())),
-                          )),
                     IconButton(
                       tooltip: _variantText('حذف','Remove','Supprimer'),
                       onPressed: _saving ? null : () => setState(() {
@@ -1010,10 +1077,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       icon: const Icon(Icons.delete_outline),
                     ),
                   ]),
+                  Row(children: [
+                    Expanded(child: _variantSizeField(
+                      row.sizeFrom,
+                      _variantText('من مقاس', 'From size', 'Taille de'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: _variantSizeField(
+                      row.sizeTo,
+                      _variantText('إلى مقاس', 'To size', 'Taille à'),
+                    )),
+                  ]),
                   TextFormField(
                     controller: row.quantity,
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: _variantText('الكمية المتاحة','Available quantity','Quantité disponible')),
+                    decoration: InputDecoration(labelText: _variantText('الكمية لكل مقاس','Quantity per size','Quantité par taille')),
                     validator: (value) {
                       final q = int.tryParse((value ?? '').trim());
                       return q == null || q < 0 ? _variantText('أدخل كمية صحيحة','Enter a valid quantity','Saisissez une quantité valide') : null;
@@ -1027,7 +1105,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               child: OutlinedButton.icon(
                 onPressed: _saving ? null : () => setState(() => _variantDrafts.add(_VariantDraft())),
                 icon: const Icon(Icons.add),
-                label: Text(_variantText('إضافة لون أو مقاس','Add color or size','Ajouter couleur ou taille')),
+                label: Text(_variantText('إضافة لون','Add color','Ajouter une couleur')),
               ),
             ),
           ],
@@ -1253,7 +1331,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         throw Exception(_formText('اختر حالة المنتج: جديد أو مستعمل', 'Choose whether the item is new or used', 'Choisissez si l’article est neuf ou d’occasion'));
       }
       final quantity = _hasVariants ? 1 : int.parse(_quantity.text.trim());
-      final variants = _variantDrafts.map((row) => row.toVariant()).toList(growable: false);
+      if (_hasVariants &&
+          _variantDrafts.any((row) => !row.hasValidRange(_currentSizeSystem))) {
+        throw Exception(_formText('راجع نطاق المقاسات: «من مقاس» لازم يكون قبل «إلى مقاس» أو يساويه، واترك «إلى مقاس» فارغًا لمقاس واحد.', 'Check the size range: the from-size must come before or equal the to-size; leave the to-size blank for a single size.', 'Vérifiez la plage de tailles : la taille de début doit précéder ou égaler la taille finale ; laissez-la vide pour une seule taille.'));
+      }
+      final variants = _variantDrafts
+          .expand((row) => row.toVariants(_currentSizeSystem))
+          .toList(growable: false);
       if (_hasVariants && variants.isEmpty) {
         throw Exception(_formText('أضف تركيبة لون أو مقاس واحدة على الأقل', 'Add at least one color or size combination', 'Ajoutez au moins une combinaison de couleur ou de taille'));
       }
@@ -1262,7 +1346,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             .map((variant) => '${(variant.color ?? '').trim().toLowerCase()}|${(variant.size ?? '').trim().toLowerCase()}')
             .toList(growable: false);
         if (variantKeys.toSet().length != variantKeys.length) {
-          throw Exception(_formText('يوجد تكرار في تركيبات اللون والمقاس. احذف الصف المكرر أو عدّله.', 'Duplicate color and size combinations found. Remove or edit the duplicate row.', 'Combinaisons couleur/taille en double. Supprimez ou modifiez la ligne en double.'));
+          throw Exception(_formText('نطاقات المقاسات متداخلة لنفس اللون. عدّل النطاقات بحيث لا يتكرر مقاس لنفس اللون.', 'Size ranges overlap for the same color. Edit the ranges so no size repeats for one color.', 'Les plages de tailles se chevauchent pour la même couleur. Modifiez-les pour ne pas répéter une taille.'));
         }
       }
       final size = _composedSize();
@@ -1758,25 +1842,67 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 }
 
 class _VariantDraft {
-  _VariantDraft({String? id, String? color, String? size, int quantity = 1})
-      : id = id,
-        color = TextEditingController(text: color ?? ''),
-        size = TextEditingController(text: size ?? ''),
-        quantity = TextEditingController(text: quantity.toString());
+  _VariantDraft({
+    String? color,
+    String? sizeFrom,
+    String? sizeTo,
+    int quantity = 1,
+    Map<String, String?> idsBySize = const {},
+  })  : color = TextEditingController(text: color ?? ''),
+        sizeFrom = TextEditingController(text: sizeFrom ?? ''),
+        sizeTo = TextEditingController(text: sizeTo ?? ''),
+        quantity = TextEditingController(text: quantity.toString()),
+        idsBySize = Map.of(idsBySize);
 
   factory _VariantDraft.fromVariant(ProductVariant variant) => _VariantDraft(
-    id: variant.id, color: variant.color, size: variant.size, quantity: variant.quantity,
-  );
+        color: variant.color,
+        sizeFrom: variant.size,
+        quantity: variant.quantity,
+        idsBySize: {
+          (variant.size ?? '').trim().toLowerCase(): variant.id,
+        },
+      );
 
-  final String? id;
-  final TextEditingController color, size, quantity;
+  final TextEditingController color, sizeFrom, sizeTo, quantity;
 
-  ProductVariant toVariant() => ProductVariant(
-    id: id,
-    color: color.text.trim().isEmpty ? null : color.text.trim(),
-    size: size.text.trim().isEmpty ? null : size.text.trim(),
-    quantity: int.tryParse(quantity.text.trim()) ?? 0,
-  );
+  /// Stored variant row id per size (lowercase), so expanding a range
+  /// on save updates the existing rows instead of deleting/recreating
+  /// them (order history references variant rows).
+  final Map<String, String?> idsBySize;
 
-  void dispose() { color.dispose(); size.dispose(); quantity.dispose(); }
+  bool hasValidRange(List<String>? system) {
+    final from = sizeFrom.text.trim();
+    final to = sizeTo.text.trim();
+    if (from.isEmpty) return to.isEmpty;
+    return SizeSystems.rangeBetween(system, from, to).isNotEmpty;
+  }
+
+  /// One stored variant per size in the range, each with the row's
+  /// quantity, so buyers pick a single size and stock decrements
+  /// per size. No size at all stays a single color-only variant.
+  List<ProductVariant> toVariants(List<String>? system) {
+    final colorValue = color.text.trim().isEmpty ? null : color.text.trim();
+    final qty = int.tryParse(quantity.text.trim()) ?? 0;
+    final from = sizeFrom.text.trim();
+    if (from.isEmpty) {
+      return [
+        ProductVariant(id: idsBySize[''], color: colorValue, quantity: qty),
+      ];
+    }
+    return SizeSystems.rangeBetween(system, from, sizeTo.text.trim())
+        .map((size) => ProductVariant(
+              id: idsBySize[size.toLowerCase()],
+              color: colorValue,
+              size: size,
+              quantity: qty,
+            ))
+        .toList(growable: false);
+  }
+
+  void dispose() {
+    color.dispose();
+    sizeFrom.dispose();
+    sizeTo.dispose();
+    quantity.dispose();
+  }
 }

@@ -11,9 +11,10 @@
 ## Pro Seller stock options
 
 - Variant inventory is an optional feature for active Pro Sellers only.
-- A stock row represents one available color/size combination and its quantity.
+- In the editor, one row is one color with a size range (from size to size) and a quantity per size; leaving the to-size blank means a single size.
+- On save, a range expands to one stored stock row per size in the range, each with that quantity, so buyers pick a single size and stock decrements per size. Editing collapses contiguous same-color, same-quantity rows back into one range row, keeping the stored row ids.
 - Either color or size may be omitted; both cannot be empty.
-- Each combination must be unique within its product, ignoring letter case and surrounding whitespace.
+- Each combination must be unique within its product, ignoring letter case and surrounding whitespace; overlapping ranges for the same color are rejected.
 - One product price applies to all combinations in the current implementation.
 - Products without variant inventory keep the ordinary single-quantity behavior.
 
