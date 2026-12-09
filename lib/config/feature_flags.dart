@@ -3,8 +3,9 @@ import 'package:flutter/foundation.dart';
 
 import 'app_environment.dart';
 
-/// Launch-time feature flags. Payment remains disabled in production until
-/// the complete sandbox flow has passed end-to-end verification.
+/// Launch-time feature flags. Kashier payment is enabled in production
+/// for the owner's trial (2026-12-09); buyer protection, the buyer fee,
+/// bundles and cart remain off until separately activated.
 abstract final class FeatureFlags {
   static const bool _checkoutTestMode = bool.fromEnvironment(
     'KENZA_CHECKOUT_TEST_MODE',
@@ -76,6 +77,14 @@ abstract final class FeatureFlags {
       return;
     }
 
+    // Production trial activation (owner decision 2026-12-09): online
+    // payment via Kashier and Kenza shipping are on so a real checkout
+    // can be tried end to end. These two are not read from Remote
+    // Config during the trial; buyer protection, the buyer fee,
+    // bundles and cart stay controlled by Remote Config (default off).
+    _paymentsEnabled = true;
+    _shippingPricingEnabled = true;
+
     try {
       final remoteConfig = FirebaseRemoteConfig.instance;
       await remoteConfig.setConfigSettings(
@@ -95,9 +104,6 @@ abstract final class FeatureFlags {
       _buyerProtectionEnabled =
           remoteConfig.getBool('buyerProtectionEnabled');
       _buyerFeeEnabled = remoteConfig.getBool('buyerFeeEnabled');
-      _shippingPricingEnabled =
-          remoteConfig.getBool('shippingPricingEnabled');
-      _paymentsEnabled = false;
       _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
       _cartEnabled = remoteConfig.getBool('cartEnabled');
     } catch (error) {
