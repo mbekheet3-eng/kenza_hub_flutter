@@ -11,6 +11,8 @@ Deno.serve(async(req:Request)=>{
  const hmacSecret=Deno.env.get("PAYMOB_HMAC_SECRET")??"";
  const url=Deno.env.get("SUPABASE_URL")??"";
  const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
+ const environment=(Deno.env.get("PAYMOB_ENVIRONMENT")??"test").trim().toLowerCase();
+ if(environment!=="test"&&environment!=="live")return json({error:"Paymob environment invalid"},503);
  if(!hmacSecret||!url||!service)return json({error:"Webhook not configured"},503);
  try{
   const body=await req.json(),obj=body?.obj;
