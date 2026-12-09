@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kenza_hub_marketplace/data/egypt_locations.dart';
+import 'package:kenza_hub_marketplace/l10n/app_strings.dart';
+import 'package:kenza_hub_marketplace/l10n/kenza_localizations.dart';
 import 'package:kenza_hub_marketplace/widgets/egypt_location_selector.dart';
 
 void main() {
@@ -20,7 +22,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: KenzaLocalizations.delegates,
         home: Scaffold(
           body: SafeArea(
             child: Padding(
