@@ -1,0 +1,542 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../config/feature_flags.dart';
+import '../services/admin_dashboard_service.dart';
+import 'admin_gender_requests_screen.dart';
+import 'admin_pro_seller_requests_screen.dart';
+
+/// Platform-admin dashboard: overview, users (suspend/reactivate),
+/// products (archive/republish), orders needing review, buyer-protection
+/// claims, user reports, pending admin requests and feature-flag status.
+/// All data and actions are re-checked server-side by admin RPCs.
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final _service = AdminDashboardService();
+  Map<String, dynamic>? _overview;
+  List<Map<String, dynamic>> _users = [];
+  List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _claims = [];
+  List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _deletions = [];
+  bool _loading = true;
+  String? _error;
+  final _userSearch = TextEditingController();
+  final _productSearch = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _userSearch.dispose();
+    _productSearch.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        _service.overview(),
+        _service.users(search: _userSearch.text.trim()),
+        _service.products(search: _productSearch.text.trim()),
+        _service.orders(),
+        _service.claims(),
+        _service.reports(),
+        _service.deletionRequests(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _overview = results[0] as Map<String, dynamic>;
+        _users = results[1] as List<Map<String, dynamic>>;
+        _products = results[2] as List<Map<String, dynamic>>;
+        _orders = results[3] as List<Map<String, dynamic>>;
+        _claims = results[4] as List<Map<String, dynamic>>;
+        _reports = results[5] as List<Map<String, dynamic>>;
+        _deletions = results[6] as List<Map<String, dynamic>>;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'تعذر تحميل لوحة الإدارة: $error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<String?> _askReason(String title, {bool required = true}) async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          maxLength: 1000,
+          decoration: InputDecoration(
+            labelText: required ? 'السبب (إلزامي)' : 'ملاحظة (اختياري)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              if (required && text.isEmpty) return;
+              Navigator.pop(dialogContext, text);
+            },
+            child: const Text('تأكيد'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return value;
+  }
+
+  Future<void> _act(Future<void> Function() action, String done) async {
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(done)));
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('تعذر تنفيذ الإجراء: $error')));
+    }
+  }
+
+  String _date(dynamic value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    final local = parsed.toLocal();
+    return '${local.day}/${local.month}/${local.year}';
+  }
+
+  Widget _countCard(String label, dynamic value, IconData icon) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon),
+            const SizedBox(height: 8),
+            Text('${value ?? 0}',
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(label),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overviewTab() {
+    final o = _overview ?? {};
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.35,
+          children: [
+            _countCard('مستخدم', o['users'], Icons.people_outline),
+            _countCard('محظور', o['suspended_users'], Icons.block_outlined),
+            _countCard('منتج منشور', o['published_products'],
+                Icons.inventory_2_outlined),
+            _countCard('بلاغ مفتوح', o['open_reports'], Icons.flag_outlined),
+            _countCard('مطالبة حماية مفتوحة', o['open_claims'],
+                Icons.shield_outlined),
+            _countCard('طلب يحتاج مراجعة', o['orders_needing_review'],
+                Icons.receipt_long_outlined),
+            _countCard('طلب بائع محترف معلق',
+                o['pending_pro_seller_requests'], Icons.storefront_outlined),
+            _countCard('طلب تعديل نوع معلق', o['pending_gender_requests'],
+                Icons.person_outline),
+            _countCard('طلب حذف حساب معلق', o['pending_deletion_requests'],
+                Icons.delete_outline),
+            _countCard('تسوية محتجزة', o['settlements_on_hold'],
+                Icons.lock_clock_outlined),
+            _countCard('تسوية مستحقة', o['settlements_eligible'],
+                Icons.payments_outlined),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text('طلبات الإدارة',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ListTile(
+          leading: const Icon(Icons.storefront_outlined),
+          title: const Text('طلبات البائع المحترف'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(
+                  builder: (_) => const AdminProSellerRequestsScreen()))
+              .then((_) => _load()),
+        ),
+        ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text('طلبات تعديل النوع'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(
+                  builder: (_) => const AdminGenderRequestsScreen()))
+              .then((_) => _load()),
+        ),
+        const SizedBox(height: 16),
+        const Text('أعلام الميزات (الحالة الحالية)',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const Text(
+            'التفعيل والإيقاف من Firebase Remote Config، وليس من التطبيق، حتى لا تتغير حالة الإطلاق بالخطأ من الهاتف.'),
+        _flagTile('الدفع الإلكتروني', FeatureFlags.paymentsEnabled),
+        _flagTile('شحن كنزا', FeatureFlags.shippingPricingEnabled),
+        _flagTile('حماية المشتري', FeatureFlags.buyerProtectionEnabled),
+        _flagTile('رسوم حماية المشتري', FeatureFlags.buyerFeeEnabled),
+        _flagTile('الباندلز', FeatureFlags.bundlesEnabled),
+        _flagTile('السلة', FeatureFlags.cartEnabled),
+        if (_deletions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('طلبات حذف الحساب',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const Text('التنفيذ يدوي حسب دليل الحذف، ولا يتم من هنا.'),
+          for (final row in _deletions)
+            ListTile(
+              title: Text(row['display_name']?.toString() ?? 'مستخدم'),
+              subtitle: Text('${row['status']} • ${_date(row['requested_at'])}'),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _flagTile(String label, bool enabled) {
+    return ListTile(
+      leading: Icon(enabled ? Icons.toggle_on : Icons.toggle_off_outlined,
+          color: enabled ? Colors.green : null),
+      title: Text(label),
+      trailing: Text(enabled ? 'مفعلة' : 'موقوفة'),
+    );
+  }
+
+  Widget _searchField(TextEditingController controller, String hint) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.arrow_forward),
+            onPressed: _load,
+          ),
+          border: const OutlineInputBorder(),
+        ),
+        onSubmitted: (_) => _load(),
+      ),
+    );
+  }
+
+  Widget _usersTab() {
+    return Column(
+      children: [
+        _searchField(_userSearch, 'ابحث باسم المستخدم'),
+        Expanded(
+          child: _users.isEmpty
+              ? const Center(child: Text('لا يوجد مستخدمون'))
+              : ListView.builder(
+                  itemCount: _users.length,
+                  itemBuilder: (context, index) {
+                    final user = _users[index];
+                    final status = user['account_status']?.toString();
+                    final isAdmin = user['is_admin'] == true;
+                    return ListTile(
+                      leading: Icon(isAdmin
+                          ? Icons.admin_panel_settings_outlined
+                          : Icons.person_outline),
+                      title: Text(
+                          user['display_name']?.toString() ?? 'بدون اسم'),
+                      subtitle: Text(
+                          '${AdminLabels.accountStatus(status)} • ${user['product_count'] ?? 0} منتج • ${_date(user['created_at'])}'),
+                      trailing: isAdmin
+                          ? const Chip(label: Text('أدمن'))
+                          : status == 'suspended'
+                              ? TextButton(
+                                  onPressed: () async {
+                                    final reason = await _askReason(
+                                        'إعادة تفعيل الحساب',
+                                        required: false);
+                                    if (reason == null) return;
+                                    await _act(
+                                      () => _service.setUserSuspension(
+                                          userId: user['id'].toString(),
+                                          suspend: false,
+                                          reason: reason),
+                                      'تمت إعادة تفعيل الحساب',
+                                    );
+                                  },
+                                  child: const Text('إعادة تفعيل'),
+                                )
+                              : TextButton(
+                                  onPressed: () async {
+                                    final reason =
+                                        await _askReason('حظر الحساب');
+                                    if (reason == null) return;
+                                    await _act(
+                                      () => _service.setUserSuspension(
+                                          userId: user['id'].toString(),
+                                          suspend: true,
+                                          reason: reason),
+                                      'تم حظر الحساب وإخفاء منتجاته',
+                                    );
+                                  },
+                                  child: const Text('حظر'),
+                                ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _productsTab() {
+    return Column(
+      children: [
+        _searchField(_productSearch, 'ابحث بعنوان المنتج'),
+        Expanded(
+          child: _products.isEmpty
+              ? const Center(child: Text('لا توجد منتجات'))
+              : ListView.builder(
+                  itemCount: _products.length,
+                  itemBuilder: (context, index) {
+                    final product = _products[index];
+                    final status = product['status']?.toString();
+                    return ListTile(
+                      title: Text(product['title']?.toString() ?? ''),
+                      subtitle: Text(
+                          '${AdminLabels.productStatus(status)} • ${product['price']} ج.م • ${product['owner_name'] ?? ''} • ${_date(product['created_at'])}'),
+                      trailing: status == 'published'
+                          ? TextButton(
+                              onPressed: () async {
+                                final reason = await _askReason('أرشفة المنتج');
+                                if (reason == null) return;
+                                await _act(
+                                  () => _service.setProductStatus(
+                                      productId: product['id'].toString(),
+                                      status: 'archived',
+                                      reason: reason),
+                                  'تمت أرشفة المنتج',
+                                );
+                              },
+                              child: const Text('أرشفة'),
+                            )
+                          : status == 'archived'
+                              ? TextButton(
+                                  onPressed: () => _act(
+                                    () => _service.setProductStatus(
+                                        productId: product['id'].toString(),
+                                        status: 'published'),
+                                    'تمت إعادة نشر المنتج',
+                                  ),
+                                  child: const Text('إعادة نشر'),
+                                )
+                              : null,
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _ordersClaimsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        const Text('مطالبات حماية المشتري',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        if (_claims.isEmpty) const ListTile(title: Text('لا توجد مطالبات')),
+        for (final claim in _claims)
+          Card(
+            child: ListTile(
+              title: Text(
+                  '${claim['product_title'] ?? 'طلب'} • ${AdminLabels.claimStatus(claim['status']?.toString())}'),
+              subtitle: Text(
+                  '${AdminLabels.claimReason(claim['reason']?.toString())}\n${claim['description'] ?? ''}\nالمشتري: ${claim['buyer_name'] ?? ''} • البائع: ${claim['seller_name'] ?? ''} • ${_date(claim['created_at'])}'),
+              isThreeLine: true,
+              trailing: (claim['status'] == 'open' ||
+                      claim['status'] == 'under_review')
+                  ? PopupMenuButton<bool>(
+                      onSelected: (upheld) async {
+                        final note = await _askReason(
+                            upheld ? 'قبول المطالبة' : 'رفض المطالبة',
+                            required: false);
+                        if (note == null) return;
+                        await _act(
+                          () => _service.resolveClaim(
+                              claimId: claim['id'].toString(),
+                              upheld: upheld,
+                              note: note),
+                          upheld
+                              ? 'تم قبول المطالبة، والطلب يحتاج مراجعة رد المبلغ'
+                              : 'تم رفض المطالبة',
+                        );
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                            value: true, child: Text('قبول لصالح المشتري')),
+                        PopupMenuItem(value: false, child: Text('رفض')),
+                      ],
+                    )
+                  : null,
+            ),
+          ),
+        const SizedBox(height: 16),
+        const Text('الطلبات',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        if (_orders.isEmpty) const ListTile(title: Text('لا توجد طلبات')),
+        for (final order in _orders)
+          Card(
+            child: ListTile(
+              title: Text(
+                  '${order['product_title'] ?? 'منتج'} • ${order['agreed_price']} ج.م'),
+              subtitle: Text(
+                  'الحالة: ${order['status']} • الدفع: ${order['payment_status']} • الحماية: ${order['protection_status']}\nالمشتري: ${order['buyer_name'] ?? ''} • البائع: ${order['seller_name'] ?? ''} • ${_date(order['created_at'])}'
+                  '${order['admin_review_required'] == true ? '\nيحتاج مراجعة: ${order['admin_review_reason'] ?? ''}' : ''}'),
+              isThreeLine: true,
+              trailing: order['admin_review_required'] == true
+                  ? TextButton(
+                      onPressed: () async {
+                        final note =
+                            await _askReason('إنهاء مراجعة الطلب', required: false);
+                        if (note == null) return;
+                        await _act(
+                          () => _service.clearOrderReview(
+                              order['id'].toString(),
+                              note: note),
+                          'تم إنهاء مراجعة الطلب',
+                        );
+                      },
+                      child: const Text('تمت المراجعة'),
+                    )
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _reportsTab() {
+    if (_reports.isEmpty) {
+      return const Center(child: Text('لا توجد بلاغات'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: _reports.length,
+      itemBuilder: (context, index) {
+        final report = _reports[index];
+        final open =
+            report['status'] == 'open' || report['status'] == 'under_review';
+        return Card(
+          child: ListTile(
+            title: Text(
+                '${AdminLabels.reportReason(report['reason']?.toString())} • ${AdminLabels.reportStatus(report['status']?.toString())}'),
+            subtitle: Text(
+                '${report['product_title'] ?? ''}\n${report['details'] ?? ''}\nالمُبلِّغ: ${report['reporter_name'] ?? ''} • المُبلَّغ عنه: ${report['reported_name'] ?? ''} • ${_date(report['created_at'])}'),
+            isThreeLine: true,
+            trailing: open
+                ? PopupMenuButton<String>(
+                    onSelected: (status) async {
+                      final note = await _askReason('مراجعة البلاغ',
+                          required: false);
+                      if (note == null) return;
+                      await _act(
+                        () => _service.reviewReport(
+                            reportId: report['id'].toString(),
+                            status: status,
+                            note: note),
+                        'تم تحديث البلاغ',
+                      );
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                          value: 'under_review', child: Text('قيد المراجعة')),
+                      PopupMenuItem(value: 'resolved', child: Text('تم الحل')),
+                      PopupMenuItem(value: 'rejected', child: Text('رفض البلاغ')),
+                    ],
+                  )
+                : null,
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('لوحة إدارة كنزا'),
+          actions: [
+            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(text: 'نظرة عامة'),
+              Tab(text: 'المستخدمون'),
+              Tab(text: 'المنتجات'),
+              Tab(text: 'الطلبات والمطالبات'),
+              Tab(text: 'البلاغات'),
+            ],
+          ),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                            onPressed: _load, child: const Text('إعادة المحاولة')),
+                      ]),
+                    ),
+                  )
+                : TabBarView(
+                    children: [
+                      _overviewTab(),
+                      _usersTab(),
+                      _productsTab(),
+                      _ordersClaimsTab(),
+                      _reportsTab(),
+                    ],
+                  ),
+      ),
+    );
+  }
+}
