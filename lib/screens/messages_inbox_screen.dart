@@ -146,19 +146,24 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
 
   Widget _countBadge(int count) {
     if (count <= 0) return const SizedBox.shrink();
+    // Do not set Container.alignment here: it makes the badge expand to
+    // fill the tab / ListTile trailing area, turning the small count
+    // into a tall red bar and squeezing the conversation title away.
     return Container(
-      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      key: const ValueKey('messages-count-badge'),
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.error,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(999),
       ),
-      alignment: Alignment.center,
       child: Text(
         count > 99 ? '99+' : '$count',
+        textAlign: TextAlign.center,
         style: TextStyle(
           color: Theme.of(context).colorScheme.onError,
           fontSize: 10,
+          height: 1.2,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -332,33 +337,56 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
           tileColor: unread > 0
               ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
               : null,
-          leading: CircleAvatar(child: KenzaAssetIcon('assets/message.png', size: 24, scale: 1.3)),
+          leading: CircleAvatar(
+            radius: 24,
+            child: KenzaAssetIcon('assets/message.png', size: 24),
+          ),
           title: Text(
-            _productTitle(row),
+            _otherMemberName(row),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w500),
           ),
-          subtitle: Text(
-            '${_otherMemberName(row)} • $preview',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w400),
-          ),
-          trailing: Column(
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
+                preview,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w400),
+              ),
+              Text(
+                _productTitle(row),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
-                  color: unread > 0 ? Theme.of(context).colorScheme.error : null,
+                  color: Theme.of(context).hintColor,
                 ),
               ),
-              if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
             ],
+          ),
+          trailing: SizedBox(
+            width: 72,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
+                    color: unread > 0 ? Theme.of(context).colorScheme.error : null,
+                  ),
+                ),
+                if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
+              ],
+            ),
           ),
           onTap: () async {
             if (unread > 0) {

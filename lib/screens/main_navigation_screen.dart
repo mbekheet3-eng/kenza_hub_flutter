@@ -137,17 +137,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 end: -6,
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.error,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  alignment: Alignment.center,
                   child: Text(
                     unreadCount > 99 ? '99+' : '$unreadCount',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onError,
                       fontSize: 9,
+                      height: 1.2,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
