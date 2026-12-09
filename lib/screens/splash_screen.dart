@@ -143,28 +143,31 @@ class KenzaSplashAnimation extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        _entering(t, 0, _markK()),
-                        const SizedBox(width: 4),
-                        for (var i = 0; i < _letters.length; i++)
-                          _entering(
-                            t,
-                            i + 1,
-                            Text(
-                              _letters[i],
-                              style: const TextStyle(
-                                fontSize: 74,
-                                height: 1,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.secondary,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _entering(t, 0, _markK()),
+                            const SizedBox(width: 4),
+                            for (var i = 0; i < _letters.length; i++)
+                              _entering(
+                                t,
+                                i + 1,
+                                Text(
+                                  _letters[i],
+                                  style: const TextStyle(
+                                    fontSize: 74,
+                                    height: 1,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.secondary,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                      ],
-                    ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 18),
                     Container(
                       width: _wordWidth * underline,
