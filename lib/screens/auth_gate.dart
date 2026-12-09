@@ -67,7 +67,7 @@ class _MemberGenderGate extends StatefulWidget {
 }
 
 class _MemberGenderGateState extends State<_MemberGenderGate> {
-  late Future<({String? gender, bool consented, bool frozen})> _state;
+  late Future<({String? gender, bool consented, bool frozen, bool suspended})> _state;
 
   @override
   void initState() {
@@ -94,7 +94,7 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
       final consented = consent != null &&
           profile?['adult_confirmed'] == true &&
           profile?['date_of_birth'] != null;
-      return (gender: profile?['gender'] as String?, consented: consented, frozen: profile?['account_status'] == 'frozen');
+      return (gender: profile?['gender'] as String?, consented: consented, frozen: profile?['account_status'] == 'frozen', suspended: profile?['account_status'] == 'suspended');
     }();
   }
 
@@ -104,7 +104,7 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<({String? gender, bool consented, bool frozen})>(
+    return FutureBuilder<({String? gender, bool consented, bool frozen, bool suspended})>(
       future: _state,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -119,6 +119,27 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
                   Text(AppStrings.of(context)!.accountDataLoadFailed),
                   const SizedBox(height: 16),
                   FilledButton(onPressed: _completed, child: const Text('إعادة المحاولة')),
+                  TextButton(
+                    onPressed: () => Supabase.instance.client.auth.signOut(),
+                    child: const Text('تسجيل الخروج'),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        }
+        if (snapshot.data?.suspended == true) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.block_outlined, size: 48),
+                  const SizedBox(height: 16),
+                  const Text('تم إيقاف حسابك', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  const Text('أوقفت إدارة كنزا هذا الحساب مؤقتًا. للاستفسار تواصل معنا على info@kenzahub.com', textAlign: TextAlign.center),
+                  const SizedBox(height: 20),
                   TextButton(
                     onPressed: () => Supabase.instance.client.auth.signOut(),
                     child: const Text('تسجيل الخروج'),

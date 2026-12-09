@@ -199,6 +199,91 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
+  Future<void> _reportProduct() async {
+    if (Supabase.instance.client.auth.currentUser == null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+      return;
+    }
+    var reason = 'scam';
+    final detailsController = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('الإبلاغ عن هذا المنتج'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: reason,
+                decoration: const InputDecoration(labelText: 'سبب البلاغ'),
+                items: const [
+                  DropdownMenuItem(value: 'scam', child: Text('نصب أو احتيال')),
+                  DropdownMenuItem(
+                      value: 'wrong_description',
+                      child: Text('وصف غير مطابق')),
+                  DropdownMenuItem(
+                      value: 'prohibited_item', child: Text('منتج ممنوع')),
+                  DropdownMenuItem(
+                      value: 'harassment', child: Text('إساءة أو مضايقة')),
+                  DropdownMenuItem(value: 'other', child: Text('سبب آخر')),
+                ],
+                onChanged: (value) =>
+                    setDialogState(() => reason = value ?? 'other'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: detailsController,
+                maxLines: 3,
+                maxLength: 2000,
+                decoration: const InputDecoration(
+                    labelText: 'تفاصيل البلاغ (اختياري)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('إرسال البلاغ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (submitted != true) {
+      detailsController.dispose();
+      return;
+    }
+    try {
+      await Supabase.instance.client.rpc('submit_user_report', params: {
+        'p_product_id': widget.productId,
+        'p_reason': reason,
+        'p_details': detailsController.text.trim().isEmpty
+            ? null
+            : detailsController.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('وصلنا بلاغك، وهنراجعه. شكرًا لك.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر إرسال البلاغ: $error')),
+        );
+      }
+    } finally {
+      detailsController.dispose();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -688,7 +773,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             : _selectedQuantity.clamp(1, selectedVariant.quantity > 0 ? selectedVariant.quantity : 1).toInt();
 
         return Scaffold(
-          appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
+          appBar: AppBar(
+            title: Text(_l10n.productDetailsTitle),
+            actions: [
+              if (!isOwner)
+                IconButton(
+                  tooltip: 'الإبلاغ عن المنتج',
+                  onPressed: _reportProduct,
+                  icon: const Icon(Icons.flag_outlined),
+                ),
+            ],
+          ),
           bottomNavigationBar: isOwner
               ? null
               : _stickyActionBar(product, selectedVariant, selectedQuantity),

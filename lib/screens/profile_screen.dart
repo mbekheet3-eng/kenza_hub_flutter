@@ -21,8 +21,7 @@ import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
 import 'my_products_screen.dart';
 import 'gender_change_request_screen.dart';
-import 'admin_gender_requests_screen.dart';
-import 'admin_pro_seller_requests_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'pro_seller_request_screen.dart';
 import 'seller_profile_screen.dart';
 import 'store_management_screen.dart';
@@ -585,6 +584,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           MaterialPageRoute(builder: (_) => const FavoritesScreen()),
                         ),
                       ),
+                      if (_isKenzaAdmin) ...[
+                        const Divider(height: 28),
+                        ListTile(
+                          leading: KenzaAssetIcon('assets/admin.png', size: 28, scale: 1.25),
+                          title: const Text('لوحة إدارة كنزا',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: const Text(
+                              'المستخدمون والمنتجات والطلبات والمطالبات والبلاغات'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const AdminDashboardScreen()),
+                          ).then((_) => _load()),
+                        ),
+                      ],
                       const Divider(height: 28),
                       ExpansionTile(
                         leading: KenzaAssetIcon('assets/profile.png', size: 28, scale: 1.25),
@@ -621,24 +635,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 }
                               : null,
                         ),
-                        if (_isKenzaAdmin)
-                          ListTile(
-                            leading: KenzaAssetIcon('assets/admin.png', size: 28, scale: 1.25),
-                            title: Text(AppStrings.of(context)!.adminProSellerRequests),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const AdminProSellerRequestsScreen()),
-                            ).then((_) => _load()),
-                          ),
-                        if (_isKenzaAdmin)
-                          ListTile(
-                            leading: KenzaAssetIcon('assets/admin.png', size: 28, scale: 1.25),
-                            title: Text(AppStrings.of(context)!.reviewGenderRequests),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const AdminGenderRequestsScreen()),
-                            ),
-                          ),
                         if (_accountRole == 'pro_seller' && _store != null)
                           ListTile(
                             leading: KenzaAssetIcon('assets/store.png', size: 28, scale: 1.25),
