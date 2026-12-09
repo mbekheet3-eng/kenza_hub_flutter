@@ -499,7 +499,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     } catch (error) {
       if (!mounted) return;
       final language = Localizations.localeOf(context).languageCode;
-      final message = error.toString().contains('out_of_stock')
+      final errorText = error.toString().replaceFirst('Exception: ', '');
+      final message = (errorText.contains('عنوان توصيل') ||
+              errorText.contains('نطاق التوصيل') ||
+              errorText.contains('delivery address') ||
+              errorText.contains('delivery coverage'))
+          ? errorText
+          : error.toString().contains('out_of_stock')
           ? (language == 'ar' ? 'الكمية المطلوبة لم تعد متاحة. حدّث المخزون أو ارفض الطلب.' : language == 'fr' ? 'Stock insuffisant. Actualisez le stock ou refusez la demande.' : 'Requested stock is no longer available. Update stock or reject the request.')
           : AppStrings.of(context)!.statusUpdateFailed;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
