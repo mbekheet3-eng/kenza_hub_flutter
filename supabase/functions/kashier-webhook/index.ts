@@ -33,9 +33,9 @@ Deno.serve(async(req:Request)=>{
     const merchantOrderId=String(data.merchantOrderId);
     const transactionId=String(data.transactionId);
     const status=String(data.status).toUpperCase();
-    const amount=Number(data.amount);
+    const amountCents=Math.round(Number(data.amount)*100);
     const currency=String(data.currency);
-    if(!sessionId||!merchantOrderId||!transactionId||!Number.isSafeInteger(amount)||currency!=="EGP")
+    if(!sessionId||!merchantOrderId||!transactionId||!Number.isSafeInteger(amountCents)||amountCents<=0||currency!=="EGP")
       return json({error:"Invalid signed payment fields"},400);
 
     const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
       .select("id,order_id,amount_cents,status,provider_order_id,provider_payment_intent_id")
       .eq("provider","kashier").eq("provider_payment_intent_id",sessionId).maybeSingle();
     if(paymentError||!payment)return json({error:"Payment not found"},404);
-    if(payment.provider_order_id!==merchantOrderId||payment.amount_cents!==amount)
+    if(payment.provider_order_id!==merchantOrderId||payment.amount_cents!==amountCents)
       return json({error:"Payment reference or amount mismatch"},409);
 
     const eventId=`${transactionId}:${status}:${event}`;

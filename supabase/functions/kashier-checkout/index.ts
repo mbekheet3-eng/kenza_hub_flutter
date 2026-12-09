@@ -68,7 +68,7 @@ Deno.serve(async(req:Request)=>{
     const reference=auth.user.id;
     const fullName=String(meta.full_name??meta.name??"Kenza Buyer").trim();
     const expireAt=new Date(dueAt).toISOString();
-    const redirect=encodeURIComponent("https://kenza.app/payment-result");
+    const redirect=encodeURIComponent("https://kenzahub.com/payment-result");
     const payload={
       expireAt,maxFailureAttempts:3,paymentType:"credit",
       amount:(total/100).toFixed(2),currency:"EGP",order:paymentId,
