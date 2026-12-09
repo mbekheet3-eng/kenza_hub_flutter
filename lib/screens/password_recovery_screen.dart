@@ -3,6 +3,7 @@ import '../l10n/app_strings.dart';
 
 import '../services/auth_service.dart';
 import '../utils/password_strength.dart';
+import '../widgets/password_requirements_checklist.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({super.key});
@@ -73,10 +74,10 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
             obscureText: true,
             decoration: InputDecoration(
               labelText: AppStrings.of(context)!.passwordMinEight,
-              helperText: AppStrings.of(context)!.passwordStrengthHelper,
-              helperMaxLines: 3,
             ),
           ),
+          const SizedBox(height: 10),
+          PasswordRequirementsChecklist(passwordController: _password, confirmController: _confirm),
           const SizedBox(height: 14),
           TextField(
             controller: _confirm,

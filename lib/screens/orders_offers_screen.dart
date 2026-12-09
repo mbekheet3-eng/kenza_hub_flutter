@@ -11,6 +11,7 @@ import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
+import '../config/app_colors.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -770,11 +771,31 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Widget _empty(String message) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
         children: [
-          const SizedBox(height: 110),
-          Icon(Icons.inbox_outlined, size: 48, color: Theme.of(context).hintColor),
-          const SizedBox(height: 12),
-          Center(child: Text(message)),
+          Container(
+            width: 76,
+            height: 76,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceVariant,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              size: 36,
+              color: AppColors.secondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
         ],
       );
 
@@ -814,14 +835,14 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     final url = row['_thumbnail_url'] as String?;
     if (url == null || url.isEmpty) return fallback;
     return SizedBox(
-      width: 56,
-      height: 56,
+      width: 72,
+      height: 72,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         child: Image.network(
           url,
-          width: 56,
-          height: 56,
+          width: 72,
+          height: 72,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => fallback,
         ),
@@ -1022,8 +1043,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         );
 
     if (isSeller && status == 'pending') {
-      primary.add(FilledButton(onPressed: accept, child: Text(strings.acceptLabel)));
+      primary.add(FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), onPressed: accept, child: Text(strings.acceptLabel)));
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _updateStatus(table: table, id: id, status: 'rejected'),
         child: Text(strings.rejectLabel),
       ));
@@ -1039,11 +1061,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         child: Text(strings.acceptCounterLabel),
       ));
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _updateStatus(table: table, id: id, status: 'withdrawn'),
         child: Text(strings.declineCounterLabel),
       ));
     } else if (isBundle && !isSeller && status == 'pending') {
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _updateStatus(table: table, id: id, status: 'cancelled'),
         child: Text(strings.cancelOrderLabel),
       ));
@@ -1079,9 +1103,10 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       menu.add(PopupMenuItem(value: 'cancel_pending', child: Text(strings.cancelOrderLabel)));
     } else if (!isOffer && !isBundle && !isSeller && status == 'accepted') {
       if (_canPay(row)) {
-        primary.add(FilledButton(onPressed: () => _payOrder(row), child: Text(strings.payNowLabel)));
+        primary.add(FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), onPressed: () => _payOrder(row), child: Text(strings.payNowLabel)));
       }
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _contactSellerForAcceptedOrder(row),
         child: Text(strings.contactSellerLabel),
       ));
@@ -1092,6 +1117,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       menu.add(PopupMenuItem(value: 'cancel_accepted', child: Text(strings.cancelOrderLabel)));
     } else if (_protectionClaimable(row)) {
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _openProtectionClaim(row),
         child: Text(strings.reportIssueLabel),
       ));
@@ -1106,6 +1132,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         ));
       }
       secondary.add(OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _contactSellerForAcceptedOrder(row),
         child: Text(strings.contactSellerLabel),
       ));
@@ -1184,7 +1211,13 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         );
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.outline),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
@@ -1202,7 +1235,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           Navigator.of(context).push(route).then((_) => _refresh());
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1245,9 +1278,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                       children: [
                         Text(
                           _productTitle(row),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 2),
                         Wrap(
@@ -1256,7 +1289,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                           children: [
                             Text(
                               '${isBundle ? strings.bundleOrderLabel : isOffer ? strings.offerPriceLabel : strings.purchaseOrderLabel}: $priceText',
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.secondary),
                             ),
                             if (showOriginal)
                               Text(
@@ -1360,26 +1393,80 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     final visible = tabRows.where((row) => matches(row, filter)).toList();
     return Column(
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              for (var i = 0; i < labels.length; i++) ...[
-                ChoiceChip(
-                  label: Text('${labels[i]} (${tabRows.where((r) => matches(r, i)).length})'),
-                  selected: filter == i,
-                  onSelected: (_) => setState(() {
-                    if (incoming) {
-                      _filterIncoming = i;
-                    } else {
-                      _filterOutgoing = i;
-                    }
-                  }),
-                ),
-                const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.outline),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => setState(() {
+                        if (incoming) {
+                          _filterIncoming = i;
+                        } else {
+                          _filterOutgoing = i;
+                        }
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        constraints: const BoxConstraints(minHeight: 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: filter == i
+                              ? AppColors.primary.withValues(alpha: 0.10)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: filter == i
+                                ? AppColors.primary.withValues(alpha: 0.45)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              labels[i],
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                height: 1.15,
+                                fontWeight: filter == i
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: filter == i
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${tabRows.where((r) => matches(r, i)).length}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: filter == i
+                                    ? AppColors.primary
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
         Expanded(
@@ -1392,7 +1479,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                 })
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   itemCount: visible.length,
                   itemBuilder: (context, index) => _card(visible[index]),
                 ),
@@ -1427,13 +1514,29 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                 (row['seller_id'] == _userId) == incoming && _needsMyAction(row))
             .length;
         return Scaffold(
+          backgroundColor: AppColors.surface,
           appBar: AppBar(
+            backgroundColor: Colors.white,
+            foregroundColor: AppColors.textPrimary,
+            elevation: 0,
             centerTitle: true,
-            title: Text(strings.ordersAndOffersTitle),
+            title: Text(
+              strings.ordersAndOffersTitle,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
             bottom: TabBar(
               controller: _tabs,
-              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              unselectedLabelStyle: const TextStyle(fontSize: 13),
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              indicatorPadding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
+              unselectedLabelColor: AppColors.textSecondary,
+              labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               tabs: [
                 _tabLabel(strings.ordersIncomingTab, needsCount(true)),
                 _tabLabel(strings.ordersOutgoingTab, needsCount(false)),

@@ -5,6 +5,7 @@ import '../data/privacy_policy_ar.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../utils/password_strength.dart';
+import '../widgets/password_requirements_checklist.dart';
 import 'email_otp_screen.dart';
 import 'privacy_policy_screen.dart';
 
@@ -158,8 +159,6 @@ class _SignupScreenState extends State<SignupScreen> {
               obscureText: _hidePassword,
               decoration: InputDecoration(
                 labelText: AppStrings.of(context)!.passwordMinEight,
-                helperText: AppStrings.of(context)!.passwordStrengthHelper,
-                helperMaxLines: 3,
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _hidePassword = !_hidePassword),
@@ -167,6 +166,8 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            PasswordRequirementsChecklist(passwordController: _password, confirmController: _confirm),
             const SizedBox(height: 14),
             TextField(
               controller: _confirm,
