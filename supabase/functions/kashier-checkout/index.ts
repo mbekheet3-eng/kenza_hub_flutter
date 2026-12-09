@@ -14,9 +14,9 @@ Deno.serve(async(req:Request)=>{
   const url=Deno.env.get("SUPABASE_URL")??"";
   const anon=Deno.env.get("SUPABASE_ANON_KEY")??"";
   const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
-  const mid=Deno.env.get("KASHIER_MID")??"";
-  const apiKey=Deno.env.get("KASHIER_API_KEY")??"";
-  const secret=Deno.env.get("KASHIER_SECRET_KEY")??"";
+  const mid=(Deno.env.get("KASHIER_MID")??"").trim();
+  const apiKey=(Deno.env.get("KASHIER_API_KEY")??"").trim();
+  const secret=(Deno.env.get("KASHIER_SECRET_KEY")??"").trim();
   if(!url||!anon||!service||!mid||!apiKey||!secret)return json({error_code:"kashier_test_not_configured"},503);
 
   const userClient=createClient(url,anon,{global:{headers:{Authorization:authz}},auth:{persistSession:false,autoRefreshToken:false}});
@@ -68,7 +68,7 @@ Deno.serve(async(req:Request)=>{
     const reference=auth.user.id;
     const fullName=String(meta.full_name??meta.name??"Kenza Buyer").trim();
     const expireAt=new Date(dueAt).toISOString();
-    const redirect=encodeURIComponent("https://kenza.app/payment-result");
+    const redirect="https://kenzahub.com/payment-result";
     const payload={
       expireAt,maxFailureAttempts:3,paymentType:"credit",
       amount:(total/100).toFixed(2),currency:"EGP",order:paymentId,
@@ -82,7 +82,7 @@ Deno.serve(async(req:Request)=>{
     };
     let response:Response;
     try{
-      response=await fetch("https://test-api.kashier.io/v3/payment/sessions",{
+      response=await fetch(url.includes("zmsqdmctgmquxfnyzzvl")?"https://test-api.kashier.io/v3/payment/sessions":"https://api.kashier.io/v3/payment/sessions",{
         method:"POST",
         headers:{"Authorization":secret,"api-key":apiKey,"Content-Type":"application/json"},
         body:JSON.stringify(payload),
@@ -96,7 +96,7 @@ Deno.serve(async(req:Request)=>{
     const sessionId=typeof result?._id==="string"?result._id:"";
     const sessionUrl=typeof result?.sessionUrl==="string"?result.sessionUrl:"";
     if(!response.ok||!sessionId||!sessionUrl){
-      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Kashier HTTP ${response.status}`}).eq("id",paymentId);
+      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Kashier HTTP ${response.status}: ${String(result?.message??result?.messages?.en??result?.error?.cause??"").slice(0,300)}`}).eq("id",paymentId);
       return json({error_code:"kashier_session_failed",provider_status:response.status},502);
     }
     const {error:updateError}=await admin.from("payments").update({

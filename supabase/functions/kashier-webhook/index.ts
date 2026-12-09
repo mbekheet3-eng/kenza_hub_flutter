@@ -27,23 +27,29 @@ Deno.serve(async(req:Request)=>{
     const body=await req.json(),data=body?.data,event=String(body?.event??"");
     if(!data||typeof data!=="object")return json({error:"Invalid event"},400);
     const signature=req.headers.get("x-kashier-signature")??"";
-    if(!await verifySignature(data,signature,paymentApiKey))return json({error:"Invalid signature"},401);
+    if(!await verifySignature(data,signature,paymentApiKey)){console.error("kashier-webhook invalid signature",event,String(data.status??""));return json({error:"Invalid signature"},401);}
 
     const sessionId=String(data.kashierOrderId);
     const merchantOrderId=String(data.merchantOrderId);
     const transactionId=String(data.transactionId);
     const status=String(data.status).toUpperCase();
-    const amount=Number(data.amount);
+    const amountCents=Math.round(Number(data.amount)*100);
     const currency=String(data.currency);
-    if(!sessionId||!merchantOrderId||!transactionId||!Number.isSafeInteger(amount)||currency!=="EGP")
+    if(!sessionId||!merchantOrderId||!transactionId||!Number.isSafeInteger(amountCents)||amountCents<=0||currency!=="EGP")
       return json({error:"Invalid signed payment fields"},400);
 
     const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-    const {data:payment,error:paymentError}=await admin.from("payments")
+    let {data:payment,error:paymentError}=await admin.from("payments")
       .select("id,order_id,amount_cents,status,provider_order_id,provider_payment_intent_id")
       .eq("provider","kashier").eq("provider_payment_intent_id",sessionId).maybeSingle();
-    if(paymentError||!payment)return json({error:"Payment not found"},404);
-    if(payment.provider_order_id!==merchantOrderId||payment.amount_cents!==amount)
+    if(!payment&&/^[0-9a-f-]{36}$/i.test(merchantOrderId)){
+      const fb=await admin.from("payments")
+        .select("id,order_id,amount_cents,status,provider_order_id,provider_payment_intent_id")
+        .eq("provider","kashier").eq("id",merchantOrderId).maybeSingle();
+      payment=fb.data;paymentError=fb.error;
+    }
+    if(paymentError||!payment){console.error("kashier-webhook payment not found",sessionId,merchantOrderId);return json({error:"Payment not found"},404);}
+    if(payment.provider_order_id!==merchantOrderId||payment.amount_cents!==amountCents)
       return json({error:"Payment reference or amount mismatch"},409);
 
     const eventId=`${transactionId}:${status}:${event}`;
