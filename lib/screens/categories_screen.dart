@@ -205,28 +205,32 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
-  List<({String imageAsset, String title, String storeType})>
+  List<({String imageAsset, String title, String storeType, Color backgroundColor})>
       _storeCardConfigs(String languageCode) {
     return [
       (
         imageAsset: 'assets/icons/1000206209.png',
         title: _storeName('wekala', languageCode),
         storeType: 'wekala_markets',
+        backgroundColor: const Color(0xFFE7F0FF),
       ),
       (
         imageAsset: 'assets/icons/1000206206.png',
         title: _storeName('social', languageCode),
         storeType: 'social_stores',
+        backgroundColor: const Color(0xFFFCE8E8),
       ),
       (
         imageAsset: 'assets/icons/1000206208.png',
         title: _storeName('stock', languageCode),
         storeType: 'kenza_stock',
+        backgroundColor: const Color(0xFFE8F5E9),
       ),
       (
         imageAsset: 'assets/icons/1000206207.png',
         title: _storeName('local', languageCode),
         storeType: 'local_brands',
+        backgroundColor: const Color(0xFFFFF1D6),
       ),
     ];
   }
@@ -308,6 +312,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           (card) => _DiscoverStoreCard(
             imageAsset: card.imageAsset,
             title: card.title,
+            backgroundColor: card.backgroundColor,
             onTap: () => _openStoreDirectory(
               storeType: card.storeType,
               title: card.title,
@@ -546,11 +551,13 @@ class _DiscoverStoreCard extends StatelessWidget {
   const _DiscoverStoreCard({
     required this.imageAsset,
     required this.title,
+    required this.backgroundColor,
     this.onTap,
   });
 
   final String imageAsset;
   final String title;
+  final Color backgroundColor;
   final VoidCallback? onTap;
 
   @override
@@ -565,16 +572,19 @@ class _DiscoverStoreCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
+              Container(
                 width: _discoverIconBoxSize,
                 height: _discoverIconBoxSize,
-                child: Center(
-                  child: Image.asset(
-                    imageAsset,
-                    width: _discoverIconImageSize,
-                    height: _discoverIconImageSize,
-                    fit: BoxFit.contain,
-                  ),
+                decoration: BoxDecoration(
+                  color: backgroundColor,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                child: Image.asset(
+                  imageAsset,
+                  width: _discoverIconImageSize,
+                  height: _discoverIconImageSize,
+                  fit: BoxFit.contain,
                 ),
               ),
               const SizedBox(height: 8),
