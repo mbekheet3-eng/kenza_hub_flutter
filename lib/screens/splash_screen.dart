@@ -102,7 +102,7 @@ class KenzaSplashAnimation extends StatelessWidget {
     // 1024 canvas; the mark itself occupies roughly x 232..791,
     // y 200..790, so it is shown oversized inside a smaller box to make
     // the visible K line up with the letters.
-    return const SizedBox(
+    return SizedBox(
       width: 92,
       height: 98,
       child: OverflowBox(
@@ -111,8 +111,8 @@ class KenzaSplashAnimation extends StatelessWidget {
         minHeight: 170,
         maxHeight: 170,
         child: Transform.translate(
-          offset: Offset(0, 3),
-          child: Image(
+          offset: const Offset(0, 3),
+          child: const Image(
             image: AssetImage('assets/logos/kenza_mark.png'),
             width: 170,
             height: 170,
