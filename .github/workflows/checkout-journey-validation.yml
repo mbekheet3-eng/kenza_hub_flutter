@@ -76,8 +76,10 @@ jobs:
       - name: Build Android TEST APK
         run: >
           flutter build apk --debug
+          --dart-define=APP_ENV=test
           --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4
+          --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
           --dart-define=KENZA_CHECKOUT_TEST_MODE=true
       - uses: actions/upload-artifact@v4
         with:
