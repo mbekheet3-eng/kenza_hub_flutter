@@ -17,7 +17,15 @@ Deno.serve(async(req:Request)=>{
   const mid=(Deno.env.get("KASHIER_MID")??"").trim();
   const apiKey=(Deno.env.get("KASHIER_API_KEY")??"").trim();
   const secret=(Deno.env.get("KASHIER_SECRET_KEY")??"").trim();
-  if(!url||!anon||!service||!mid||!apiKey||!secret)return json({error_code:"kashier_test_not_configured"},503);
+  // Kashier environment is an explicit server-side choice (KASHIER_ENVIRONMENT:
+  // "test" | "live"), independent of which Supabase project hosts this function.
+  // During trials PROD may point at Kashier test with default/test keys.
+  // Safe default when unset is "test" (no real money); an invalid value fails
+  // closed. Launch requires "live" together with live Kashier keys.
+  const kashierEnv=(Deno.env.get("KASHIER_ENVIRONMENT")??"test").trim().toLowerCase();
+  if(kashierEnv!=="test"&&kashierEnv!=="live")return json({error_code:"kashier_environment_invalid"},503);
+  const kashierHost=kashierEnv==="live"?"https://api.kashier.io":"https://test-api.kashier.io";
+  if(!url||!anon||!service||!mid||!apiKey||!secret)return json({error_code:"kashier_not_configured"},503);
 
   const userClient=createClient(url,anon,{global:{headers:{Authorization:authz}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:auth,error:authError}=await userClient.auth.getUser(authz.slice(7));
@@ -78,11 +86,11 @@ Deno.serve(async(req:Request)=>{
       description:"Kenza order payment",failureRedirect:false,manualCapture:false,
       customer:{email,reference},
       serverWebhook:`${url}/functions/v1/kashier-webhook`,
-      metaData:{kenzaOrderId:orderId,kenzaPaymentId:paymentId,customerName:fullName}
+      metaData:{kenzaOrderId:orderId,kenzaPaymentId:paymentId,customerName:fullName,kashierEnvironment:kashierEnv}
     };
     let response:Response;
     try{
-      response=await fetch(url.includes("zmsqdmctgmquxfnyzzvl")?"https://test-api.kashier.io/v3/payment/sessions":"https://api.kashier.io/v3/payment/sessions",{
+      response=await fetch(`${kashierHost}/v3/payment/sessions`,{
         method:"POST",
         headers:{"Authorization":secret,"api-key":apiKey,"Content-Type":"application/json"},
         body:JSON.stringify(payload),

@@ -22,6 +22,13 @@ Deno.serve(async(req:Request)=>{
   const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
   const paymentApiKey=Deno.env.get("KASHIER_API_KEY")??"";
   const secret=Deno.env.get("KASHIER_SECRET_KEY")??"";
+  // Same explicit server-side choice as kashier-checkout: KASHIER_ENVIRONMENT
+  // "test" | "live", independent of the hosting Supabase project. Safe default
+  // when unset is "test"; an invalid value fails closed. The webhook itself
+  // calls no Kashier host, but validating here keeps both functions in sync
+  // and makes a misconfiguration visible instead of silently accepting events.
+  const kashierEnv=(Deno.env.get("KASHIER_ENVIRONMENT")??"test").trim().toLowerCase();
+  if(kashierEnv!=="test"&&kashierEnv!=="live"){console.error("kashier-webhook invalid KASHIER_ENVIRONMENT");return json({error:"Kashier environment invalid"},503);}
   if(!url||!service||!paymentApiKey||!secret)return json({error:"Webhook not configured"},503);
   try{
     const body=await req.json(),data=body?.data,event=String(body?.event??"");
