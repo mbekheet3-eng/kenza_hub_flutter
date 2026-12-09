@@ -74,15 +74,11 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  // Clothes and shoes split into Women / Men / Kids tiles (Vinted-style);
-  // the other roots stay as single tiles.
+  // One tile per root category: tapping Clothes or Shoes opens its
+  // Women / Men / Kids subcategories inside.
   static const _discoverCategoryOrder = [
-    'clothes-women',
-    'clothes-men',
-    'clothes-kids',
-    'shoes-women',
-    'shoes-men',
-    'shoes-kids',
+    'clothes',
+    'shoes',
     'children-supplies',
     'home-supplies',
     'miscellaneous',
@@ -235,25 +231,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     ];
   }
 
-  String _sectionTitle(String slug, String languageCode) {
-    switch (slug) {
-      case 'clothes':
-        return languageCode == 'ar'
-            ? 'ملابس'
-            : languageCode == 'fr'
-                ? 'Vêtements'
-                : 'Clothes';
-      case 'shoes':
-        return languageCode == 'ar'
-            ? 'أحذية'
-            : languageCode == 'fr'
-                ? 'Chaussures'
-                : 'Shoes';
-      default:
-        return '';
-    }
-  }
-
   Widget _sectionHeader(BuildContext context, String title) {
     return SliverToBoxAdapter(
       child: Padding(
@@ -320,20 +297,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final gridCategories = discoverCategories
         .where((category) => category.slug != 'miscellaneous')
         .toList();
-    // Keep clothes together and shoes together, each under its own clear
-    // section heading, instead of mixing their Women/Men/Kids tiles in one
-    // two-column grid.
-    final clothesCategories = gridCategories
-        .where((category) => category.slug.startsWith('clothes-'))
-        .toList();
-    final shoesCategories = gridCategories
-        .where((category) => category.slug.startsWith('shoes-'))
-        .toList();
-    final otherCategories = gridCategories
-        .where((category) =>
-            !category.slug.startsWith('clothes-') &&
-            !category.slug.startsWith('shoes-'))
-        .toList();
     // Store cards with no active stores are hidden; the card reappears
     // automatically once a store of that type registers.
     // Hide store cards that have no active stores; they reappear automatically
@@ -390,37 +353,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
-                      if (clothesCategories.isNotEmpty) ...[
-                        _sectionHeader(
-                          context,
-                          _sectionTitle('clothes', languageCode),
-                        ),
-                        _categoryGrid(
-                          clothesCategories,
-                          languageCode,
-                          crossAxisCount: 3,
-                          compact: true,
-                        ),
-                      ],
-                      if (shoesCategories.isNotEmpty) ...[
-                        _sectionHeader(
-                          context,
-                          _sectionTitle('shoes', languageCode),
-                        ),
-                        _categoryGrid(
-                          shoesCategories,
-                          languageCode,
-                          crossAxisCount: 3,
-                          compact: true,
-                        ),
-                      ],
-                      if (otherCategories.isNotEmpty) ...[
+                      if (gridCategories.isNotEmpty) ...[
                         _sectionHeader(
                           context,
                           strings.discoverCategoriesTitle,
                         ),
                         _categoryGrid(
-                          otherCategories,
+                          gridCategories,
                           languageCode,
                           crossAxisCount: 2,
                         ),
