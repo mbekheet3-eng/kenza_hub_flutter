@@ -300,6 +300,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  Future<void> _freezeAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تجميد الحساب'),
+        content: const Text(
+          'سيُخفى حسابك ومنتجاتك المنشورة مؤقتًا، ويمكنك إلغاء التجميد عند تسجيل الدخول مرة أخرى.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تجميد الحساب')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await Supabase.instance.client.rpc('freeze_my_account');
+      await _signOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تجميد الحساب الآن، حاول مرة أخرى.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _user;
@@ -682,18 +709,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const Divider(height: 28),
                       ListTile(
-                        leading: Transform.scale(
-                          scaleX: Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0,
-                          child: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-                        ),
+                        leading: const Icon(Icons.ac_unit_outlined),
+                        title: const Text('تجميد الحساب'),
+                        subtitle: const Text('إخفاء الحساب والمنتجات مؤقتًا'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _freezeAccount,
+                      ),
+                      ListTile(
+                        leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                         title: Text(
-                          AppStrings.of(context)!.logout,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          'حذف الحساب',
+                          style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w700),
                         ),
-                        onTap: _signOut,
+                        subtitle: const Text('بدء طلب حذف الحساب ومراجعة البيانات'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const DataProtectionSettingsScreen()),
+                        ),
                       ),
                     ],
                   ),

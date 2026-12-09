@@ -38,12 +38,14 @@ class _KenzaSplashScreenState extends State<KenzaSplashScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SizedBox.expand(
-        child: Image.asset(
-          'assets/logos/kenza_splash_2.png',
-          width: double.infinity,
-          height: double.infinity,
-          fit: BoxFit.cover,
+      body: const Center(
+        child: Text(
+          'كنزا',
+          style: TextStyle(
+            fontSize: 52,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF124280),
+          ),
         ),
       ),
     );
