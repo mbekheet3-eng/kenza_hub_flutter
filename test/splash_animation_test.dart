@@ -3,7 +3,7 @@ import 'package:kenza_hub_marketplace/screens/splash_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('splash animation assembles icon-mark K with ENZA',
+  testWidgets('splash animation assembles straight K with ENZA',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -18,9 +18,11 @@ void main() {
     );
     await tester.pump();
 
-    // The K is the app-icon mark image, followed by E, N, Z, A.
-    expect(find.byType(Image), findsOneWidget);
-    for (final letter in ['E', 'N', 'Z', 'A']) {
+    // The K is a straight upright letter, followed by E, N, Z, A.
+    expect(find.byType(Image), findsNothing);
+    expect(KenzaSplashScreen.animationDuration,
+        const Duration(milliseconds: 4000));
+    for (final letter in ['K', 'E', 'N', 'Z', 'A']) {
       expect(find.text(letter), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
