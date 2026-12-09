@@ -300,8 +300,8 @@ class MarketplaceTransactionService {
       final code = data is Map ? data['error_code']?.toString() : null;
       if (code == 'offer_requires_delivery_address') {
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
-            ? 'العرض قديم ولا يحتوي على عنوان توصيل. اطلب من المشتري إرسال عرض جديد مع العنوان.'
-            : 'This offer has no delivery address. Ask the buyer to submit a new offer with delivery details.');
+            ? 'هذا العرض قديم ولا يحتوي على عنوان توصيل، فلا يمكن قبوله. يلزم إرسال عرض جديد بعنوان التوصيل.'
+            : 'This offer has no delivery address and cannot be accepted. A new offer with delivery details is required.');
       }
       if (code == 'outside_delivery_coverage') {
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
