@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../config/app_colors.dart';
 import 'auth_gate.dart';
 
-/// Animated splash: the app-icon mark forms the K, then E, N, Z and A
-/// slide in one after another from the right until KENZA is complete,
+/// Animated splash: a straight upright K, then E, N, Z and A slide in
+/// one after another from the right until KENZA is complete,
 /// followed by the red-to-blue underline from the approved preview.
 class KenzaSplashScreen extends StatefulWidget {
   const KenzaSplashScreen({super.key});
 
   /// Total splash animation time before moving on to the app.
-  static const Duration animationDuration = Duration(milliseconds: 3000);
+  static const Duration animationDuration = Duration(milliseconds: 4000);
 
   @override
   State<KenzaSplashScreen> createState() => _KenzaSplashScreenState();
@@ -70,11 +70,11 @@ class KenzaSplashAnimation extends StatelessWidget {
 
   final Animation<double> progress;
 
-  static const List<String> _letters = <String>['E', 'N', 'Z', 'A'];
-  static const double _wordWidth = 304;
+  static const List<String> _letters = <String>['K', 'E', 'N', 'Z', 'A'];
+  static const double _wordWidth = 260;
 
   /// Eased 0..1 value for the item entering at [index]
-  /// (0 = icon-mark K, 1..4 = E, N, Z, A).
+  /// (0 = K, 1..4 = E, N, Z, A).
   double _itemValue(double t, int index) {
     final start = 0.05 + index * 0.11;
     const span = 0.22;
@@ -92,32 +92,6 @@ class KenzaSplashAnimation extends StatelessWidget {
         child: Transform.scale(
           scale: 1.15 - 0.15 * value,
           child: child,
-        ),
-      ),
-    );
-  }
-
-  Widget _markK() {
-    // assets/logos/kenza_mark.png is the transparent app-icon mark on a
-    // 1024 canvas; the mark itself occupies roughly x 232..791,
-    // y 200..790, so it is shown oversized inside a smaller box to make
-    // the visible K line up with the letters.
-    return SizedBox(
-      width: 92,
-      height: 98,
-      child: OverflowBox(
-        minWidth: 170,
-        maxWidth: 170,
-        minHeight: 170,
-        maxHeight: 170,
-        child: Transform.translate(
-          offset: const Offset(0, 3),
-          child: const Image(
-            image: AssetImage('assets/logos/kenza_mark.png'),
-            width: 170,
-            height: 170,
-            fit: BoxFit.contain,
-          ),
         ),
       ),
     );
@@ -149,19 +123,21 @@ class KenzaSplashAnimation extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _entering(t, 0, _markK()),
-                            const SizedBox(width: 4),
                             for (var i = 0; i < _letters.length; i++)
                               _entering(
                                 t,
-                                i + 1,
+                                i,
                                 Text(
                                   _letters[i],
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 74,
                                     height: 1,
                                     fontWeight: FontWeight.w900,
-                                    color: AppColors.secondary,
+                                    // Straight upright K in red; the rest
+                                    // of KENZA stays blue.
+                                    color: i == 0
+                                        ? AppColors.primary
+                                        : AppColors.secondary,
                                   ),
                                 ),
                               ),
