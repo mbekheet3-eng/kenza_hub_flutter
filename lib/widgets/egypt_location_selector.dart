@@ -92,6 +92,79 @@ class EgyptLocationSelector extends StatelessWidget {
     return options;
   }
 
+  Future<void> _showPicker(
+    BuildContext context, {
+    required String label,
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) async {
+    final mediaQuery = MediaQuery.of(context);
+    // Keep the picker in the middle of the screen and cap its height.
+    // A standard dropdown menu for 27 governorates (or a long city /
+    // district list) grows almost the full screen height and covered
+    // the product form's publish button. With this cap the list still
+    // scrolls, while the action area below the form stays visible.
+    final maxHeight = (mediaQuery.size.height * 0.55)
+        .clamp(280.0, 520.0)
+        .toDouble();
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: Theme.of(dialogContext).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final isSelected = item == value;
+                    return ListTile(
+                      title: Text(item, overflow: TextOverflow.ellipsis),
+                      trailing: isSelected
+                          ? Icon(
+                              Icons.check,
+                              color: Theme.of(context).colorScheme.primary,
+                            )
+                          : null,
+                      selected: isSelected,
+                      onTap: () => Navigator.of(dialogContext).pop(item),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null) onChanged(selected);
+  }
+
   Widget _dropdown(
     BuildContext context, {
     required String keyName,
@@ -100,23 +173,39 @@ class EgyptLocationSelector extends StatelessWidget {
     required List<String> items,
     required ValueChanged<String?>? onChanged,
   }) {
-    return DropdownButtonFormField<String>(
-      // initialValue + a value-bearing key, the same pattern the
-      // product form uses for category levels, so external changes
-      // (geocoded match, loaded product) rebuild the field.
-      key: ValueKey('$keyName-${value ?? 'none'}-${items.length}'),
-      isExpanded: true,
-      initialValue: value != null && items.contains(value) ? value : null,
-      decoration: InputDecoration(labelText: label),
-      items: items
-          .map(
-            (item) => DropdownMenuItem<String>(
-              value: item,
-              child: Text(item, overflow: TextOverflow.ellipsis),
-            ),
-          )
-          .toList(),
-      onChanged: onChanged,
+    final enabled = onChanged != null && items.isNotEmpty;
+    final displayValue = value != null && items.contains(value) ? value : null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: InkWell(
+        key: ValueKey('$keyName-${value ?? 'none'}-${items.length}'),
+        onTap: enabled
+            ? () => _showPicker(
+                context,
+                label: label,
+                value: displayValue,
+                items: items,
+                onChanged: onChanged,
+              )
+            : null,
+        borderRadius: BorderRadius.circular(4),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: const Icon(Icons.arrow_drop_down),
+          ),
+          isEmpty: displayValue == null,
+          child: Text(
+            displayValue ?? '',
+            overflow: TextOverflow.ellipsis,
+            style: enabled
+                ? null
+                : TextStyle(color: Theme.of(context).disabledColor),
+          ),
+        ),
+      ),
     );
   }
 
