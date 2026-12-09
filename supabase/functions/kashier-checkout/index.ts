@@ -77,12 +77,12 @@ Deno.serve(async(req:Request)=>{
       defaultMethod:"card",
       description:"Kenza order payment",failureRedirect:false,manualCapture:false,
       customer:{email,reference},
-      serverWebhook:"https://zmsqdmctgmquxfnyzzvl.supabase.co/functions/v1/kashier-webhook",
+      serverWebhook:`${url}/functions/v1/kashier-webhook`,
       metaData:{kenzaOrderId:orderId,kenzaPaymentId:paymentId,customerName:fullName}
     };
     let response:Response;
     try{
-      response=await fetch("https://test-api.kashier.io/v3/payment/sessions",{
+      response=await fetch(url.includes("zmsqdmctgmquxfnyzzvl")?"https://test-api.kashier.io/v3/payment/sessions":"https://api.kashier.io/v3/payment/sessions",{
         method:"POST",
         headers:{"Authorization":secret,"api-key":apiKey,"Content-Type":"application/json"},
         body:JSON.stringify(payload),
