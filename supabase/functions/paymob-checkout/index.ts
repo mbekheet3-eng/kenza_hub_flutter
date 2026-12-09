@@ -15,7 +15,16 @@ Deno.serve(async (req: Request) => {
   const publicKey = Deno.env.get("PAYMOB_PUBLIC_KEY") ?? "";
   const configuredIntegration = (Deno.env.get("PAYMOB_CARD_INTEGRATION_ID") ?? "").trim();
   const integrationRaw = configuredIntegration;
-  if (!url || !anon || !service || !secret || !publicKey || !/^\d+$/.test(integrationRaw)) return json({error_code:"paymob_test_not_configured"},503);
+  // Environment is an explicit server-side choice (trial phase: PROD may
+  // talk to Paymob test). Paymob uses one API host; the keys decide test vs
+  // live, so guard against mixing them. Default: test. Invalid: fail closed.
+  const environment = (Deno.env.get("PAYMOB_ENVIRONMENT") ?? "test").trim().toLowerCase();
+  if (environment !== "test" && environment !== "live") return json({error_code:"paymob_environment_invalid"},503);
+  const keyMismatch = environment === "test"
+    ? (secret.includes("_live_") || publicKey.includes("_live_"))
+    : (secret.includes("_test_") || publicKey.includes("_test_"));
+  if (keyMismatch) return json({error_code:"paymob_environment_key_mismatch"},503);
+  if (!url || !anon || !service || !secret || !publicKey || !/^\d+$/.test(integrationRaw)) return json({error_code:"paymob_not_configured"},503);
   const userClient = createClient(url, anon, {global:{headers:{Authorization:authz}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:auth,error:authError} = await userClient.auth.getUser(authz.slice(7));
   if (authError || !auth.user) return json({error_code:"invalid_session"},401);
@@ -61,7 +70,7 @@ Deno.serve(async (req: Request) => {
       email:auth.user.email ?? "sandbox-buyer@kenza.app",
       phone_number:String(phone), apartment:"NA", floor:"NA", street:"NA",
       building:"NA", shipping_method:"NA", postal_code:"NA", city:"Cairo",
-      state:"Cairo", country:"EG", extra_description:"Kenza TEST checkout"
+      state:"Cairo", country:"EG", extra_description:`Kenza ${environment} checkout`
     };
     let response: Response;
     try {
@@ -83,7 +92,8 @@ Deno.serve(async (req: Request) => {
     }
     const result = await response.json().catch(()=>({}));
     if (!response.ok || !result?.client_secret || !result?.id || !result?.intention_order_id) {
-      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Paymob HTTP ${response.status}`}).eq("id",paymentId);
+      const providerMessage = String(result?.detail ?? result?.message ?? "").slice(0,300);
+      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Paymob HTTP ${response.status}${providerMessage ? ": " + providerMessage : ""}`}).eq("id",paymentId);
       return json({error_code:"paymob_intention_failed",provider_status:response.status},502);
     }
     const {error:updateError} = await admin.from("payments").update({
