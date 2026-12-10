@@ -234,10 +234,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Semantics(
+                        Semantics(
                           label: 'كنزا',
                           image: true,
-                          child: KenzaLogo(width: 42, height: 42),
+                          child: const KenzaLogo(width: 42, height: 42),
                         ),
                         PopupMenuButton<String>(
                           tooltip: strings.languageChange,
