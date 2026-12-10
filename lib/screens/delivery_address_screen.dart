@@ -38,6 +38,10 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   bool _addressResolved = false;
   int _addressLookupSequence = 0;
   String? _error;
+  bool _manualAddress = false;
+  bool _mapTilesFailed = false;
+  int _tileErrorCount = 0;
+  int _tileRetryKey = 0;
 
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   bool get _fr => Localizations.localeOf(context).languageCode == 'fr';
@@ -246,15 +250,15 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
 
   void _continue() {
     if (_areaId == null ||
-        !_addressResolved ||
+        !(_addressResolved || _manualAddress) ||
         _address.text.trim().length < 5 ||
         _lat == null ||
         _lon == null ||
         _resolvingAddress) {
       setState(() => _error = t(
-        'حدد موقعك وانتظر تعبئة العنوان تلقائيًا، ثم اختر منطقة التشغيل.',
-        'Set your location, wait for the address to fill automatically, and choose the service area.',
-        'Définissez votre position, attendez le remplissage automatique de l’adresse, puis choisissez la zone de service.',
+        'حدد موقعك على الخريطة أو بزر الموقع، واكتب عنوانك أو انتظر تعبئته تلقائيًا، ثم اختر منطقة التشغيل.',
+        'Set your point on the map or with the location button, type your address or wait for it to fill automatically, and choose the service area.',
+        'Définissez votre point sur la carte ou avec le bouton de position, saisissez votre adresse ou attendez son remplissage automatique, puis choisissez la zone de service.',
       ));
       return;
     }
@@ -321,16 +325,16 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                   const SizedBox(height: 18),
                   TextField(
                     controller: _address,
-                    readOnly: true,
+                    onChanged: (value) => setState(
+                        () => _manualAddress = value.trim().length >= 5),
                     minLines: 2,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      labelText: t('العنوان المحدد تلقائيًا',
-                          'Automatically detected address'),
+                      labelText: t('عنوان التوصيل', 'Delivery address'),
                       helperText: _resolvingAddress
                           ? t('جارٍ تحديد العنوان...', 'Resolving address...')
-                          : t('يتم تحديده من موقعك على الخريطة ولا يمكن استبداله بعنوان غير مرتبط بالموقع.',
-                              'Resolved from your map location to prevent an unrelated address.'),
+                          : t('بيتعبّى من موقعك على الخريطة، وتقدر تعدّله أو تكتبه بنفسك لو الخريطة ما حمّلتش.',
+                              'Filled from your map point; you can edit or type it yourself if the map does not load.'),
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -384,9 +388,18 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                         ),
                         children: [
                           TileLayer(
+                            key: ValueKey(_tileRetryKey),
                             urlTemplate:
                                 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                             userAgentPackageName: 'com.kenza.hub',
+                            errorTileCallback: (tile, error, stackTrace) {
+                              _tileErrorCount++;
+                              if (_tileErrorCount >= 4 &&
+                                  !_mapTilesFailed &&
+                                  mounted) {
+                                setState(() => _mapTilesFailed = true);
+                              }
+                            },
                           ),
                           if (_lat != null && _lon != null)
                             MarkerLayer(
@@ -413,6 +426,31 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                       ),
                     ),
                   ),
+                  if (_mapTilesFailed) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t(
+                              'الخريطة ما حمّلتش. تقدر تعيد المحاولة، أو تحدد موقعك بزر الموقع وتكتب عنوانك بنفسك فوق.',
+                              'The map did not load. Retry, or set your point with the location button and type your address above.',
+                            ),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _mapTilesFailed = false;
+                            _tileErrorCount = 0;
+                            _tileRetryKey++;
+                          }),
+                          child: Text(t('إعادة محاولة', 'Retry')),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _locating || _resolvingAddress
