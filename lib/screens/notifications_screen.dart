@@ -128,7 +128,32 @@ class _NotificationsListState extends State<NotificationsList> {
         }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return ListView.builder(
+            itemCount: 6,
+            itemBuilder: (context, index) => ListTile(
+              leading: CircleAvatar(
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
+              ),
+              title: Container(
+                height: 14,
+                width: 160,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              subtitle: Container(
+                height: 12,
+                width: 220,
+                margin: const EdgeInsets.only(top: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          );
         }
         final rows = snapshot.data ?? [];
         if (rows.isEmpty) {
@@ -162,54 +187,135 @@ class _NotificationsListState extends State<NotificationsList> {
             ),
           );
         }
-        return ListView.separated(
-          itemCount: rows.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final row = rows[index];
-            final unread = row['is_read'] != true;
-            return ListTile(
-              tileColor: unread
-                  ? Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withValues(alpha: 0.35)
-                  : null,
-              onTap: () => _openNotification(row),
-              leading: CircleAvatar(
-                backgroundColor: unread
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: _icon(
-                  row['type']?.toString(),
-                  isBundle: _isBundleNotification(row),
+        // One row per event: exact duplicates (same type and target)
+        // collapse to the latest, and new messages from one
+        // conversation group into a single counted row.
+        final seen = <String>{};
+        final messageCounts = <String, int>{};
+        final deduped = <Map<String, dynamic>>[];
+        for (final row in rows) {
+          final data = row['data'] is Map
+              ? Map<String, dynamic>.from(row['data'] as Map)
+              : const <String, dynamic>{};
+          final type = row['type']?.toString() ?? '';
+          if (type == 'new_message') {
+            final conversationId = data['conversation_id']?.toString() ?? '';
+            messageCounts[conversationId] =
+                (messageCounts[conversationId] ?? 0) + 1;
+            if (messageCounts[conversationId]! > 1) continue;
+          } else {
+            final target = data['order_id']?.toString() ??
+                data['bundle_order_id']?.toString() ??
+                data['offer_id']?.toString() ??
+                row['id']?.toString() ??
+                '';
+            if (!seen.add('$type:$target')) continue;
+          }
+          deduped.add(row);
+        }
+
+        String dayHeader(DateTime date) {
+          final now = DateTime.now();
+          final day = DateTime(date.year, date.month, date.day);
+          final today = DateTime(now.year, now.month, now.day);
+          final diff = today.difference(day).inDays;
+          final ar = Localizations.localeOf(context).languageCode == 'ar';
+          if (diff == 0) return ar ? 'النهاردة' : 'Today';
+          if (diff == 1) return ar ? 'أمس' : 'Yesterday';
+          return formatMessageDate(
+            date,
+            Localizations.localeOf(context).languageCode,
+          );
+        }
+
+        final items = <Widget>[];
+        String? lastHeader;
+        for (final row in deduped) {
+          final created =
+              DateTime.tryParse(row['created_at']?.toString() ?? '')
+                  ?.toLocal();
+          if (created != null) {
+            final header = dayHeader(created);
+            if (header != lastHeader) {
+              lastHeader = header;
+              items.add(Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Text(
+                  header,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
+              ));
+            }
+          }
+          final unread = row['is_read'] != true;
+          final type = row['type']?.toString() ?? '';
+          final data = row['data'] is Map
+              ? Map<String, dynamic>.from(row['data'] as Map)
+              : const <String, dynamic>{};
+          var title = _notificationTitle(row);
+          var body = row['body']?.toString() ?? '';
+          if (type == 'new_message') {
+            final count =
+                messageCounts[data['conversation_id']?.toString() ?? ''] ?? 1;
+            if (count > 1) {
+              title = Localizations.localeOf(context).languageCode == 'ar'
+                  ? '$count رسايل جديدة'
+                  : '$count new messages';
+            }
+          }
+          if (type == 'order_expired') {
+            // One canonical wording per event type, regardless of the
+            // stored body variant.
+            body = Localizations.localeOf(context).languageCode == 'ar'
+                ? 'انتهت مهلة الحجز البالغة ٢٤ ساعة وتم إتاحة المنتج من جديد.'
+                : 'The 24-hour hold expired and the product is available again.';
+          }
+          items.add(ListTile(
+            tileColor: unread
+                ? Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.35)
+                : null,
+            onTap: () => _openNotification(row),
+            leading: CircleAvatar(
+              backgroundColor: unread
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: _icon(type, isBundle: _isBundleNotification(row)),
+            ),
+            title: Text(
+              title,
+              style: TextStyle(
+                  fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
+            ),
+            subtitle: Text(
+              '$body\n${_date(row['created_at'])}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
               ),
-              title: Text(
-                _notificationTitle(row),
-                style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
-              ),
-              subtitle: Text(
-                "${row['body'] ?? ''}\n${_date(row['created_at'])}",
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-              isThreeLine: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (unread)
-                    Icon(Icons.circle, size: 10, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 10),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            );
-          },
-        );
+            ),
+            isThreeLine: true,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (unread)
+                  Icon(Icons.circle,
+                      size: 10,
+                      color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 10),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ));
+          items.add(const Divider(height: 1));
+        }
+        return ListView(children: items);
       },
     );
   }
