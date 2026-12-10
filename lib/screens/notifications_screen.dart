@@ -3,6 +3,7 @@ import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
 
 import '../services/notification_service.dart';
+import '../utils/message_date.dart';
 import 'main_navigation_screen.dart';
 import 'bundle_order_details_screen.dart';
 import 'orders_offers_screen.dart';
@@ -106,8 +107,10 @@ class _NotificationsListState extends State<NotificationsList> {
   String _date(dynamic value) {
     final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
     if (date == null) return '';
-    return '${date.day}/${date.month}/${date.year} - '
-        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    return formatMessageDate(
+      date,
+      Localizations.localeOf(context).languageCode,
+    );
   }
 
   @override

@@ -217,8 +217,17 @@ class EgyptLocationSelector extends StatelessWidget {
     // governorate/city/district quickly. The definite article ال is
     // ignored while comparing, so القاهرة sorts under ق, not ا.
     int arabicCompare(String a, String b) {
-      String key(String value) =>
-          value.startsWith('ال') ? value.substring(2) : value;
+      String key(String value) {
+        var result = value.startsWith('ال') ? value.substring(2) : value;
+        // Normalize hamza forms so أسوان/الإسكندرية sort as ا.
+        result = result
+            .replaceAll('أ', 'ا')
+            .replaceAll('إ', 'ا')
+            .replaceAll('آ', 'ا')
+            .replaceAll('ة', 'ه')
+            .replaceAll('ى', 'ي');
+        return result;
+      }
       return key(a).compareTo(key(b));
     }
 
