@@ -27,6 +27,10 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
   bool _loading = true;
   bool _locating = false;
   bool _saving = false;
+  bool _mapTilesFailed = false;
+  int _tileErrorCount = 0;
+  int _tileRetryKey = 0;
+  bool _useOsmFallback = false;
   String? _error;
   String? _success;
 
@@ -246,8 +250,27 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: MapTiles.urlTemplate,
+                          key: ValueKey(_tileRetryKey),
+                          urlTemplate: _useOsmFallback
+                              ? MapTiles.osmUrlTemplate
+                              : MapTiles.urlTemplate,
                           userAgentPackageName: 'com.kenza.hub',
+                          errorTileCallback: (tile, error, stackTrace) {
+                            _tileErrorCount++;
+                            if (_tileErrorCount >= 4 && mounted) {
+                              if (MapTiles.usesStadia && !_useOsmFallback) {
+                                // Stadia failed: fall back to OpenStreetMap.
+                                setState(() {
+                                  _useOsmFallback = true;
+                                  _tileErrorCount = 0;
+                                  _tileRetryKey++;
+                                  _mapTilesFailed = false;
+                                });
+                              } else if (!_mapTilesFailed) {
+                                setState(() => _mapTilesFailed = true);
+                              }
+                            }
+                          },
                         ),
                         if (selected != null)
                           MarkerLayer(markers: [
@@ -265,6 +288,34 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                     ),
                   ),
                 ),
+                if (_mapTilesFailed) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t(
+                            'الخريطة ما حمّلتش. تقدر تعيد المحاولة، أو تحدد موقعك بزر الموقع وتكتب العنوان بنفسك.',
+                            'The map did not load. Retry, or use the location button and enter your address manually.',
+                            'La carte ne s’est pas chargée. Réessayez ou utilisez votre position et saisissez l’adresse manuellement.',
+                          ),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _mapTilesFailed = false;
+                          _useOsmFallback = false;
+                          _tileErrorCount = 0;
+                          _tileRetryKey++;
+                        }),
+                        child: Text(t('إعادة محاولة', 'Retry', 'Réessayer')),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _locating ? null : _getCurrentLocation,
