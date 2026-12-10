@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
+import '../widgets/kenza_logo.dart';
 
 import 'main_navigation_screen.dart';
 import 'login_screen.dart';
@@ -233,13 +234,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'كنزا',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF124280),
-                          ),
+                        Semantics(
+                          label: 'كنزا',
+                          image: true,
+                          child: const KenzaLogo(width: 42, height: 42),
                         ),
                         PopupMenuButton<String>(
                           tooltip: strings.languageChange,
