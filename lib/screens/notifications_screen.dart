@@ -198,12 +198,16 @@ class _NotificationsListState extends State<NotificationsList> {
               ? Map<String, dynamic>.from(row['data'] as Map)
               : const <String, dynamic>{};
           final type = row['type']?.toString() ?? '';
-          if (type == 'new_message') {
-            final conversationId = data['conversation_id']?.toString() ?? '';
+          if (type == 'new_message' &&
+              row['is_read'] != true &&
+              (data['conversation_id']?.toString().isNotEmpty ?? false)) {
+            // Group only unread messages with a real conversation id;
+            // read ones and keyless ones keep their own row.
+            final conversationId = data['conversation_id'].toString();
             messageCounts[conversationId] =
                 (messageCounts[conversationId] ?? 0) + 1;
             if (messageCounts[conversationId]! > 1) continue;
-          } else {
+          } else if (type != 'new_message') {
             final target = data['order_id']?.toString() ??
                 data['bundle_order_id']?.toString() ??
                 data['offer_id']?.toString() ??
