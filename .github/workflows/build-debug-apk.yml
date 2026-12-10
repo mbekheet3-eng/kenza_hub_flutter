@@ -161,6 +161,8 @@ jobs:
           grep -Fq 'android:scheme="${authRedirectScheme}"' android/app/src/main/AndroidManifest.xml
 
       - name: Build internal testing APK
+        env:
+          STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
         run: >
           flutter build apk --debug
           --dart-define=APP_ENV=test
@@ -169,6 +171,7 @@ jobs:
           --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
           --dart-define=KENZA_CHECKOUT_TEST_MODE=true
           --dart-define=KENZA_ENABLE_BUNDLES=true
+          --dart-define=STADIA_API_KEY=$STADIA_API_KEY
 
       - name: Verify TEST APK application ID
         shell: bash
