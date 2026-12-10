@@ -340,7 +340,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                 ),
                 if (selected != null)
                   Text(
-                    '${selected.latitude.toStringAsFixed(6)} , ${selected.longitude.toStringAsFixed(6)}',
+                    t('تم تحديد موقعك على الخريطة ✓', 'Your location is set on the map ✓'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

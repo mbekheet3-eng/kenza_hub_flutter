@@ -509,7 +509,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                   ),
                   if (_lat != null && _lon != null)
                     Text(
-                      '${_lat!.toStringAsFixed(6)} , ${_lon!.toStringAsFixed(6)}',
+                      t('تم تحديد موقعك على الخريطة ✓', 'Your location is set on the map ✓'),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
