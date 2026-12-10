@@ -27,6 +27,10 @@ void main() {
     expect(images, isNotEmpty);
     for (final image in images) {
       final provider = image.image;
+      if (provider is AssetImage &&
+          provider.assetName.contains('kenza_mark')) {
+        continue; // Header logo, not a collage image.
+      }
       expect(provider, isA<ResizeImage>());
       expect((provider as ResizeImage).width, lessThanOrEqualTo(540));
     }
