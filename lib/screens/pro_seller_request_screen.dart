@@ -122,6 +122,18 @@ class _ProSellerRequestScreenState extends State<ProSellerRequestScreen> {
                         if (value != null) setState(() => _storeType = value);
                       },
               ),
+              if (_storeType != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  switch (_storeType) {
+                    'social_stores' => 'صفحات وجروبات السوشيال ميديا',
+                    'local_brands' => 'محلات منطقتك',
+                    'kenza_stock' => 'ستوك ملابس وأحذية',
+                    _ => 'محلات الوكالة',
+                  },
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 controller: _descriptionController,
