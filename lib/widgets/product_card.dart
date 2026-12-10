@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/egypt_locations.dart';
+import '../data/size_systems.dart';
 import '../models/product.dart';
 import '../l10n/app_strings.dart';
 import '../utils/price_format.dart';
@@ -218,7 +219,9 @@ class ProductCard extends StatelessWidget {
           ? (language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New')
           : (language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used'));
     }
-    final size = product.size?.trim();
+    final size = product.size?.trim() == null
+        ? null
+        : SizeSystems.labelFor(product.size!.trim(), language);
     if (size != null && size.isNotEmpty) {
       parts.add(language == 'ar'
           ? 'مقاس $size'
