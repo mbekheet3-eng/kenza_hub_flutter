@@ -1,0 +1,25 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kenza_hub_marketplace/l10n/app_strings.dart';
+import 'package:kenza_hub_marketplace/l10n/kenza_localizations.dart';
+import 'package:kenza_hub_marketplace/screens/welcome_screen.dart';
+import 'package:kenza_hub_marketplace/widgets/kenza_logo.dart';
+
+void main() {
+  testWidgets('welcome header shows the app icon logo opposite languages',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('ar'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: KenzaLocalizations.delegates,
+        home: WelcomeScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(KenzaLogo), findsOneWidget);
+    expect(find.byIcon(Icons.language_rounded), findsOneWidget);
+    expect(find.text('كنزا'), findsNothing);
+  });
+}
