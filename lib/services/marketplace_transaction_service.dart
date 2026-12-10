@@ -109,7 +109,7 @@ class MarketplaceTransactionService {
     if (response.status < 200 || response.status >= 300 || data is! Map || data['success'] != true) {
       final code = data is Map ? data['error_code']?.toString() : null;
       if (code == 'outside_delivery_coverage') throw Exception(AppLocale.notifier.value.languageCode == 'ar'
-          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.' : 'This address is outside Kenza pilot delivery coverage.');
+          ? 'العنوان خارج نطاق توصيل كنزا حاليًا.' : 'This address is currently outside Kenza delivery coverage.');
       if (code == 'routing_temporarily_unavailable' || code == 'routing_quota_exceeded' || code == 'delivery_not_configured')
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
             ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.' : 'Road distance could not be verified. The order was not submitted.');
@@ -271,8 +271,8 @@ class MarketplaceTransactionService {
     );
     if (coverage['eligible'] != true) {
       throw Exception(AppLocale.notifier.value.languageCode == 'ar'
-          ? 'العنوان خارج نطاق التوصيل التجريبي لكنزا.'
-          : 'This address is outside Kenza pilot delivery coverage.');
+          ? 'العنوان خارج نطاق توصيل كنزا حاليًا.'
+          : 'This address is currently outside Kenza delivery coverage.');
     }
     final roadKm = (coverage['road_distance_km'] as num).toDouble();
     await _client.from('product_offers').insert({
@@ -305,8 +305,8 @@ class MarketplaceTransactionService {
       }
       if (code == 'outside_delivery_coverage') {
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
-            ? 'عنوان المشتري خارج نطاق التوصيل التجريبي.'
-            : 'The buyer address is outside pilot delivery coverage.');
+            ? 'عنوان المشتري خارج نطاق توصيل كنزا حاليًا.'
+            : 'The buyer address is currently outside Kenza delivery coverage.');
       }
       throw Exception(data is Map
           ? (data['error'] ?? data['error_code'] ?? 'Offer could not be accepted').toString()

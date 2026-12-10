@@ -428,7 +428,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           if (_protectionFee > 0)
             _priceLine(_t('حماية المشتري (٨٪)', 'Buyer protection (8%)', 'Protection (8 %)'), _protectionFee),
           if (_shipping > 0)
-            _priceLine(_t('الشحن التجريبي', 'Pilot shipping', 'Livraison pilote'), _shipping),
+            _priceLine(_t('الشحن', 'Shipping', 'Livraison'), _shipping),
           const Divider(height: 18),
           _priceLine(_t('الإجمالي', 'Total', 'Total'), _total, bold: true),
           const SizedBox(height: 10),
