@@ -78,7 +78,11 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
     setState(() { _locating = true; _error = null; _success = null; });
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception(t('فعّل خدمة الموقع على هاتفك أولاً.', 'Turn on location services first.', 'Activez d’abord les services de localisation.'));
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          await Geolocator.openLocationSettings();
+          throw Exception(t('فعّل خدمة الموقع على هاتفك أولاً.', 'Turn on location services first.', 'Activez d’abord les services de localisation.'));
+        }
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -98,6 +102,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
       setState(() {
         _latitude = position.latitude;
         _longitude = position.longitude;
+        _error = null;
       });
       if (_mapReady) {
         _mapController.move(LatLng(position.latitude, position.longitude), 16);

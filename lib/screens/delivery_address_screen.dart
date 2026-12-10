@@ -225,6 +225,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         await Future<void>.delayed(const Duration(milliseconds: 800));
         if (!await Geolocator.isLocationServiceEnabled()) {
+          await Geolocator.openLocationSettings();
           throw Exception(t(
             'فعّل خدمة الموقع على هاتفك أولاً.',
             'Turn on location services first.',

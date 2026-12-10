@@ -55,4 +55,12 @@ void main() {
       expect(parts, isEmpty);
     });
   });
+
+  test('drops implausible trailing plot number', () {
+    final parts = cleanGeneratedAddressParts(
+      administrativeArea: 'محافظة القاهرة 4211182',
+      country: 'مصر',
+    );
+    expect(parts, ['محافظة القاهرة']);
+  });
 }

@@ -26,6 +26,12 @@ String _cleanSegment(String raw) {
       .trim();
   segment = segment.replaceAll(RegExp(r'^[,،\s-]+|[,،\s-]+$'), '').trim();
   if (_postalCode.hasMatch(segment)) return '';
+  // Drop an implausible trailing number (plot ID) as well, e.g.
+  // "محافظة القاهرة 4211182" -> "محافظة القاهرة".
+  final trailing = RegExp(r'^(.+?)\s+(\d{5,7})$').firstMatch(segment);
+  if (trailing != null && !_plausibleBuildingNumber(trailing.group(2)!)) {
+    segment = trailing.group(1)!.trim();
+  }
   return segment;
 }
 
