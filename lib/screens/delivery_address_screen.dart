@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
@@ -44,6 +46,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   int _tileErrorCount = 0;
   int _tileRetryKey = 0;
   bool _useOsmFallback = false;
+  StreamSubscription<ServiceStatus>? _serviceStatusSub;
 
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   bool get _fr => Localizations.localeOf(context).languageCode == 'fr';
@@ -53,6 +56,13 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   void initState() {
     super.initState();
     _loadAreas();
+    // Clear a stale "turn on location" message the moment the
+    // service is actually enabled.
+    _serviceStatusSub = Geolocator.getServiceStatusStream().listen((status) {
+      if (status == ServiceStatus.enabled && mounted && _error != null) {
+        setState(() => _error = null);
+      }
+    });
   }
 
   Future<void> _loadAreas() async {
@@ -213,10 +223,13 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
     });
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception(t(
-          'فعّل خدمة الموقع على هاتفك أولاً.',
-          'Turn on location services first.',
-        ));
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          throw Exception(t(
+            'فعّل خدمة الموقع على هاتفك أولاً.',
+            'Turn on location services first.',
+          ));
+        }
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -238,6 +251,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       );
       if (!mounted) return;
       final point = LatLng(position.latitude, position.longitude);
+      if (mounted) setState(() => _error = null);
       await _setMapPoint(point);
       if (_mapReady) _mapController.move(point, 16);
     } catch (error) {
@@ -281,6 +295,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
 
   @override
   void dispose() {
+    _serviceStatusSub?.cancel();
     _address.dispose();
     _addressDetails.dispose();
     _landmark.dispose();
