@@ -214,17 +214,24 @@ class EgyptLocationSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final options = _options();
     // Arabic alphabetical order so people can find their
-    // governorate/city/district quickly.
-    final governorates = options.keys.toList()..sort();
+    // governorate/city/district quickly. The definite article ال is
+    // ignored while comparing, so القاهرة sorts under ق, not ا.
+    int arabicCompare(String a, String b) {
+      String key(String value) =>
+          value.startsWith('ال') ? value.substring(2) : value;
+      return key(a).compareTo(key(b));
+    }
+
+    final governorates = options.keys.toList()..sort(arabicCompare);
     final cities = selection.governorate == null
         ? const <String>[]
         : ((options[selection.governorate]?.keys.toList() ?? <String>[])
-          ..sort());
+          ..sort(arabicCompare));
     final districts = (selection.governorate == null || selection.city == null)
         ? const <String>[]
         : (List<String>.of(
             options[selection.governorate]?[selection.city] ?? const [])
-          ..sort());
+          ..sort(arabicCompare));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
