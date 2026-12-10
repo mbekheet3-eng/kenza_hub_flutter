@@ -280,6 +280,7 @@ jobs:
 
       - name: Build signed Release APK for internal testing
         env:
+          STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -289,7 +290,8 @@ jobs:
             --build-number="$(date +%s)" \
             --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co \
             --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4 \
-            --dart-define=KENZA_CHECKOUT_TEST_MODE=true
+            --dart-define=KENZA_CHECKOUT_TEST_MODE=true \
+            --dart-define=STADIA_API_KEY=$STADIA_API_KEY
 
       - name: Verify package identity and APK
         run: |
