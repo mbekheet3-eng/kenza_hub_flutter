@@ -37,10 +37,11 @@ class ImageProcessingService {
 
   final Future<Uint8List> Function() _loadWatermarkAsset;
 
-  static const int productMaxDimension = 2200;
+  static const int productMaxDimension = 1600;
+  static const int thumbnailMaxDimension = 540;
   static const int avatarMaxDimension = 1200;
   static const int storeMaxDimension = 2000;
-  static const int jpegQuality = 90;
+  static const int jpegQuality = 85;
 
   /// Product photo: EXIF stripped, capped at 2200px, watermarked.
   Future<File> sanitizeProductImage(File source) =>
@@ -53,6 +54,10 @@ class ImageProcessingService {
   /// Store logo/banner: EXIF stripped, capped at 2000px, no watermark.
   Future<File> sanitizeStoreImage(File source) =>
       _processFile(source, maxDimension: storeMaxDimension, watermark: false);
+
+  /// Light thumbnail for cards/lists: same watermarked image at 540px.
+  Future<Uint8List?> thumbnailBytes(Uint8List bytes) =>
+      sanitizeBytes(bytes, maxDimension: thumbnailMaxDimension, watermark: false);
 
   Future<File> _processFile(
     File source, {
