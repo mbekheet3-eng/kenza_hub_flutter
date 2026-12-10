@@ -120,12 +120,25 @@ class _HomeScreenState extends State<HomeScreen> {
       _loadMoreError = null;
     });
     try {
-      final products = await _service.getPublishedProducts(
-        categoryId: _categoryId,
-        query: _search.text,
-        limit: _pageSize,
-        offset: _nextOffset,
-      );
+      List<Product> products;
+      try {
+        products = await _service.getPublishedProducts(
+          categoryId: _categoryId,
+          query: _search.text,
+          limit: _pageSize,
+          offset: _nextOffset,
+        );
+      } catch (_) {
+        // One quiet retry: a transient network drop should not stop
+        // the feed with an error the user has to tap away.
+        await Future<void>.delayed(const Duration(seconds: 2));
+        products = await _service.getPublishedProducts(
+          categoryId: _categoryId,
+          query: _search.text,
+          limit: _pageSize,
+          offset: _nextOffset,
+        );
+      }
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         final existingIds = _products.map((product) => product.id).toSet();
