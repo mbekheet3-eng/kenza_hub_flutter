@@ -187,7 +187,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               const SizedBox(width: 10),
             ],
             Expanded(
-              child: FilledButton.icon(
+              // Text only: Buy now opens checkout directly, so no cart
+              // icon promising add-to-cart. The cart keeps its own
+              // separate button above when enabled.
+              child: FilledButton(
                 onPressed: outOfStock
                     ? null
                     : () => _buy(
@@ -195,8 +198,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           variantId: selectedVariant?.id,
                           quantity: product.hasVariants ? selectedQuantity : 1,
                         ),
-                icon: KenzaAssetIcon('assets/cart.png', size: 22, scale: 1.3),
-                label: Text(_l10n.buyNowLabel),
+                child: Text(_l10n.buyNowLabel),
               ),
             ),
           ],
