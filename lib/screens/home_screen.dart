@@ -297,6 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Text(
                 label,
+                softWrap: false,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -352,7 +353,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SizedBox(
               height: 36,
-              child: ListView(
+              child: Stack(
+                children: [
+                  ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 scrollDirection: Axis.horizontal,
                 children: [
@@ -375,6 +378,31 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ],
+                  ),
+                  // Soft fade on the trailing edge: more tabs follow.
+                  PositionedDirectional(
+                    end: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 28,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.centerEnd,
+                            end: AlignmentDirectional.centerStart,
+                            colors: [
+                              Theme.of(context).scaffoldBackgroundColor,
+                              Theme.of(context)
+                                  .scaffoldBackgroundColor
+                                  .withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -385,9 +413,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
               if (_loading)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  sliver: SliverGrid(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => const ProductCardSkeleton(),
+                      childCount: 6,
+                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 0.50,
+                    ),
+                  ),
                 )
               else if (_error != null)
                 SliverFillRemaining(

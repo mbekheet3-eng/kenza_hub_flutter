@@ -56,6 +56,14 @@ class ProductCard extends StatelessWidget {
                           gaplessPlayback: true,
                           cacheWidth: imageDecodeSize,
                           cacheHeight: (imageDecodeSize * 4 / 3).round(),
+                          // Skeleton box while the image loads, so the
+                          // card never floats as text on white.
+                          loadingBuilder: (context, child, progress) =>
+                              progress == null
+                                  ? child
+                                  : const ColoredBox(
+                                      color: Color(0xFFEDEDF4),
+                                    ),
                           errorBuilder: (_, __, ___) => const ColoredBox(
                             color: Color(0xFFEDEDF4),
                             child: Icon(Icons.broken_image_outlined, size: 42),
@@ -219,5 +227,47 @@ class ProductCard extends StatelessWidget {
               : 'Size $size');
     }
     return parts.join(' • ');
+  }
+}
+
+/// Placeholder with the same shape as [ProductCard] (image box, title
+/// lines, price line) shown while products load, so the grid reads as
+/// loading instead of broken.
+class ProductCardSkeleton extends StatelessWidget {
+  const ProductCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double widthFactor, double height) => FractionallySizedBox(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: widthFactor,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDEDF4),
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: 3 / 4,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDEDF4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        bar(0.9, 14),
+        const SizedBox(height: 6),
+        bar(0.6, 14),
+        const SizedBox(height: 8),
+        bar(0.45, 15),
+      ],
+    );
   }
 }

@@ -54,4 +54,21 @@ void main() {
 
     expect(find.byIcon(Icons.location_on_outlined), findsNothing);
   });
+
+  testWidgets('product card skeleton matches the card shape', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 170,
+            height: 340,
+            child: ProductCardSkeleton(),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(ProductCardSkeleton), findsOneWidget);
+    expect(find.byType(AspectRatio), findsOneWidget);
+  });
 }
