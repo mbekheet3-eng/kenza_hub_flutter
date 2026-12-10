@@ -159,11 +159,14 @@ jobs:
           PY
 
       - name: Build internal testing APK
+        env:
+          STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
         run: >
           flutter build apk --debug
           --dart-define=SUPABASE_URL=https://zmsqdmctgmquxfnyzzvl.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_c9bdb-05h8fwq81F8M4Fhw_QQ5e9sp4
           --dart-define=KENZA_CHECKOUT_TEST_MODE=true
+          --dart-define=STADIA_API_KEY=$STADIA_API_KEY
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
