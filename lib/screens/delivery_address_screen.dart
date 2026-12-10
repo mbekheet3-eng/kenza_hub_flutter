@@ -356,24 +356,31 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _addressDetails,
-                    minLines: 1,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: t('رقم العقار والدور والشقة (اختياري)',
-                          'Building, floor and apartment (optional)'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _landmark,
-                    decoration: InputDecoration(
-                      labelText: t('علامة مميزة (اختياري)', 'Landmark (optional)'),
-                      border: const OutlineInputBorder(),
-                    ),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(t('تفاصيل إضافية (اختياري)',
+                        'Extra details (optional)')),
+                    children: [
+                      TextField(
+                        controller: _addressDetails,
+                        minLines: 1,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: t('رقم العقار والدور والشقة',
+                              'Building, floor and apartment'),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _landmark,
+                        decoration: InputDecoration(
+                          labelText: t('علامة مميزة', 'Landmark'),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
                   const SizedBox(height: 18),
                   Text(

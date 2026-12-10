@@ -261,7 +261,7 @@ class _NotificationsListState extends State<NotificationsList> {
               : const <String, dynamic>{};
           var title = _notificationTitle(row);
           var body = row['body']?.toString() ?? '';
-          if (type == 'new_message') {
+          if (type == 'new_message' && unread) {
             final count =
                 messageCounts[data['conversation_id']?.toString() ?? ''] ?? 1;
             if (count > 1) {
