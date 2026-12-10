@@ -45,6 +45,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _favoriteLoading = false;
   int _favoriteCount = 0;
   String? _selectedVariantId;
+  // Keeps the scroll position when sections finish loading and the
+  // page rebuilds, instead of pulling the user back to the top.
+  final ScrollController _scrollController = ScrollController();
   int _selectedQuantity = 1;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
 
@@ -291,6 +294,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _categories = _service.getCategories();
     _myRequestState = _transactionService.getMyProductRequestState(widget.productId);
     _loadFavoriteStatus();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _reload() => setState(() {
@@ -738,7 +747,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return FutureBuilder<Product>(
       future: _product,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return Scaffold(
             appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
             body: const Center(child: CircularProgressIndicator()),
@@ -788,6 +798,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ? null
               : _stickyActionBar(product, selectedVariant, selectedQuantity),
           body: ListView(
+            key: PageStorageKey('product-detail-${widget.productId}'),
+            controller: _scrollController,
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               if (product.imageUrls.isNotEmpty)
@@ -1456,7 +1468,8 @@ class _RelatedItemsSectionState extends State<_RelatedItemsSection>
     return FutureBuilder<List<List<Product>>>(
       future: _allItems,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(child: CircularProgressIndicator()),
@@ -1596,7 +1609,8 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: _products,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
             return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
           }
           if (snapshot.hasError) return Text(_ar ? 'تعذر تحميل المنتجات.' : 'Could not load products.');
