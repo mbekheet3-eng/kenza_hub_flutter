@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/notification_service.dart';
+import '../utils/message_date.dart';
 import 'conversation_screen.dart';
 import 'notifications_screen.dart';
 import 'bundle_order_details_screen.dart';
@@ -202,7 +203,10 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     if (value is! String) return '';
     final date = DateTime.tryParse(value)?.toLocal();
     if (date == null) return '';
-    return '${date.day}/${date.month}/${date.year}';
+    return formatMessageDate(
+      date,
+      Localizations.localeOf(context).languageCode,
+    );
   }
 
   Future<void> _markAllNotificationsRead() async {
