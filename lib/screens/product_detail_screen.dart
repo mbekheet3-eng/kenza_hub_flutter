@@ -39,6 +39,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final _transactionService = MarketplaceTransactionService();
   final _favoritesService = FavoritesService();
   late Future<Product> _product;
+  // Last loaded product, kept on screen while a reload is in flight
+  // instead of replacing the page with a spinner.
+  Product? _lastProduct;
   late Future<List<Category>> _categories;
   late Future<Map<String, dynamic>?> _myRequestState;
   bool _isFavorite = false;
@@ -747,14 +750,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return FutureBuilder<Product>(
       future: _product,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
+        if (snapshot.hasData) _lastProduct = snapshot.data;
+        final shownProduct = snapshot.data ?? _lastProduct;
+        if (shownProduct == null &&
+            snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
-        if (snapshot.hasError || !snapshot.hasData) {
+        if (shownProduct == null) {
           return Scaffold(
             appBar: AppBar(title: Text(_l10n.productDetailsTitle)),
             body: Center(
@@ -766,7 +771,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           );
         }
 
-        final product = snapshot.data!;
+        final product = shownProduct;
         final isOwner = userId != null && userId == product.ownerId;
         ProductVariant? selectedVariant;
         for (final variant in product.variants) {
