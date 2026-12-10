@@ -34,7 +34,7 @@ Deno.serve(async (req: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({error_code:"invalid_order_id"},400);
     const admin = createClient(url, service, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:order,error:orderError} = await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,shipping_fee_cents,payment_due_at")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,shipping_fee_cents,payment_due_at")
       .eq("id",orderId).maybeSingle();
     if (orderError || !order) return json({error_code:"order_not_found"},404);
     if (order.buyer_id !== auth.user.id) return json({error_code:"not_order_buyer"},403);
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     const price = Math.round(Number(order.agreed_price) * 100);
     if (!Number.isSafeInteger(price) || price <= 0) return json({error_code:"invalid_order_amount"},422);
     const protectionSelected = order.buyer_protection_selected === true;
-    const fee = protectionSelected ? Math.floor((price * 8 + 50) / 100) : 0;
+    const fee = protectionSelected ? Number(order.protection_fee_cents ?? 0) : 0; // stored by SQL, the one calculation
     const shipping = Number(order.shipping_fee_cents ?? 0);
     if (!Number.isSafeInteger(shipping) || shipping < 0) return json({error_code:"invalid_shipping_amount"},422);
     const total = price + fee + shipping;

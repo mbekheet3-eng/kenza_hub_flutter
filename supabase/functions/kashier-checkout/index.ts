@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -50,7 +49,7 @@ Deno.serve(async(req:Request)=>{
     if(!Number.isFinite(dueAt)||Date.now()>dueAt)return json({error_code:"payment_window_expired"},409);
 
     const price= Math.round(Number(order.agreed_price)*100);
-    const fee=order.buyer_protection_selected?Math.round(price*8/100):0;
+    const fee=asInt(order.protection_fee_cents); // stored by SQL, the one calculation
     const shipping=asInt(order.shipping_fee_cents);
     if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(shipping)||shipping<0)
       return json({error_code:"invalid_order_amount"},422);
