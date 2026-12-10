@@ -447,7 +447,7 @@ class _DiscoverStoreCard extends StatelessWidget {
   }
 }
 
-class _CategoryLevelScreen extends StatelessWidget {
+class _CategoryLevelScreen extends StatefulWidget {
   const _CategoryLevelScreen({
     required this.title,
     required this.categories,
@@ -458,14 +458,43 @@ class _CategoryLevelScreen extends StatelessWidget {
   final List<Category> categories;
   final String parentId;
 
-  List<Category> _childrenOf(String id) => categories
+  @override
+  State<_CategoryLevelScreen> createState() => _CategoryLevelScreenState();
+}
+
+class _CategoryLevelScreenState extends State<_CategoryLevelScreen> {
+  Map<String, int> _counts = {};
+
+  @override
+  void initState() {
+    super.initState();
+    MarketplaceService().getPublishedProductCountsByCategory().then((counts) {
+      if (mounted) setState(() => _counts = counts);
+    }).catchError((_) {});
+  }
+
+  int _countFor(String id) {
+    var total = _counts[id] ?? 0;
+    for (final child in widget.categories.where((c) => c.parentId == id)) {
+      total += _countFor(child.id);
+    }
+    return total;
+  }
+
+  List<Category> _childrenOf(String id) => widget.categories
       .where((category) => category.parentId == id)
       .toList()
-    ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    ..sort((a, b) {
+      final byCount = _countFor(b.id).compareTo(_countFor(a.id));
+      return byCount != 0 ? byCount : a.sortOrder.compareTo(b.sortOrder);
+    });
 
   @override
   Widget build(BuildContext context) {
     final languageCode = Localizations.localeOf(context).languageCode;
+    final title = widget.title;
+    final parentId = widget.parentId;
+    final categories = widget.categories;
     final children = _childrenOf(parentId);
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -486,6 +515,7 @@ class _CategoryLevelScreen extends StatelessWidget {
           ...children.map((category) {
             final hasChildren = _childrenOf(category.id).isNotEmpty;
             return _CategoryTile(
+              count: _counts.isEmpty ? null : _countFor(category.id),
               category: category,
               languageCode: languageCode,
               hasChildren: hasChildren,
@@ -522,8 +552,10 @@ class _CategoryTile extends StatelessWidget {
     required this.languageCode,
     required this.hasChildren,
     required this.onTap,
+    this.count,
   });
 
+  final int? count;
   final Category category;
   final String languageCode;
   final bool hasChildren;
@@ -534,7 +566,9 @@ class _CategoryTile extends StatelessWidget {
     return ListTile(
       // Subcategory rows intentionally have no repeated generic icon.
       // Keep the category names and navigation clear and uncluttered.
-      title: Text(category.nameFor(languageCode)),
+      title: Text(count == null
+          ? category.nameFor(languageCode)
+          : '${category.nameFor(languageCode)} ($count)'),
       trailing: Icon(
         hasChildren
             ? Icons.chevron_right_rounded

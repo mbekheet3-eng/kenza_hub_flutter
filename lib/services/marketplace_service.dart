@@ -279,6 +279,21 @@ class MarketplaceService {
     return result;
   }
 
+  /// Published product count per category id, for ordering subcategories
+  /// by activity and showing the count beside each one.
+  Future<Map<String, int>> getPublishedProductCountsByCategory() async {
+    final rows = await _client
+        .from('products')
+        .select('category_id')
+        .eq('status', 'published');
+    final counts = <String, int>{};
+    for (final row in rows) {
+      final id = row['category_id']?.toString();
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  }
+
   Future<List<Product>> getPublishedProducts({
     String? categoryId,
     String? query,
