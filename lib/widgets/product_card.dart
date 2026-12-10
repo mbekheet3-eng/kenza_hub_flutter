@@ -27,11 +27,11 @@ class ProductCard extends StatelessWidget {
     final locationLine = _locationLine(product);
     // Decode grid thumbnails near their rendered physical size instead of
     // keeping the full-resolution upload in memory for every visible card.
-    final imageDecodeSize =
-        (MediaQuery.sizeOf(context).width *
-                MediaQuery.devicePixelRatioOf(context) /
-                2)
-            .round();
+    final imageDecodeSize = (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context) /
+            2)
+        .round()
+        .clamp(320, 540);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -53,7 +53,7 @@ class ProductCard extends StatelessWidget {
                       : Image.network(
                           product.primaryImage!,
                           fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
+                          filterQuality: FilterQuality.medium,
                           gaplessPlayback: true,
                           cacheWidth: imageDecodeSize,
                           cacheHeight: (imageDecodeSize * 4 / 3).round(),
