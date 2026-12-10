@@ -155,6 +155,13 @@ class SizeSystems {
   /// `en`, `fr`). Kids age codes get a localized label; every other value
   /// is shown as stored.
   static String labelFor(String value, String languageCode) {
+    if (value == 'One size' || value == 'Free size') {
+      return languageCode == 'ar'
+          ? 'مقاس واحد'
+          : languageCode == 'fr'
+              ? 'Taille unique'
+              : value;
+    }
     final labels = _kidsAgeLabels[value];
     if (labels == null) return value;
     if (languageCode == 'ar') return labels[0];
