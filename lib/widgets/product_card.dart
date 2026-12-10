@@ -223,11 +223,13 @@ class ProductCard extends StatelessWidget {
         ? null
         : SizeSystems.labelFor(product.size!.trim(), language);
     if (size != null && size.isNotEmpty) {
-      parts.add(language == 'ar'
-          ? 'مقاس $size'
-          : language == 'fr'
-              ? 'Taille $size'
-              : 'Size $size');
+      parts.add(size == 'مقاس واحد' || size == 'Taille unique'
+          ? size
+          : language == 'ar'
+              ? 'مقاس $size'
+              : language == 'fr'
+                  ? 'Taille $size'
+                  : 'Size $size');
     }
     return parts.join(' • ');
   }
