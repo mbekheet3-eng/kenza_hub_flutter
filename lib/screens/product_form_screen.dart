@@ -1160,8 +1160,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (_pickupPointLoading || _saving) return;
     setState(() => _pickupPointLoading = true);
     try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
+      var enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) {
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        enabled = await Geolocator.isLocationServiceEnabled();
+      }
+      if (!enabled) {
+        await Geolocator.openLocationSettings();
         throw Exception(_formText('فعّل خدمة الموقع على جهازك ثم حاول مرة أخرى.', 'Turn on location services and try again.', 'Activez la localisation puis réessayez.'));
       }
       var permission = await Geolocator.checkPermission();
