@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -33,6 +35,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
   bool _useOsmFallback = false;
   String? _error;
   String? _success;
+  StreamSubscription<ServiceStatus>? _serviceStatusSub;
 
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   bool get _fr => Localizations.localeOf(context).languageCode == 'fr';
@@ -45,6 +48,11 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
     super.initState();
     _phone.text = _client.auth.currentUser?.phone ?? '';
     _loadAddress();
+    _serviceStatusSub = Geolocator.getServiceStatusStream().listen((status) {
+      if (status == ServiceStatus.enabled && mounted && _error != null) {
+        setState(() => _error = null);
+      }
+    });
   }
 
   Future<void> _loadAddress() async {
@@ -157,6 +165,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
 
   @override
   void dispose() {
+    _serviceStatusSub?.cancel();
     _address.dispose();
     _landmark.dispose();
     _phone.dispose();
