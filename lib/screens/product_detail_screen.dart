@@ -866,38 +866,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
+                    // No estimated total here: shipping and the optional
+                    // 8% protection are chosen and itemised at checkout,
+                    // calculated in one place (order_totals.dart), so
+                    // this page never shows a different number.
                     Text(
                       Localizations.localeOf(context).languageCode == 'ar'
-                          ? 'تضاف حماية المشتري ٨٪ + شحن ٧٠ جنيهًا لكل شحنة'
+                          ? 'السعر لا يشمل الشحن. يظهر الشحن وحماية المشتري الاختيارية ٨٪ مفصّلين في إتمام الطلب قبل التأكيد.'
                           : Localizations.localeOf(context).languageCode == 'fr'
-                              ? 'Protection acheteur 8 % + livraison 70 EGP par envoi'
-                              : 'Buyer protection 8% + EGP 70 shipping per shipment',
+                              ? 'Le prix ne comprend pas la livraison. La livraison et la protection acheteur facultative de 8 % sont détaillées à la commande avant confirmation.'
+                              : 'Price excludes shipping. Shipping and optional 8% buyer protection are itemised at checkout before you confirm.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.secondary,
                           ),
                     ),
-                    Text(
-                      Localizations.localeOf(context).languageCode == 'ar'
-                          ? 'الإجمالي المتوقع للكمية المختارة: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
-                          : Localizations.localeOf(context).languageCode == 'fr'
-                              ? 'Total estimé pour la quantité choisie : ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}'
-                              : 'Estimated total for selected quantity: ${formatPrice(product.price * (product.hasVariants ? _selectedQuantity : 1) * (1 + FeatureFlags.buyerFeePercent / 100) + FeatureFlags.shippingFeeEgpPerShipment)}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                    ),
-                    // Optional legacy total line remains controlled by Remote Config.
-                    if (FeatureFlags.buyerFeeEnabled) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_l10n.totalInclFeeLabel}: ${formatPrice(product.price * (1 + FeatureFlags.buyerFeePercent / 100))}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,

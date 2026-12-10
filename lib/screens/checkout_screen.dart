@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/product.dart';
 import '../config/feature_flags.dart';
 import '../services/marketplace_transaction_service.dart';
+import '../utils/order_totals.dart';
 import '../utils/price_format.dart';
 import 'delivery_address_screen.dart';
 
@@ -65,17 +66,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ? widget.bundleLines!
           .fold(0.0, (sum, l) => sum + l.product.price * l.quantity)
       : widget.product.price * widget.quantity;
-  double get _shipping => _fulfillment == 'kenza_shipping' ? 70 : 0;
-  double get _protectionFee =>
-      !_isBundle &&
-              _fulfillment == 'kenza_shipping' &&
-              FeatureFlags.buyerProtectionEnabled &&
-              FeatureFlags.buyerFeeEnabled &&
-              _paymentMethod != 'cash_on_delivery' &&
-              _protection
-          ? _itemsTotal * 0.08
-          : 0;
-  double get _total => _itemsTotal + _shipping + _protectionFee;
+  // One shared calculation (see order_totals.dart): protection 8% is
+  // optional and applies only when the buyer chooses it, including on
+  // cash on delivery when the buyer activates it.
+  OrderTotals get _totals => calculateOrderTotals(
+        itemsTotal: _itemsTotal,
+        kenzaShipping: _fulfillment == 'kenza_shipping',
+        protectionChosen: !_isBundle &&
+            FeatureFlags.buyerProtectionEnabled &&
+            FeatureFlags.buyerFeeEnabled &&
+            _protection,
+        protectionPercent: FeatureFlags.buyerFeePercent,
+        pilotShippingFee:
+            FeatureFlags.shippingFeeEgpPerShipment.toDouble(),
+      );
+  double get _shipping => _totals.shipping;
+  double get _protectionFee => _totals.protectionFee;
+  double get _total => _totals.total;
 
   Future<void> _chooseAddress() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
@@ -383,11 +390,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               groupValue: _paymentMethod,
               onChanged: (value) => setState(() {
                 _paymentMethod = value!;
-                _protection = false;
               }),
               title: Text(_t('الدفع نقدًا عند الاستلام', 'Cash on delivery', 'Paiement à la livraison')),
             ),
-            if (FeatureFlags.buyerProtectionEnabled && FeatureFlags.buyerFeeEnabled && _paymentMethod != 'cash_on_delivery')
+            if (FeatureFlags.buyerProtectionEnabled && FeatureFlags.buyerFeeEnabled)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _protection,
@@ -395,15 +401,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 controlAffinity: ListTileControlAffinity.leading,
                 title: Text(_t('حماية المشتري الاختيارية – ٨٪', 'Optional buyer protection – 8%', 'Protection acheteur facultative – 8 %')),
                 subtitle: Text(_t('تُحجز مستحقات البائع، وتقدر تقدم اعتراض خلال ٤٨ ساعة بعد تأكيد الاستلام.', 'Seller proceeds stay on hold; you can report a mismatch within 48 hours after confirming receipt.', 'Les fonds restent bloqués; vous pouvez signaler un problème dans les 48 heures après réception.')),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(_t(
-                  'رسوم الحماية مع الدفع عند الاستلام لم تُحسم بعد؛ لذلك لن تُضاف لهذا الطلب.',
-                  'The protection-fee rule for cash on delivery is not approved yet, so no protection fee is added.',
-                  'La règle de protection pour le paiement à la livraison n’est pas encore approuvée.',
-                ), style: Theme.of(context).textTheme.bodySmall),
               ),
             ],
           ] else
