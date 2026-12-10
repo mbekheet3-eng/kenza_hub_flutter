@@ -21,5 +21,18 @@ void main() {
     expect(find.byType(KenzaLogo), findsOneWidget);
     expect(find.byIcon(Icons.language_rounded), findsOneWidget);
     expect(find.text('كنزا'), findsNothing);
+
+    // Collage images decode at display size, never original size.
+    final images = tester.widgetList<Image>(find.byType(Image));
+    expect(images, isNotEmpty);
+    for (final image in images) {
+      final provider = image.image;
+      if (provider is AssetImage &&
+          provider.assetName.contains('kenza_mark')) {
+        continue; // Header logo, not a collage image.
+      }
+      expect(provider, isA<ResizeImage>());
+      expect((provider as ResizeImage).width, lessThanOrEqualTo(540));
+    }
   });
 }

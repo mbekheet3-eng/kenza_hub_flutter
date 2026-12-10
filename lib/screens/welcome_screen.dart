@@ -138,6 +138,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     required bool movesLeft,
   }) {
     const spacing = 9.0;
+    // Decode at display size, not original size: 120 collage images at
+    // full resolution exhaust image memory and render as grey boxes.
+    final cacheWidth = (imageWidth * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 540);
     final cycleWidth = images.length * (imageWidth + spacing);
     final offset = movesLeft
         ? -(progress * cycleWidth)
@@ -153,6 +158,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               width: imageWidth,
               height: imageHeight,
               decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(17),
                 boxShadow: [
                   BoxShadow(
@@ -167,6 +173,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 child: Image.asset(
                   image,
                   fit: BoxFit.cover,
+                  cacheWidth: cacheWidth,
                   errorBuilder: (_, __, ___) => const ColoredBox(
                     color: Color(0xFFF1F5F9),
                     child: Center(
