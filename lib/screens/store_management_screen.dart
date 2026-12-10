@@ -171,7 +171,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (url != null && url.isNotEmpty)
-          Image.network(url, height: field == 'banner_url' ? 130 : 110, fit: BoxFit.cover,
+          field == 'banner_url' ? AspectRatio(aspectRatio: 3, child: Image.network(url, fit: BoxFit.cover)) : Image.network(url, height: 110, fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => SizedBox(height: 90, child: Icon(icon, size: 36)))
         else
           SizedBox(height: 90, child: Icon(icon, size: 36)),

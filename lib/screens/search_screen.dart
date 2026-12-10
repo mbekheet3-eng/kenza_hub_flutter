@@ -320,24 +320,36 @@ class _SearchScreenState extends State<SearchScreen> {
                                           .titleMedium),
                                   const SizedBox(height: 8),
                                   Text(
-                                    Localizations.localeOf(context)
-                                                .languageCode ==
-                                            'ar'
-                                        ? 'جرّب كلمة أعم أو راجع الإملاء، أو تصفّح التصنيفات.'
-                                        : 'Try a broader word, check the spelling, or browse the categories.',
+                                    switch (Localizations.localeOf(context)
+                                        .languageCode) {
+                                      'ar' =>
+                                        'جرّب كلمة أعم أو راجع الإملاء، أو تصفّح التصنيفات.',
+                                      'fr' =>
+                                        'Essayez un mot plus général, vérifiez l’orthographe ou parcourez les catégories.',
+                                      _ =>
+                                        'Try a broader word, check the spelling, or browse the categories.',
+                                    },
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 16),
                                   OutlinedButton(
                                     onPressed: () {
                                       _query.clear();
+                                      setState(() {
+                                        _filterPrice = false;
+                                        _priceRange =
+                                            const RangeValues(0, 100000);
+                                        _sort = 'relevance';
+                                      });
                                       _load();
                                     },
-                                    child: Text(Localizations.localeOf(context)
-                                                .languageCode ==
-                                            'ar'
-                                        ? 'عرض كل المنتجات'
-                                        : 'Show all products'),
+                                    child: Text(switch (
+                                        Localizations.localeOf(context)
+                                            .languageCode) {
+                                      'ar' => 'عرض كل المنتجات',
+                                      'fr' => 'Afficher tous les produits',
+                                      _ => 'Show all products',
+                                    }),
                                   ),
                                 ],
                               ),

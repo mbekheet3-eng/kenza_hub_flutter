@@ -128,11 +128,13 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   if (banner != null && banner.isNotEmpty)
-                                    Image.network(
+                                    AspectRatio(
+                                      aspectRatio: 3,
+                                      child: Image.network(
                                       banner,
-                                      height: 112,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => const SizedBox(height: 12),
+                                      ),
                                     ),
                                   ListTile(
                                     leading: CircleAvatar(
