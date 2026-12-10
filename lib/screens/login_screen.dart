@@ -46,6 +46,25 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _runGoogle() async {
+    setState(() => _busy = true);
+    try {
+      final signedIn = await _auth.signInWithGoogle();
+      // Cancelling the account picker keeps the user on this screen with
+      // no error message.
+      if (signedIn && mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) {
+        final strings = AppStrings.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.loginFailedPrefix)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _forgotPassword() async {
     final strings = AppStrings.of(context)!;
     final email = _email.text.trim();
@@ -155,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
-              onPressed: _busy ? null : () => _run(_auth.signInWithGoogle),
+              onPressed: _busy ? null : _runGoogle,
               icon: const FaIcon(
                 FontAwesomeIcons.google,
                 size: 18,

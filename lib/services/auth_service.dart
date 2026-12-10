@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_environment.dart';
@@ -13,6 +14,15 @@ class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
   static const _authRedirectUrl = AppEnvironment.authRedirectUrl;
+
+  /// Web OAuth client ID (public identifier, also in google-services.json).
+  /// TEST builds may override it with --dart-define=GOOGLE_WEB_CLIENT_ID=...
+  static const _googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue:
+        '882976395340-nd8a0ocj955doo8oi8nf8184nqmkh8m7.apps.googleusercontent.com',
+  );
+  static Future<void>? _googleInitialize;
   static StreamSubscription<AuthState>? _recoverySubscription;
   static bool _passwordRecoveryPending = false;
 
@@ -109,11 +119,41 @@ class AuthService {
     );
   }
 
-  Future<void> signInWithGoogle() async {
-    await _client.auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: _authRedirectUrl,
+  /// Native in-app Google sign-in: the system account picker appears inside
+  /// the app, with no browser tab and no Supabase domain shown to the user.
+  /// Returns false when the user cancels the picker.
+  Future<bool> signInWithGoogle() async {
+    final googleSignIn = GoogleSignIn.instance;
+    _googleInitialize ??=
+        googleSignIn.initialize(serverClientId: _googleWebClientId);
+    await _googleInitialize;
+
+    final GoogleSignInAccount account;
+    try {
+      account = await googleSignIn.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return false;
+      rethrow;
+    }
+
+    final idToken = account.authentication.idToken;
+    if (idToken == null) {
+      throw StateError('Google sign-in did not return an ID token.');
+    }
+    final authorization = await account.authorizationClient.authorizeScopes(
+      const ['email', 'profile'],
     );
+    final response = await _client.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      accessToken: authorization.accessToken,
+    );
+    if (response.session == null) {
+      throw StateError('Google sign-in did not create a session.');
+    }
+    return true;
   }
 
   Future<void> signInWithApple() async {
@@ -170,6 +210,12 @@ class AuthService {
 
   Future<void> signOut() async {
     await PushNotificationService.instance.deactivateCurrentDevice();
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Google may not be initialized in this session; Supabase sign-out
+      // below is the one that must succeed.
+    }
     await _client.auth.signOut();
   }
 }
