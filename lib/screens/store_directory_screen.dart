@@ -29,7 +29,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
   List<Map<String, dynamic>> get _visibleStores => _filter == 'all'
       ? _stores
       : _stores.where((store) => store['_type'] == _filter).toList();
-  static const _types = ['wekala_markets', 'social_stores', 'local_brands'];
+  static const _types = ['wekala_markets', 'social_stores', 'kenza_stock', 'local_brands'];
 
   @override
   void initState() {
@@ -93,6 +93,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
                                     ('all', 'الكل'),
                                     ('wekala_markets', 'سوق الوكالة'),
                                     ('social_stores', 'متاجر أونلاين'),
+                                    ('kenza_stock', 'متاجر استوك'),
                                     ('local_brands', 'متاجر محلية'),
                                   ]) ...[
                                     ChoiceChip(
