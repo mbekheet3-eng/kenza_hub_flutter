@@ -213,13 +213,18 @@ class EgyptLocationSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final options = _options();
-    final governorates = options.keys.toList();
+    // Arabic alphabetical order so people can find their
+    // governorate/city/district quickly.
+    final governorates = options.keys.toList()..sort();
     final cities = selection.governorate == null
         ? const <String>[]
-        : (options[selection.governorate]?.keys.toList() ?? const []);
+        : ((options[selection.governorate]?.keys.toList() ?? <String>[])
+          ..sort());
     final districts = (selection.governorate == null || selection.city == null)
         ? const <String>[]
-        : (options[selection.governorate]?[selection.city] ?? const []);
+        : (List<String>.of(
+            options[selection.governorate]?[selection.city] ?? const [])
+          ..sort());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

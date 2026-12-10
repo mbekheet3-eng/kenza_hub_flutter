@@ -110,7 +110,9 @@ BEGIN
   FROM public.profiles pr WHERE pr.id = v_buyer_id;
   IF NOT (v_audience = 'all'
           OR (v_audience = 'women_only' AND v_buyer_gender = 'female')
-          OR (v_audience = 'men_only' AND v_buyer_gender = 'male')) THEN
+          OR (v_audience = 'men_only' AND v_buyer_gender = 'male'))
+     OR v_audience IS NULL
+     OR (v_audience <> 'all' AND v_buyer_gender IS NULL) THEN
     RAISE EXCEPTION 'Product is not available for this buyer' USING ERRCODE = '42501';
   END IF;
 
