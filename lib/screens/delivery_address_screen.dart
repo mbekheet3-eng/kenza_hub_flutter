@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
+import '../utils/address_format.dart';
 import '../widgets/egypt_location_selector.dart';
 
 class DeliveryAddressScreen extends StatefulWidget {
@@ -140,16 +141,15 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       }
 
       final place = placemarks.first;
-      final parts = <String>[
-        place.street ?? '',
-        place.subLocality ?? '',
-        place.locality ?? '',
-        place.administrativeArea ?? '',
-        place.country ?? '',
-      ].map((part) => part.trim())
-          .where((part) => part.isNotEmpty)
-          .toSet()
-          .toList();
+      final parts = cleanGeneratedAddressParts(
+        street: place.street,
+        thoroughfare: place.thoroughfare,
+        subThoroughfare: place.subThoroughfare,
+        subLocality: place.subLocality,
+        locality: place.locality,
+        administrativeArea: place.administrativeArea,
+        country: place.country,
+      );
 
       if (parts.isEmpty) {
         throw StateError('The selected point has no readable address.');
