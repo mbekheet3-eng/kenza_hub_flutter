@@ -61,6 +61,15 @@ void main() {
     final publishRect = tester.getRect(find.text('نشر المنتج'));
     expect(dialogRect.height, lessThanOrEqualTo(440));
     expect(dialogRect.bottom, lessThan(publishRect.top));
+    // Governorates are alphabetical now; scroll the picker to it.
+    await tester.scrollUntilVisible(
+      find.text('الجيزة'),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('egypt-location-picker')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('الجيزة'), findsOneWidget);
 
     await tester.tap(find.text('الجيزة'));
