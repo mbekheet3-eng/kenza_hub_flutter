@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
@@ -622,12 +623,18 @@ class MarketplaceService {
           urlsByPath[result.path] = result.signedUrl;
           _signedImageUrlCache['$userScope::${result.path}'] =
               _CachedSignedImageUrl(result.signedUrl, expiresAt);
+        } else if (result is SignedUrlFailure) {
+          throw StateError(
+            'Unable to create a signed URL for product image: ${result.path}',
+          );
         }
-        // A single missing/broken image must not kill the whole list:
-        // skip it and let the product show without that image.
       }
 
-
+      for (final path in pathsToSign) {
+        if (!urlsByPath.containsKey(path)) {
+          throw StateError('No signed URL returned for product image: $path');
+        }
+      }
     }
 
     _pruneSignedImageUrlCache(DateTime.now());
@@ -645,6 +652,28 @@ class MarketplaceService {
     final overflow = _signedImageUrlCache.length - _maxCachedSignedImageUrls;
     for (final entry in oldestFirst.take(overflow)) {
       _signedImageUrlCache.remove(entry.key);
+    }
+  }
+
+  static String thumbnailPathFor(String path) =>
+      path.replaceFirst(RegExp(r'\.jpg$'), '_thumb.jpg');
+
+  Future<void> _uploadThumbnail(String path, List<int> bytes) async {
+    try {
+      final thumb = await _imageProcessing.thumbnailBytes(
+        Uint8List.fromList(bytes),
+      );
+      if (thumb == null) return;
+      await _client.storage.from(bucket).uploadBinary(
+            thumbnailPathFor(path),
+            thumb,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+    } catch (_) {
+      // Thumbnail is an optimization; the original still works.
     }
   }
 
@@ -668,7 +697,9 @@ class MarketplaceService {
           ? imageRows
           : imageRows.take(1).toList();
       final paths = visibleImageRows
-          .map((image) => image['storage_path'] as String)
+          .map((image) => includeAllImages
+              ? image['storage_path'] as String
+              : thumbnailPathFor(image['storage_path'] as String))
           .toList();
       pathsByProduct.add(paths);
       allPaths.addAll(paths);
@@ -677,14 +708,24 @@ class MarketplaceService {
     // Sign all uncached images in one Storage request for this product batch,
     // instead of firing one request per product card.
     final urlsByPath = await _getSignedImageUrls(allPaths);
+    if (!includeAllImages) {
+      final missing = allPaths.where((path) => !urlsByPath.containsKey(path)).toList();
+      if (missing.isNotEmpty) {
+        final originals = missing
+            .map((path) => path.replaceFirst('_thumb.jpg', '.jpg'))
+            .toList();
+        final originalUrls = await _getSignedImageUrls(originals);
+        for (var i = 0; i < missing.length; i++) {
+          final url = originalUrls[originals[i]];
+          if (url != null) urlsByPath[missing[i]] = url;
+        }
+      }
+    }
     return List<Product>.generate(rows.length, (index) {
       final paths = pathsByProduct[index];
       return Product.fromMap(
         rows[index],
-        signedImageUrls: paths
-            .map((path) => urlsByPath[path])
-            .whereType<String>()
-            .toList(),
+        signedImageUrls: paths.map((path) => urlsByPath[path]!).toList(),
         paths: paths,
       );
     });
@@ -789,6 +830,7 @@ class MarketplaceService {
               ),
             );
         uploadedPaths.add(path);
+        await _uploadThumbnail(path, bytes);
 
         imageRows.add({
           'product_id': productId,
@@ -976,6 +1018,7 @@ class MarketplaceService {
               fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
             );
         uploadedPaths.add(path);
+        await _uploadThumbnail(path, bytes);
         insertedPaths.add(path);
         imageRows.add({
           'product_id': productId,
