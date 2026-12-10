@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../widgets/kenza_asset_icon.dart';
 
@@ -29,6 +30,7 @@ class ProductFormScreen extends StatefulWidget {
 
 class _ProductFormScreenState extends State<ProductFormScreen> {
   final _service = MarketplaceService();
+  StreamSubscription<ServiceStatus>? _serviceStatusSub;
   final _aiService = ProductAiSuggestionService();
   final _picker = ImagePicker();
   final _formKey = GlobalKey<FormState>();
@@ -99,6 +101,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   @override
   void initState() {
     super.initState();
+    _serviceStatusSub = Geolocator.getServiceStatusStream().listen((status) {
+      if (status == ServiceStatus.enabled && mounted && _error != null) {
+        setState(() => _error = null);
+      }
+    });
     final product = widget.product;
     if (product != null) {
       _title.text = product.title;
@@ -132,6 +139,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   @override
   void dispose() {
+    _serviceStatusSub?.cancel();
     _title.dispose();
     _description.dispose();
     _price.dispose();
@@ -1160,13 +1168,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (_pickupPointLoading || _saving) return;
     setState(() => _pickupPointLoading = true);
     try {
-      var enabled = await Geolocator.isLocationServiceEnabled();
+      final enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) {
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        enabled = await Geolocator.isLocationServiceEnabled();
-      }
-      if (!enabled) {
-        await Geolocator.openLocationSettings();
         throw Exception(_formText('فعّل خدمة الموقع على جهازك ثم حاول مرة أخرى.', 'Turn on location services and try again.', 'Activez la localisation puis réessayez.'));
       }
       var permission = await Geolocator.checkPermission();

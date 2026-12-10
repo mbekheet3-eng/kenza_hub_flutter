@@ -222,6 +222,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           checkoutPaymentMethod: _paymentMethod,
         );
       }
+      if (!mounted) return;
+      final shortId = orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
+          title: Text(_t('تم إرسال الطلب', 'Request sent', 'Demande envoyée')),
+          content: Text(_t(
+            'رقم الطلب: $shortId\nالحالة: بانتظار قبول البائع.\nبعد قبول البائع يكون أمامك ٢٤ ساعة لإتمام الدفع، وتقدر تتابع الطلب من طلباتك.',
+            'Order number: $shortId\nStatus: waiting for the seller to accept.\nAfter acceptance you have 24 hours to pay, and you can follow it from your orders.',
+            'Numéro de commande : $shortId\nStatut : en attente d’acceptation du vendeur.\nAprès acceptation, vous avez 24 heures pour payer.',
+          )),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(_t('تمام', 'OK', 'OK')),
+            ),
+          ],
+        ),
+      );
       if (mounted) Navigator.of(context).pop(orderId);
     } catch (error) {
       if (mounted) {
@@ -450,7 +471,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           FilledButton(
             onPressed: _submitting ? null : _submit,
             child: _submitting
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const SizedBox(width: 12),
+                      Text(_t('جارٍ إرسال الطلب...', 'Sending your request...', 'Envoi de la demande...')),
+                    ],
+                  )
                 : Text(_t('تأكيد وإرسال الطلب', 'Confirm and send request', 'Confirmer et envoyer')),
           ),
         ],
