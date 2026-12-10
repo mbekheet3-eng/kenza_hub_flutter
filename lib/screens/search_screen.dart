@@ -305,7 +305,44 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                       )
                     : _products.isEmpty
-                        ? Center(child: Text(strings.noResults))
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.search_off_rounded, size: 44),
+                                  const SizedBox(height: 12),
+                                  Text(strings.noResults,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'ar'
+                                        ? 'جرّب كلمة أعم أو راجع الإملاء، أو تصفّح التصنيفات.'
+                                        : 'Try a broader word, check the spelling, or browse the categories.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  OutlinedButton(
+                                    onPressed: () {
+                                      _query.clear();
+                                      _load();
+                                    },
+                                    child: Text(Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'ar'
+                                        ? 'عرض كل المنتجات'
+                                        : 'Show all products'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
                         : GridView.builder(
                             controller: _scrollController,
                             padding: const EdgeInsets.all(12),
