@@ -55,17 +55,6 @@ String _categoryImageForSlug(String slug) {
   }
 }
 
-String _miscellaneousSubtitle(String languageCode) {
-  switch (languageCode) {
-    case 'ar':
-      return 'ألعاب، كتب وحاجات تانية مش في الفئات';
-    case 'fr':
-      return 'Jouets, livres et plus, hors catégories';
-    default:
-      return 'Toys, books and more outside the categories';
-  }
-}
-
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
 
@@ -89,7 +78,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   bool _loading = true;
   String? _error;
   // Null means counts are unavailable; in that case keep every store card visible.
-  Map<String, int>? _storeCounts;
   @override
   void initState() {
     super.initState();
@@ -103,17 +91,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final categories = await _service.getCategories();
-      // Best-effort counts: if the count query fails, preserve the old behavior.
-      Map<String, int>? storeCounts;
-      try {
-        storeCounts = await _service.getActiveStoreCountsByType();
-      } catch (_) {
-        storeCounts = null;
-      }
       if (!mounted) return;
       setState(() {
         _categories = categories;
-        _storeCounts = storeCounts;
       });
     } catch (error) {
       if (!mounted) return;
@@ -166,73 +146,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         builder: (_) => StoreDirectoryScreen(storeType: storeType, title: title),
       ),
     );
-  }
-
-  String _storeName(String key, String languageCode) {
-    if (languageCode == 'ar') {
-      switch (key) {
-        case 'wekala':
-          return 'سوق الوكالة';
-        case 'social':
-          return 'متاجر أونلاين';
-        case 'stock':
-          return 'كنزا ستوك';
-        default:
-          return 'متاجر محلية';
-      }
-    }
-    if (languageCode == 'fr') {
-      switch (key) {
-        case 'wekala':
-          return 'Marché Wekala';
-        case 'social':
-          return 'Boutiques en ligne';
-        case 'stock':
-          return 'Stock Kenza';
-        default:
-          return 'Boutiques locales';
-      }
-    }
-    switch (key) {
-      case 'wekala':
-        return 'Wekala Markets';
-      case 'social':
-        return 'Online Stores';
-      case 'stock':
-        return 'Kenza Stock';
-      default:
-        return 'Local Stores';
-    }
-  }
-
-  List<({String imageAsset, String title, String storeType, Color backgroundColor})>
-      _storeCardConfigs(String languageCode) {
-    return [
-      (
-        imageAsset: 'assets/icons/1000206209.png',
-        title: _storeName('wekala', languageCode),
-        storeType: 'wekala_markets',
-        backgroundColor: const Color(0xFFE7F0FF),
-      ),
-      (
-        imageAsset: 'assets/icons/1000206206.png',
-        title: _storeName('social', languageCode),
-        storeType: 'social_stores',
-        backgroundColor: const Color(0xFFFCE8E8),
-      ),
-      (
-        imageAsset: 'assets/icons/1000206208.png',
-        title: _storeName('stock', languageCode),
-        storeType: 'kenza_stock',
-        backgroundColor: const Color(0xFFE8F5E9),
-      ),
-      (
-        imageAsset: 'assets/icons/1000206207.png',
-        title: _storeName('local', languageCode),
-        storeType: 'local_brands',
-        backgroundColor: const Color(0xFFFFF1D6),
-      ),
-    ];
   }
 
   Widget _sectionHeader(BuildContext context, String title) {
@@ -468,82 +381,6 @@ class _DiscoverCategoryCard extends StatelessWidget {
                   maxLines: 1,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DiscoverWideCategoryCard extends StatelessWidget {
-  const _DiscoverWideCategoryCard({
-    required this.category,
-    required this.languageCode,
-    required this.imageAsset,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final Category category;
-  final String languageCode;
-  final String imageAsset;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: _discoverIconBoxSize,
-                height: _discoverIconBoxSize,
-                decoration: BoxDecoration(
-                  color: _categoryBackgroundForSlug(category.slug),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                alignment: Alignment.center,
-                child: Image.asset(
-                  imageAsset,
-                  width: _discoverIconImageSize,
-                  height: _discoverIconImageSize,
-                  fit: BoxFit.contain,
-                  // The 3D asset is uploaded to the repo separately; fall
-                  // back to the clean icon until it lands.
-                  errorBuilder: (context, error, stackTrace) =>
-                      const Icon(Icons.widgets_rounded, size: 64),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      category.nameFor(languageCode),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
                 ),
               ),
             ],
