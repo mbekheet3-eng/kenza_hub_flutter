@@ -256,7 +256,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final landmark = _delivery?['landmark']?.toString() ?? '';
 
     return Scaffold(
-      appBar: AppBar(title: Text(_t('إتمام الطلب', 'Checkout', 'Finaliser la commande'))),
+      appBar: AppBar(
+        title: Text(_t('إتمام الطلب', 'Checkout', 'Finaliser la commande')),
+        // Solid header: content scrolls under it, never through it,
+        // with a light shadow once the page moves.
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.12),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
