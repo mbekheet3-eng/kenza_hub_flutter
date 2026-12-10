@@ -293,23 +293,36 @@ class _NotificationsListState extends State<NotificationsList> {
                   fontWeight: unread ? FontWeight.w800 : FontWeight.w500),
             ),
             subtitle: Text(
-              '$body\n${_date(row['created_at'])}',
+              body,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
               ),
             ),
-            isThreeLine: true,
-            trailing: Row(
+            trailing: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (unread)
-                  Icon(Icons.circle,
-                      size: 10,
-                      color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 10),
-                const Icon(Icons.chevron_right),
+                Text(
+                  _date(row['created_at']),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (unread)
+                      Icon(Icons.circle,
+                          size: 10,
+                          color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               ],
             ),
           ));
