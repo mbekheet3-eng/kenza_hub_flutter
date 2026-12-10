@@ -4,6 +4,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/map_tiles.dart';
+
 class SellerPickupAddressScreen extends StatefulWidget {
   const SellerPickupAddressScreen({super.key});
 
@@ -244,7 +246,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: MapTiles.urlTemplate,
                           userAgentPackageName: 'com.kenza.hub',
                         ),
                         if (selected != null)
@@ -257,7 +259,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                             ),
                           ]),
                         RichAttributionWidget(
-                          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                          attributions: [TextSourceAttribution(MapTiles.attribution)],
                         ),
                       ],
                     ),

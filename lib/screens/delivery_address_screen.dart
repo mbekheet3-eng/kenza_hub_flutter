@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
+import '../config/map_tiles.dart';
 import '../utils/address_format.dart';
 import '../widgets/egypt_location_selector.dart';
 
@@ -42,6 +43,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   bool _mapTilesFailed = false;
   int _tileErrorCount = 0;
   int _tileRetryKey = 0;
+  bool _useOsmFallback = false;
 
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   bool get _fr => Localizations.localeOf(context).languageCode == 'fr';
@@ -389,15 +391,25 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                         children: [
                           TileLayer(
                             key: ValueKey(_tileRetryKey),
-                            urlTemplate:
-                                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate: _useOsmFallback
+                                ? MapTiles.osmUrlTemplate
+                                : MapTiles.urlTemplate,
                             userAgentPackageName: 'com.kenza.hub',
                             errorTileCallback: (tile, error, stackTrace) {
                               _tileErrorCount++;
-                              if (_tileErrorCount >= 4 &&
-                                  !_mapTilesFailed &&
-                                  mounted) {
-                                setState(() => _mapTilesFailed = true);
+                              if (_tileErrorCount >= 4 && mounted) {
+                                if (MapTiles.usesStadia &&
+                                    !_useOsmFallback) {
+                                  // Stadia failed: fall back to
+                                  // OpenStreetMap automatically.
+                                  setState(() {
+                                    _useOsmFallback = true;
+                                    _tileErrorCount = 0;
+                                    _tileRetryKey++;
+                                  });
+                                } else if (!_mapTilesFailed) {
+                                  setState(() => _mapTilesFailed = true);
+                                }
                               }
                             },
                           ),
@@ -419,7 +431,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                           RichAttributionWidget(
                             attributions: [
                               TextSourceAttribution(
-                                  '© OpenStreetMap contributors'),
+                                  MapTiles.attribution),
                             ],
                           ),
                         ],
@@ -443,6 +455,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                         TextButton(
                           onPressed: () => setState(() {
                             _mapTilesFailed = false;
+                            _useOsmFallback = false;
                             _tileErrorCount = 0;
                             _tileRetryKey++;
                           }),
