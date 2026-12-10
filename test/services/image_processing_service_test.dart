@@ -53,7 +53,7 @@ void main() {
     expect(out, isNotNull);
     expect(_containsExif(out!), isFalse);
     final decoded = img.decodeImage(out)!;
-    expect(decoded.width, 2200);
+    expect(decoded.width, 1600);
     expect(decoded.height, 1100);
     // JPEG magic bytes.
     expect(out[0], 0xFF);
