@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -17,7 +16,8 @@ Deno.serve(async(req:Request)=>{
   const b=await req.json(),area=b?.service_area_id,lat=b?.delivery_latitude,lon=b?.delivery_longitude,address=b?.delivery_address,product=b?.product_id,variant=b?.variant_id??null,quantity=b?.quantity??1;
   const protectionSelected=b?.buyer_protection_selected===true;
   const paymentMethod=b?.checkout_payment_method??"card";
-  if(paymentMethod==="cash_on_delivery"&&protectionSelected)return json({error_code:"cod_protection_policy_pending"},409);
+  // Cash on delivery with protection is allowed: the 8% fee applies
+  // only when the buyer activates protection (owner decision).
   if(!["card","wallet","instapay","cash_on_delivery"].includes(paymentMethod))return json({error:"Invalid checkout payment method"},400);
   if(typeof area!=="string"||typeof product!=="string"||typeof address!=="string"||address.trim().length<5||address.length>500||!valid(lat,lon)||!Number.isInteger(quantity)||quantity<1||quantity>99)return json({error:"Invalid order or delivery details"},400);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
