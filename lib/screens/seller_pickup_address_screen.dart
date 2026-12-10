@@ -244,7 +244,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: MapTiles.urlTemplate,
                           userAgentPackageName: 'com.kenza.hub',
                         ),
                         if (selected != null)
@@ -257,7 +257,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
                             ),
                           ]),
                         RichAttributionWidget(
-                          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                          attributions: [TextSourceAttribution(MapTiles.attribution)],
                         ),
                       ],
                     ),

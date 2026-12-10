@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
+import '../config/map_tiles.dart';
 import '../utils/address_format.dart';
 import '../widgets/egypt_location_selector.dart';
 
@@ -389,8 +390,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                         children: [
                           TileLayer(
                             key: ValueKey(_tileRetryKey),
-                            urlTemplate:
-                                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate: MapTiles.urlTemplate,
                             userAgentPackageName: 'com.kenza.hub',
                             errorTileCallback: (tile, error, stackTrace) {
                               _tileErrorCount++;
@@ -419,7 +419,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                           RichAttributionWidget(
                             attributions: [
                               TextSourceAttribution(
-                                  '© OpenStreetMap contributors'),
+                                  MapTiles.attribution),
                             ],
                           ),
                         ],
