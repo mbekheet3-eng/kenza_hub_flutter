@@ -25,6 +25,11 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _stores = [];
+  String _filter = 'all';
+  List<Map<String, dynamic>> get _visibleStores => _filter == 'all'
+      ? _stores
+      : _stores.where((store) => store['_type'] == _filter).toList();
+  static const _types = ['wekala_markets', 'social_stores', 'local_brands'];
 
   @override
   void initState() {
@@ -38,7 +43,13 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       _error = null;
     });
     try {
-      final stores = await _service.getActiveStoresByType(widget.storeType);
+      final stores = widget.storeType == 'all'
+          ? [
+              for (final type in _types)
+                ...(await _service.getActiveStoresByType(type))
+                    .map((store) => {...store, '_type': type}),
+            ]
+          : await _service.getActiveStoresByType(widget.storeType);
       if (!mounted) return;
       setState(() => _stores = stores);
     } catch (error) {
@@ -70,12 +81,38 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
                         const SizedBox(height: 140),
                         Center(child: Text(strings.noPublishedProducts)),
                       ])
-                    : ListView.separated(
+                    : Column(
+                        children: [
+                          if (widget.storeType == 'all')
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                              child: Row(
+                                children: [
+                                  for (final (value, label) in [
+                                    ('all', 'الكل'),
+                                    ('wekala_markets', 'سوق الوكالة'),
+                                    ('social_stores', 'متاجر أونلاين'),
+                                    ('local_brands', 'متاجر محلية'),
+                                  ]) ...[
+                                    ChoiceChip(
+                                      label: Text(label),
+                                      selected: _filter == value,
+                                      onSelected: (_) =>
+                                          setState(() => _filter = value),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          Expanded(
+                            child: ListView.separated(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _stores.length,
+                        itemCount: _visibleStores.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
-                          final store = _stores[index];
+                          final store = _visibleStores[index];
                           final logo = store['logo_url'] as String?;
                           final banner = store['banner_url'] as String?;
                           return Card(
@@ -124,6 +161,9 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
                             ),
                           );
                         },
+                            ),
+                          ),
+                        ],
                       ),
       ),
     );

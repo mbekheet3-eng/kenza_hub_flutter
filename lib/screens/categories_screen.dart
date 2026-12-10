@@ -58,11 +58,11 @@ String _categoryImageForSlug(String slug) {
 String _miscellaneousSubtitle(String languageCode) {
   switch (languageCode) {
     case 'ar':
-      return 'متنوع: ملابس، أحذية، ألعاب، كتب وأكثر';
+      return 'ألعاب، كتب وحاجات تانية مش في الفئات';
     case 'fr':
-      return 'Divers : vêtements, chaussures, jouets, livres et plus';
+      return 'Jouets, livres et plus, hors catégories';
     default:
-      return 'Mixed: clothes, shoes, toys, books and more';
+      return 'Toys, books and more outside the categories';
   }
 }
 
@@ -305,22 +305,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     // automatically once a store of that type registers.
     // Hide store cards that have no active stores; they reappear automatically
     // when a store of that type registers. If counts failed, show all cards.
-    final storeCards = _storeCardConfigs(languageCode)
-        .where((card) =>
-            _storeCounts == null || (_storeCounts![card.storeType] ?? 0) > 0)
-        .map(
-          (card) => _DiscoverStoreCard(
-            imageAsset: card.imageAsset,
-            title: card.title,
-            backgroundColor: card.backgroundColor,
-            onTap: () => _openStoreDirectory(
-              storeType: card.storeType,
-              title: card.title,
-            ),
-          ),
-        )
-        .toList();
-
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.discoverTitle),
@@ -369,37 +353,60 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           crossAxisCount: 2,
                         ),
                       ],
-                      if (storeCards.isNotEmpty)
-                        SliverPadding(
+                      SliverToBoxAdapter(
+                        child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                          sliver: SliverGrid(
-                            delegate: SliverChildListDelegate(storeCards),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 1.05,
-                            ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: AspectRatio(
+                                  aspectRatio: 1.05,
+                                  child: _DiscoverStoreCard(
+                                    imageAsset: 'assets/icons/1000206206.png',
+                                    title: languageCode == 'ar'
+                                        ? 'المتاجر'
+                                        : languageCode == 'fr'
+                                            ? 'Boutiques'
+                                            : 'Stores',
+                                    backgroundColor: const Color(0xFFFCE8E8),
+                                    onTap: () => _openStoreDirectory(
+                                      storeType: 'all',
+                                      title: languageCode == 'ar'
+                                          ? 'المتاجر'
+                                          : languageCode == 'fr'
+                                              ? 'Boutiques'
+                                              : 'Stores',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: AspectRatio(
+                                  aspectRatio: 1.05,
+                                  child: miscellaneousCategory == null
+                                      ? const SizedBox.shrink()
+                                      : _DiscoverStoreCard(
+                                          imageAsset: _categoryImageForSlug(
+                                              miscellaneousCategory.slug),
+                                          title: languageCode == 'ar'
+                                              ? 'متفرقات'
+                                              : languageCode == 'fr'
+                                                  ? 'Divers'
+                                                  : 'Miscellaneous',
+                                          backgroundColor:
+                                              _categoryBackgroundForSlug(
+                                                  miscellaneousCategory.slug),
+                                          onTap: () => _openCategory(
+                                              miscellaneousCategory),
+                                        ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      if (miscellaneousCategory != null)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                            child: _DiscoverWideCategoryCard(
-                              category: miscellaneousCategory,
-                              languageCode: languageCode,
-                              imageAsset: _categoryImageForSlug(
-                                  miscellaneousCategory.slug),
-                              subtitle:
-                                  _miscellaneousSubtitle(languageCode),
-                              onTap: () =>
-                                  _openCategory(miscellaneousCategory),
-                            ),
-                          ),
-                        ),
+                      ),
                     ],
                   ),
                 ),
