@@ -225,6 +225,13 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                       const SizedBox(width: 12),
                       Expanded(child: _imageEditor('banner_url', _t('تغيير الغلاف', 'Change banner', 'Changer la bannière'), Icons.panorama_outlined)),
                     ]),
+                    const SizedBox(height: 8),
+                    Text(
+                      _t('الغلاف بيظهر بمقاس ثابت ٣:١ وبيتقص تلقائيًا. ارفع صورة عريضة ١٢٠٠×٤٠٠، واكتب النص في اسم المتجر ووصفه مش جوّه الصورة.',
+                          'The banner shows at a fixed 3:1 size and is cropped automatically. Upload a wide 1200x400 image, and put text in the store name and description, not inside the image.',
+                          'La bannière s’affiche en 3:1 et est recadrée automatiquement. Image large 1200x400, texte dans le nom et la description, pas dans l’image.'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const Divider(height: 32),
                     Text(_t('منتجاتي', 'My products', 'Mes produits'),
                       style: Theme.of(context).textTheme.titleLarge),

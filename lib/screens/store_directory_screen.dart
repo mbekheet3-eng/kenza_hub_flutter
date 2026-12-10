@@ -228,11 +228,13 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (banner != null && banner.isNotEmpty)
-                    Image.network(
+                    AspectRatio(
+                      aspectRatio: 3,
+                      child: Image.network(
                       banner,
-                      height: 160,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const SizedBox(height: 12),
+                      ),
                     ),
                   Padding(
                     padding: const EdgeInsets.all(16),
