@@ -35,7 +35,7 @@ void main() {
         locality: 'الزمالك',
         administrativeArea: 'القاهرة',
       );
-      expect(parts, ['١٢ شارع الجمهورية', 'الزمالك', 'القاهرة']);
+      expect(parts, ['12 شارع الجمهورية', 'الزمالك', 'القاهرة']);
     });
 
     test('ignores an implausible subThoroughfare', () {
