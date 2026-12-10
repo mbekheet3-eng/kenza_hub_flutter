@@ -135,6 +135,7 @@ class MarketplaceTransactionService {
     required String deliveryAddress,
     required double deliveryLatitude,
     required double deliveryLongitude,
+    String? deliveryLandmark,
   }) async {
     final userId = await _requireUserId();
     final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
@@ -154,6 +155,7 @@ class MarketplaceTransactionService {
         'delivery_address': deliveryAddress,
         'delivery_latitude': deliveryLatitude,
         'delivery_longitude': deliveryLongitude,
+        'delivery_landmark': deliveryLandmark,
       },
       routingMessage: AppLocale.notifier.value.languageCode == 'ar'
           ? 'تعذر التحقق من مسافة الطريق حاليًا. لم يتم إرسال الطلب.'
