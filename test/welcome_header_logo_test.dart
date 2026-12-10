@@ -26,8 +26,9 @@ void main() {
     final images = tester.widgetList<Image>(find.byType(Image));
     expect(images, isNotEmpty);
     for (final image in images) {
-      expect(image.cacheWidth, isNotNull);
-      expect(image.cacheWidth, lessThanOrEqualTo(540));
+      final provider = image.image;
+      expect(provider, isA<ResizeImage>());
+      expect((provider as ResizeImage).width, lessThanOrEqualTo(540));
     }
   });
 }
