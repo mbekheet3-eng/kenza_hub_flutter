@@ -314,7 +314,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final strings = AppStrings.of(context)!;
     final cropped = await ImageCropper().cropImage(
       sourcePath: source.path,
-      maxWidth: 1600,
+      maxWidth: 1800,
       maxHeight: 2200,
       compressFormat: ImageCompressFormat.jpg,
       compressQuality: 90,
@@ -355,8 +355,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> _pickGallery() async {
     final picked = await _picker.pickMultiImage(
-      imageQuality: 80,
-      maxWidth: 1600,
+      imageQuality: 85,
+      maxWidth: 1800,
       maxHeight: 2200,
     );
     if (!mounted || picked.isEmpty) return;
@@ -398,8 +398,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
     final picked = await _picker.pickImage(
       source: ImageSource.camera,
-      imageQuality: 80,
-      maxWidth: 1600,
+      imageQuality: 85,
+      maxWidth: 1800,
       maxHeight: 2200,
     );
     if (!mounted || picked == null) return;
