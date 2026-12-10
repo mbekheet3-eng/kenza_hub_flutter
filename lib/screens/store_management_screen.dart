@@ -208,7 +208,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                     TextField(controller: _name, maxLength: 80,
                       decoration: InputDecoration(labelText: _t('اسم المتجر', 'Store name', 'Nom de la boutique'))),
                     const SizedBox(height: 8),
-                    TextField(controller: _description, maxLength: 500, maxLines: 4,
+                    TextField(controller: _description, maxLength: 1000, maxLines: 4,
                       decoration: InputDecoration(labelText: _t('وصف المتجر', 'Store description', 'Description de la boutique'))),
                     Align(alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.icon(
