@@ -656,7 +656,7 @@ class MarketplaceService {
   }
 
   static String thumbnailPathFor(String path) =>
-      path.replaceFirst(RegExp(r'\.jpg$'), '_thumb.jpg');
+      path.endsWith('.jpg') ? '${path.substring(0, path.length - 4)}_thumb.jpg' : path;
 
   Future<void> _uploadThumbnail(String path, List<int> bytes) async {
     try {
