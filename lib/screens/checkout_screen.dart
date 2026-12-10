@@ -189,6 +189,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           deliveryAddress: delivery['address'] as String,
           deliveryLatitude: (delivery['latitude'] as num).toDouble(),
           deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+          deliveryLandmark: delivery['landmark'] as String?,
         );
         orderId =
             (result['bundle_order_id'] ?? result['order_id'] ?? '').toString();

@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -48,6 +47,7 @@ Deno.serve(async (req: Request) => {
     const address = body?.delivery_address;
     const latitude = body?.delivery_latitude;
     const longitude = body?.delivery_longitude;
+    const landmark = typeof body?.delivery_landmark === "string" ? body.delivery_landmark.trim() : null;
     const rawItems = body?.items;
 
     if (
@@ -194,6 +194,7 @@ Deno.serve(async (req: Request) => {
         p_delivery_latitude: latitude,
         p_delivery_longitude: longitude,
         p_delivery_road_distance_km: roadDistanceKm,
+        p_delivery_landmark: landmark || null,
       },
     );
 

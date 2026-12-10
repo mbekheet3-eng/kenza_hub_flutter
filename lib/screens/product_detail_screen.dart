@@ -584,6 +584,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         deliveryAddress: delivery['address'] as String,
         deliveryLatitude: (delivery['latitude'] as num).toDouble(),
         deliveryLongitude: (delivery['longitude'] as num).toDouble(),
+        deliveryLandmark: delivery['landmark'] as String?,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
