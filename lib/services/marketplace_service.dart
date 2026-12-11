@@ -303,7 +303,30 @@ class MarketplaceService {
 
   /// Published product count per category id, for ordering subcategories
   /// by activity and showing the count beside each one.
+  ///
+  /// Counted server-side (published_product_counts_by_category RPC):
+  /// fetching one row per product client-side silently stops at the
+  /// PostgREST 1000-row cap, so counts would freeze once the catalogue
+  /// passes 1000 published products. Falls back to the old client-side
+  /// count if the RPC is not deployed yet (e.g. PROD before the
+  /// migration is approved there), so the app works either way.
   Future<Map<String, int>> getPublishedProductCountsByCategory() async {
+    try {
+      final rows =
+          await _client.rpc('published_product_counts_by_category');
+      if (rows is List) {
+        final counts = <String, int>{};
+        for (final row in rows) {
+          if (row is! Map) continue;
+          final id = row['category_id']?.toString();
+          final count = (row['product_count'] as num?)?.toInt();
+          if (id != null && count != null) counts[id] = count;
+        }
+        return counts;
+      }
+    } catch (_) {
+      // RPC unavailable: fall through to the client-side count.
+    }
     final rows = await _client
         .from('products')
         .select('category_id')
