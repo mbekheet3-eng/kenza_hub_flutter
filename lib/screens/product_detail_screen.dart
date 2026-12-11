@@ -94,7 +94,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     });
   }
 
-  /// One-line meta under the title: size • condition • brand • uploaded time.
+  /// One-line meta under the title: size • brand • uploaded time.
   String _metaLine(Product product) {
     final parts = <String>[];
     final size = product.size?.trim();
