@@ -75,6 +75,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   final _service = MarketplaceService();
   List<Category> _categories = [];
+  final Map<String, String> _categoryPhotoUrls = {};
   bool _loading = true;
   String? _error;
   // Null means counts are unavailable; in that case keep every store card visible.
@@ -95,6 +96,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       setState(() {
         _categories = categories;
       });
+      // Real product photo per root section (Vinted-style tiles);
+      // icon asset remains the fallback when a section is empty.
+      for (final root in categories.where((c) => c.parentId == null)) {
+        try {
+          final products = await _service.getPublishedProducts(
+            categoryId: root.id,
+            limit: 1,
+          );
+          final url = products.isEmpty ? null : products.first.primaryImage;
+          if (url != null && mounted) {
+            setState(() => _categoryPhotoUrls[root.id] = url);
+          }
+        } catch (_) {}
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -179,6 +194,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               category: category,
               languageCode: languageCode,
               imageAsset: _categoryImageForSlug(category.slug),
+              photoUrl: _categoryPhotoUrls[category.id],
               compact: compact,
               onTap: () => _openCategory(category),
             );
@@ -333,12 +349,14 @@ class _DiscoverCategoryCard extends StatelessWidget {
     required this.languageCode,
     required this.imageAsset,
     required this.onTap,
+    this.photoUrl,
     this.compact = false,
   });
 
   final Category category;
   final String languageCode;
   final String imageAsset;
+  final String? photoUrl;
   final VoidCallback onTap;
   final bool compact;
 
@@ -362,7 +380,21 @@ class _DiscoverCategoryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 alignment: Alignment.center,
-                child: imageAsset.isEmpty
+                clipBehavior: Clip.antiAlias,
+                child: photoUrl != null
+                    ? Image.network(
+                        photoUrl!,
+                        width: compact ? 64 : _discoverIconBoxSize,
+                        height: compact ? 64 : _discoverIconBoxSize,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Image.asset(
+                          imageAsset,
+                          width: compact ? 58 : _discoverIconImageSize,
+                          height: compact ? 58 : _discoverIconImageSize,
+                          fit: BoxFit.contain,
+                        ),
+                      )
+                    : imageAsset.isEmpty
                     ? const Icon(Icons.widgets_rounded, size: 64)
                     : Image.asset(
                         imageAsset,
