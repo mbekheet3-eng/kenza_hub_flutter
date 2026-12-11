@@ -337,10 +337,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         const SizedBox(height: 8),
                         Text(
                           languageCode == 'ar'
-                              ? 'كنزا سوق يجمع الملابس والأحذية ومنتجات الأطفال والمنزل؛ جديد واستوك ومستعمل. خيارات الدفع والتوصيل تظهر لك حسب المتاح قبل تأكيد الطلب.'
+                              ? 'كنزا سوق إلكتروني في مصر يجمع الملابس والأحذية ومنتجات الأطفال والمنزل؛ جديد واستوك ومستعمل. خيارات الدفع والتوصيل تظهر حسب المتاح في منطقتك قبل تأكيد الطلب.'
                               : languageCode == 'fr'
                                   ? 'Kenza réunit vêtements, chaussures, articles pour enfants et maison : neuf, stock et seconde main. Les options de paiement et de livraison sont affichées avant la confirmation.'
-                                  : 'Kenza brings together clothing, shoes, children’s and home goods — new, stock and pre-owned. Available payment and delivery options are shown before you confirm.',
+                                  : 'Kenza is an Egyptian marketplace for clothing, shoes, children’s and home goods — new, stock and pre-owned. Payment and delivery options depend on your area and are shown before you confirm.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: isSmallScreen ? 12 : 13,
