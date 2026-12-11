@@ -379,18 +379,18 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
+                  ),
                 ),
                 if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
               ],
