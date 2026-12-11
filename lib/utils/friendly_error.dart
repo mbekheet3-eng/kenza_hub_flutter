@@ -1,5 +1,28 @@
 import 'package:flutter/foundation.dart';
 
+/// True when Supabase refused login because the signup email was never
+/// confirmed (error code `email_not_confirmed`). The login screen uses
+/// this to offer the signup-code flow instead of a dead-end message.
+bool isEmailNotConfirmedError(Object error) {
+  final raw = error.toString().toLowerCase();
+  return raw.contains('email_not_confirmed') ||
+      raw.contains('email not confirmed');
+}
+
+/// True when the server refused because codes/requests came too fast.
+/// Only then should a resend countdown restart; a network failure must
+/// leave resend available immediately.
+bool isRateLimitError(Object error) {
+  final raw = error.toString().toLowerCase();
+  return raw.contains('only request this after') ||
+      raw.contains('for security purposes') ||
+      raw.contains('over_email_send_rate_limit') ||
+      raw.contains('over_request_rate_limit') ||
+      raw.contains('rate limit') ||
+      raw.contains('too many') ||
+      raw.contains('429');
+}
+
 /// Maps raw backend/auth errors to a precise, user-readable message.
 /// Raw technical text is logged only, never shown to the user.
 String friendlyError(Object error, String languageCode, {String? fallback}) {
@@ -16,14 +39,16 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'E-mail ou mot de passe incorrect. Vérifiez-les et réessayez.');
   }
   if (raw.contains('email not confirmed') || raw.contains('email_not_confirmed')) {
-    return t('بريدك الإلكتروني غير مؤكد بعد. افتح رسالة التأكيد في بريدك ثم سجل الدخول.',
-        'Your email is not confirmed yet. Open the confirmation email, then log in.',
-        'Votre e-mail n’est pas encore confirmé. Ouvrez l’e-mail de confirmation puis connectez-vous.');
+    return t('بريدك الإلكتروني غير مؤكد بعد. أدخل رمز التأكيد المكوّن من ٦ أرقام المرسل إلى بريدك، أو اطلب رمزًا جديدًا.',
+        'Your email is not confirmed yet. Enter the 6-digit confirmation code sent to your email, or request a new code.',
+        'Votre e-mail n’est pas encore confirmé. Saisissez le code de confirmation à 6 chiffres envoyé à votre adresse, ou demandez-en un nouveau.');
   }
-  if (raw.contains('user already registered') || raw.contains('already been registered')) {
-    return t('هذا البريد مسجل بالفعل. سجل الدخول أو استعد كلمة المرور.',
-        'This email is already registered. Log in or reset your password.',
-        'Cet e-mail est déjà enregistré. Connectez-vous ou réinitialisez le mot de passe.');
+  if (raw.contains('user already registered') ||
+      raw.contains('already been registered') ||
+      raw.contains('user_already_exists')) {
+    return t('هذا البريد مسجل بالفعل في كنزا، فمش هنبعت رمز تأكيد جديد. سجل الدخول، أو استخدم «هل نسيت كلمة المرور؟» لو نسيتها.',
+        'This email is already registered on Kanza, so no new confirmation code will be sent. Log in, or use "Forgot password?" if you forgot it.',
+        'Cet e-mail est déjà enregistré sur Kanza : aucun nouveau code de confirmation ne sera envoyé. Connectez-vous, ou utilisez « Mot de passe oublié ? ».');
   }
   if (raw.contains('password') && (raw.contains('weak') || raw.contains('at least') || raw.contains('characters'))) {
     return t('كلمة المرور ضعيفة. استخدم ٨ أحرف على الأقل فيها حرف كبير وصغير ورمز خاص.',

@@ -12,10 +12,16 @@ class EmailOtpScreen extends StatefulWidget {
     super.key,
     required this.email,
     this.isPasswordRecovery = false,
+    this.startWithResendCooldown = true,
   });
 
   final String email;
   final bool isPasswordRecovery;
+
+  /// True when a code was just sent before this screen opened. False when
+  /// the user came to enter a code sent earlier (unconfirmed-email login),
+  /// so resend is available immediately instead of after a fresh 60s.
+  final bool startWithResendCooldown;
 
   @override
   State<EmailOtpScreen> createState() => _EmailOtpScreenState();
@@ -32,14 +38,15 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
   // resend and get a rate-limit error. The first code was just sent
   // before this screen opened, so the countdown starts on entry.
   static const _resendCooldownSeconds = 60;
-  int _resendIn = _resendCooldownSeconds;
+  late int _resendIn =
+      widget.startWithResendCooldown ? _resendCooldownSeconds : 0;
   Timer? _resendTimer;
 
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_handleFocusChange);
-    _startResendCooldown();
+    if (widget.startWithResendCooldown) _startResendCooldown();
   }
 
   void _startResendCooldown() {
@@ -125,7 +132,9 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
         );
       }
     } catch (error) {
-      if (mounted) _startResendCooldown();
+      // Only a rate-limit refusal restarts the full countdown. A network
+      // failure sent nothing, so resend must stay available immediately.
+      if (mounted && isRateLimitError(error)) _startResendCooldown();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.emailOtpResendFailed))),

@@ -49,6 +49,94 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _login() async {
+    final email = _email.text.trim();
+    setState(() => _busy = true);
+    try {
+      await _auth.signIn(email: email, password: _password.text);
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      if (isEmailNotConfirmedError(error) && email.isNotEmpty) {
+        setState(() => _busy = false);
+        await _offerSignupCode(email);
+        return;
+      }
+      final strings = AppStrings.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.loginFailedPrefix))),
+      );
+    } finally {
+      if (mounted && _busy) setState(() => _busy = false);
+    }
+  }
+
+  /// The account exists but its email was never confirmed. Offer entering
+  /// the signup code already sent, or resending a fresh one — never a
+  /// dead-end "check your email" message.
+  Future<void> _offerSignupCode(String email) async {
+    final strings = AppStrings.of(context)!;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.emailNotConfirmedTitle),
+        content: Text(strings.emailNotConfirmedMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('resend'),
+            child: Text(strings.resendEmailCode),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('enter'),
+            child: Text(strings.enterConfirmationCode),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'enter') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EmailOtpScreen(
+            email: email,
+            startWithResendCooldown: false,
+          ),
+        ),
+      );
+      return;
+    }
+    // Resend a fresh signup code, then open the code screen either way:
+    // on rate-limit the earlier code is still usable (countdown on), and
+    // on network failure resend stays available inside the screen.
+    setState(() => _busy = true);
+    var cooldown = true;
+    try {
+      await _auth.resendSignupEmailOtp(email);
+    } catch (error) {
+      cooldown = isRateLimitError(error);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.emailOtpResendFailed))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EmailOtpScreen(
+          email: email,
+          startWithResendCooldown: cooldown,
+        ),
+      ),
+    );
+  }
+
   Future<void> _runGoogle() async {
     setState(() => _busy = true);
     try {
@@ -154,14 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _run(
-                        () => _auth.signIn(
-                          email: _email.text,
-                          password: _password.text,
-                        ),
-                      ),
+              onPressed: _busy ? null : _login,
               icon: const Icon(Icons.email_outlined),
               label: _busy
                   ? const CircularProgressIndicator()

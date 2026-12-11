@@ -43,7 +43,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     setState(() => _busy = true);
     try {
       await _auth.updatePassword(_password.text);
-      AuthService.clearPasswordRecovery();
+      await AuthService.clearPasswordRecovery();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppStrings.of(context)!.passwordUpdated)),
@@ -91,6 +91,38 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
             child: _busy
                 ? const CircularProgressIndicator()
                 : Text(AppStrings.of(context)!.savePassword),
+          ),
+          const SizedBox(height: 8),
+          // Escape hatch (also clears the persisted recovery flag): the
+          // recovery session must not trap the user with no way out.
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      await _auth.signOut();
+                      if (mounted) {
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
+                      }
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(friendlyError(
+                              error,
+                              Localizations.localeOf(context).languageCode,
+                              fallback: AppStrings.of(context)!.logoutFailed,
+                            )),
+                          ),
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
+            child: Text(AppStrings.of(context)!.logout),
           ),
         ],
       ),
