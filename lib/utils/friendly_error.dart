@@ -56,6 +56,11 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'Too many attempts in a short time. Wait a little, then try again.',
         'Trop de tentatives en peu de temps. Attendez un peu puis réessayez.');
   }
+  if (raw.contains('timeoutexception') || raw.contains('timed out')) {
+    return t('التحميل أخد وقت طويل قوي والاتصال بطيء. تأكد من الشبكة ودوس إعادة المحاولة.',
+        'Loading took too long and the connection is slow. Check your network and tap retry.',
+        'Le chargement a pris trop de temps, connexion lente. Vérifiez le réseau et réessayez.');
+  }
   if (raw.contains('socket') || raw.contains('network') || raw.contains('connection') ||
       raw.contains('timeout') || raw.contains('failed host lookup') || raw.contains('clientexception')) {
     return t('لا يوجد اتصال بالإنترنت أو الاتصال ضعيف. تأكد من الشبكة وحاول مرة أخرى.',

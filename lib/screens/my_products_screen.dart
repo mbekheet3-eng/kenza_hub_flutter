@@ -25,7 +25,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   Map<String, String> _reviewReasons = {};
   SellerStatsSummary _stats = const SellerStatsSummary();
   bool _loading = true;
+  bool _extrasLoading = false;
   bool _failed = false;
+  String? _errorMessage;
+  int _loadGeneration = 0;
   String _statusFilter = 'all';
   String _sort = 'newest';
   String? _busyId;
@@ -47,32 +50,112 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
+    // Keep already-loaded products visible on refresh instead of
+    // blanking the screen back to a spinner.
     setState(() {
-      _loading = true;
+      _loading = _products.isEmpty;
       _failed = false;
+      _errorMessage = null;
+    });
+    List<Product> products;
+    try {
+      products = await _service
+          .getMyProducts()
+          .timeout(const Duration(seconds: 20));
+    } catch (error) {
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _loading = false;
+        // Only a first-load failure is a full-screen error; a failed
+        // refresh keeps the list and says so precisely.
+        if (_products.isEmpty) {
+          _failed = true;
+          _errorMessage = friendlyError(error, _lang,
+              fallback: _t(
+                  'تعذر تحميل منتجاتك. تأكد من الاتصال ودوس إعادة المحاولة.',
+                  'Could not load your products. Check your connection and tap retry.',
+                  'Impossible de charger vos produits. Vérifiez la connexion et réessayez.'));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(friendlyError(error, _lang))),
+          );
+        }
+      });
+      return;
+    }
+    if (!mounted || generation != _loadGeneration) return;
+    // Show the products immediately. Engagement counts, review reasons
+    // and sales stats load in the background and fill in when ready —
+    // they must never hold the whole screen hostage (that was the
+    // endless spinner: one favorites request per product, no timeout).
+    setState(() {
+      _products = products;
+      _loading = false;
+      _extrasLoading = true;
     });
     try {
-      final products = await _service.getMyProducts();
       final results = await Future.wait<dynamic>([
-        _service.getMyProductEngagement(
-          products.map((p) => p.id).toList(),
-        ),
-        _service.getMyProductReviewReasons(),
-        _service.getSellerStats(),
+        _service
+            .getMyProductEngagement(products.map((p) => p.id).toList())
+            .timeout(const Duration(seconds: 15),
+                onTimeout: () => <String, ProductEngagement>{}),
+        _service.getMyProductReviewReasons().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => <String, String>{}),
+        _service.getSellerStats().timeout(const Duration(seconds: 10),
+            onTimeout: () => const SellerStatsSummary()),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _products = products;
         _engagement = results[0] as Map<String, ProductEngagement>;
         _reviewReasons = results[1] as Map<String, String>;
         _stats = results[2] as SellerStatsSummary;
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _failed = true);
+      // Extras are best-effort; the product list above stays usable.
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _extrasLoading = false);
+      }
     }
+  }
+
+  Widget _skeletonRow() {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget box(double width, double height) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        );
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            box(72, 72),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  box(double.infinity, 16),
+                  const SizedBox(height: 8),
+                  box(140, 14),
+                  const SizedBox(height: 8),
+                  box(90, 14),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Product> get _visible {
@@ -438,9 +521,9 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
         child: _loading
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 220),
-                  Center(child: CircularProgressIndicator()),
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (var i = 0; i < 5; i++) _skeletonRow(),
                 ],
               )
             : _failed
@@ -448,7 +531,15 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       const SizedBox(height: 180),
-                      Center(child: Text(strings.profileLoadError)),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            _errorMessage ?? strings.profileLoadError,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       Center(
                         child: FilledButton(
@@ -462,6 +553,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
                     children: [
+                      if (_extrasLoading) ...[
+                        const LinearProgressIndicator(minHeight: 2),
+                        const SizedBox(height: 10),
+                      ],
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

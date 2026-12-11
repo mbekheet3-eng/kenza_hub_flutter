@@ -205,6 +205,44 @@ class MarketplaceService {
     }
   }
 
+  /// Favorite counts for many products in ONE request via the batch RPC
+  /// (migration 20261212010000, TEST first). Until that RPC reaches an
+  /// environment, fall back to the single-product RPC but capped at 4
+  /// concurrent calls with a per-call timeout, instead of firing one
+  /// request per product all at once (the منتجاتي slowness: a seller
+  /// with dozens of listings flooded mobile data and blocked the screen).
+  Future<Map<String, int>> getFavoriteCounts(List<String> productIds) async {
+    if (productIds.isEmpty) return {};
+    try {
+      final rows = await _client.rpc(
+        'get_favorite_counts',
+        params: {'p_product_ids': productIds},
+      ).timeout(const Duration(seconds: 10));
+      final counts = <String, int>{for (final id in productIds) id: 0};
+      for (final row in rows as List<dynamic>) {
+        final map = Map<String, dynamic>.from(row as Map);
+        counts[map['product_id'] as String] =
+            (map['favorite_count'] as num?)?.toInt() ?? 0;
+      }
+      return counts;
+    } catch (_) {
+      final counts = <String, int>{};
+      for (var i = 0; i < productIds.length; i += 4) {
+        final chunk = productIds.skip(i).take(4).toList();
+        final chunkCounts = await Future.wait(
+          chunk.map(
+            (id) => getFavoriteCount(id)
+                .timeout(const Duration(seconds: 8), onTimeout: () => 0),
+          ),
+        );
+        for (var j = 0; j < chunk.length; j++) {
+          counts[chunk[j]] = chunkCounts[j];
+        }
+      }
+      return counts;
+    }
+  }
+
   Future<void> touchLastActive() async {
     if (_client.auth.currentUser == null) return;
     await _client.rpc('touch_last_active');
@@ -598,7 +636,8 @@ class MarketplaceService {
           'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
         )
         .eq('owner_id', user.id)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .timeout(const Duration(seconds: 20));
 
     return _mapProducts(rows);
   }
@@ -746,9 +785,19 @@ class MarketplaceService {
     }
 
     if (pathsToSign.isNotEmpty) {
-      final results = await _client.storage
-          .from(bucket)
-          .createSignedUrlsResult(pathsToSign, _signedImageUrlLifetimeSeconds);
+      // A slow/hung Storage signing call must not block the whole list
+      // (e.g. منتجاتي spinner forever): time out and return whatever
+      // cached URLs we have; cards render without/with placeholder.
+      List<dynamic> results;
+      try {
+        results = await _client.storage
+            .from(bucket)
+            .createSignedUrlsResult(
+                pathsToSign, _signedImageUrlLifetimeSeconds)
+            .timeout(const Duration(seconds: 10));
+      } catch (_) {
+        return urlsByPath;
+      }
       final expiresAt = DateTime.now().add(
         Duration(seconds: _signedImageUrlLifetimeSeconds) -
             _signedImageUrlSafetyWindow,
@@ -1343,12 +1392,7 @@ class MarketplaceService {
     final views = <String, int>{};
     await Future.wait([
       () async {
-        final counts = await Future.wait(
-          productIds.map(getFavoriteCount),
-        );
-        for (var i = 0; i < productIds.length; i++) {
-          favorites[productIds[i]] = counts[i];
-        }
+        favorites.addAll(await getFavoriteCounts(productIds));
       }(),
       () async {
         try {
@@ -1356,7 +1400,8 @@ class MarketplaceService {
               .from('product_offers')
               .select('product_id')
               .eq('seller_id', user.id)
-              .inFilter('product_id', productIds);
+              .inFilter('product_id', productIds)
+              .timeout(const Duration(seconds: 10));
           for (final row in rows) {
             final id = row['product_id'] as String;
             offers[id] = (offers[id] ?? 0) + 1;
@@ -1369,7 +1414,8 @@ class MarketplaceService {
               .from('products')
               .select('id,view_count')
               .eq('owner_id', user.id)
-              .inFilter('id', productIds);
+              .inFilter('id', productIds)
+              .timeout(const Duration(seconds: 10));
           for (final row in rows) {
             views[row['id'] as String] =
                 (row['view_count'] as num?)?.toInt() ?? 0;
@@ -1398,7 +1444,8 @@ class MarketplaceService {
           .from('products')
           .select('id,review_rejection_reason')
           .eq('owner_id', user.id)
-          .not('review_rejection_reason', 'is', null);
+          .not('review_rejection_reason', 'is', null)
+          .timeout(const Duration(seconds: 10));
       return {
         for (final row in rows)
           if ((row['review_rejection_reason'] as String?)?.trim().isNotEmpty ==
@@ -1424,7 +1471,8 @@ class MarketplaceService {
       final orders = await _client
           .from('product_orders')
           .select('status,agreed_price,quantity')
-          .eq('seller_id', user.id);
+          .eq('seller_id', user.id)
+          .timeout(const Duration(seconds: 10));
       for (final row in orders) {
         final status = row['status'] as String?;
         if (status == 'delivered' || status == 'completed') {
@@ -1441,7 +1489,8 @@ class MarketplaceService {
           .from('product_offers')
           .select('id')
           .eq('seller_id', user.id)
-          .eq('status', 'pending');
+          .eq('status', 'pending')
+          .timeout(const Duration(seconds: 10));
       pendingOffers = offers.length;
     } catch (_) {}
     return SellerStatsSummary(
