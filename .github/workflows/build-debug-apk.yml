@@ -164,7 +164,7 @@ jobs:
         env:
           STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
         run: >
-          flutter build apk --debug
+          flutter build apk --debug --target-platform android-arm64
           --dart-define=APP_ENV=test
           --dart-define=SUPABASE_URL=$KENZA_TEST_SUPABASE_URL
           --dart-define=SUPABASE_PUBLISHABLE_KEY=$KENZA_TEST_SUPABASE_PUBLISHABLE_KEY
