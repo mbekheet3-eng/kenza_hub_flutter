@@ -382,17 +382,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.all(12),
                           child: KenzaAssetIcon('assets/brows.png', size: 22, scale: 1.3),
                         ),
+                        suffixIcon: IconButton(
+                          tooltip: AppStrings.of(context)!.imageSearch,
+                          onPressed: _showImageSearchOptions,
+                          icon: KenzaAssetIcon(
+                            'assets/icons/camera.png',
+                            size: 24,
+                            scale: 1.3,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: IconButton(
-                      tooltip: AppStrings.of(context)!.imageSearch,
-                      onPressed: _showImageSearchOptions,
-                      icon: KenzaAssetIcon('assets/icons/camera.png', size: 24, scale: 1.3),
                     ),
                   ),
                 ],
