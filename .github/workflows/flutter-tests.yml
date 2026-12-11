@@ -31,3 +31,13 @@ jobs:
 
       - name: Run automated tests
         run: flutter test
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # Static boot/import guard: edge functions must not fetch the
+      # types-only jsr:@supabase/functions-js package at cold start.
+      - name: Test edge function imports
+        run: deno test --allow-read supabase/functions/tests/

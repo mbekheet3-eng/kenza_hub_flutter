@@ -1,4 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+/// <reference path="../_shared/edge_runtime.d.ts" />
 
 type JsonRecord = Record<string, unknown>;
 
