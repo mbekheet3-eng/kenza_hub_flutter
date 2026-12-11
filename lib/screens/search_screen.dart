@@ -246,31 +246,39 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _sort,
-                    decoration: InputDecoration(labelText: strings.sortByLabel),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'relevance',
-                        child: Text(strings.relevanceLabel),
+                  child: SizedBox(
+                    height: 64,
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: _sort,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        labelText: strings.sortByLabel,
                       ),
-                      DropdownMenuItem(
-                        value: 'newest',
-                        child: Text(strings.newestLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: 'price_low',
-                        child: Text(strings.priceLowLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: 'price_high',
-                        child: Text(strings.priceHighLabel),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      setState(() => _sort = value ?? 'relevance');
-                      _load();
-                    },
+                      items: [
+                        DropdownMenuItem(
+                          value: 'relevance',
+                          child: Text(strings.relevanceLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'newest',
+                          child: Text(strings.newestLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_low',
+                          child: Text(strings.priceLowLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_high',
+                          child: Text(strings.priceHighLabel),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _sort = value ?? 'relevance');
+                        _load();
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),

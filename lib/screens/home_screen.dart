@@ -337,31 +337,42 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SearchScreen(
-                      query: _search.text.trim(),
-                      categoryId: _categoryId,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SearchScreen(
+                            query: _search.text.trim(),
+                            categoryId: _categoryId,
+                          ),
+                        ),
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        hintText: AppStrings.of(context)!.searchProductHint,
+                        prefixIcon: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: KenzaAssetIcon('assets/brows.png', size: 22, scale: 1.3),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  hintText: AppStrings.of(context)!.searchProductHint,
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: KenzaAssetIcon('assets/brows.png', size: 22, scale: 1.3),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: IconButton(
+                      tooltip: AppStrings.of(context)!.imageSearch,
+                      onPressed: _showImageSearchOptions,
+                      icon: KenzaAssetIcon('assets/icons/camera.png', size: 24, scale: 1.3),
+                    ),
                   ),
-                  suffixIcon: IconButton(
-                    tooltip: AppStrings.of(context)!.imageSearch,
-                    onPressed: _showImageSearchOptions,
-                    icon: KenzaAssetIcon('assets/icons/camera.png', size: 24, scale: 1.3),
-                  ),
-                ),
+                ],
               ),
             ),
             SizedBox(
