@@ -87,6 +87,98 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'You chose "Used, with a defect", so the defect must be described clearly in the defects field before saving.',
         'Vous avez choisi « Occasion, avec un défaut » ; décrivez clairement le défaut avant d’enregistrer.');
   }
+
+  // Auction RPC error codes (precise, never raw).
+  if (raw.contains('auction_bid_too_low')) {
+    return t('مزايدتك أقل من الحد الأدنى الحالي. ارفع أقصى سعر وحاول مرة أخرى.',
+        'Your bid is below the current minimum. Raise your maximum and try again.',
+        'Votre enchère est sous le minimum actuel. Augmentez votre maximum et réessayez.');
+  }
+  if (raw.contains('auction_own_listing')) {
+    return t('ده إعلانك، فما ينفعش تزايد على مزادك.',
+        'This is your own listing, so you cannot bid on your auction.',
+        'C’est votre annonce : vous ne pouvez pas enchérir sur votre propre enchère.');
+  }
+  if (raw.contains('auction_ended')) {
+    return t('المزاد ده انتهى خلاص. حدّث الصفحة عشان تشوف النتيجة.',
+        'This auction has already ended. Refresh to see the result.',
+        'Cette enchère est déjà terminée. Actualisez pour voir le résultat.');
+  }
+  if (raw.contains('auction_buy_now_unavailable')) {
+    return t('الشراء الفوري ما بقاش متاح، لأن المزايدة بدأت أو المزاد انتهى.',
+        'Buy now is no longer available because bidding has started or the auction ended.',
+        'L’achat immédiat n’est plus disponible : les enchères ont commencé ou sont terminées.');
+  }
+  if (raw.contains('auction_listing_use_bidding')) {
+    return t('المنتج ده في مزاد شغال، فالشراء بيكون بالمزايدة بس لحد ما المزاد يخلص.',
+        'This item is in a live auction, so it can only be bought by bidding until the auction ends.',
+        'Cet article est en enchère en cours : il ne peut être acheté qu’en enchérissant jusqu’à la fin.');
+  }
+  if (raw.contains('auction_listing_locked')) {
+    return t('ما ينفعش تعدّل سعر أو كمية أو جمهور إعلان في مزاد شغال. استنى المزاد يخلص أو الغيه قبل أي مزايدة.',
+        'You cannot change the price, quantity or audience of a listing in a live auction. Wait for it to end, or cancel it before any bid.',
+        'Vous ne pouvez pas modifier prix, quantité ou audience pendant une enchère en cours. Attendez la fin ou annulez avant toute enchère.');
+  }
+  if (raw.contains('auction_cancel_has_bids')) {
+    return t('ما ينفعش تلغي المزاد بعد ما جت عليه مزايدات.',
+        'You cannot cancel the auction after bids have been placed.',
+        'Vous ne pouvez pas annuler l’enchère après des offres.');
+  }
+  if (raw.contains('auction_already_active')) {
+    return t('المنتج ده عليه مزاد شغال بالفعل.',
+        'This item already has a live auction.',
+        'Cet article a déjà une enchère en cours.');
+  }
+  if (raw.contains('auction_single_item_only')) {
+    return t('المزاد لمنتج واحد بكمية واحدة ومن غير ألوان أو مقاسات متعددة.',
+        'Auctions are for a single item with quantity one and no color/size variants.',
+        'Les enchères concernent un article unique, quantité un, sans variantes couleur/taille.');
+  }
+  if (raw.contains('auction_product_has_active_order')) {
+    return t('المنتج ده عليه طلب شراء قائم، فما ينفعش يبدأ مزاد دلوقتي.',
+        'This item has an active purchase order, so an auction cannot start now.',
+        'Cet article a une commande en cours : impossible de lancer une enchère maintenant.');
+  }
+  if (raw.contains('auction_reserve_below_start')) {
+    return t('الحد الأدنى السري لازم يكون أكبر من سعر البداية أو يساويه.',
+        'The secret reserve must be at least the starting price.',
+        'Le prix de réserve secret doit être au moins le prix de départ.');
+  }
+  if (raw.contains('auction_invalid_buy_now_price')) {
+    return t('سعر الشراء الفوري لازم يكون أكبر من سعر البداية، وما يقلش عن الحد الأدنى السري.',
+        'The buy-now price must be above the starting price and not below the secret reserve.',
+        'Le prix d’achat immédiat doit dépasser le prix de départ et ne pas être sous la réserve secrète.');
+  }
+  if (raw.contains('auction_invalid_duration')) {
+    return t('مدة المزاد لازم تكون يوم أو ٣ أو ٥ أو ٧ أيام.',
+        'Auction duration must be 1, 3, 5 or 7 days.',
+        'La durée doit être de 1, 3, 5 ou 7 jours.');
+  }
+  if (raw.contains('auction_audience_restricted')) {
+    return t('الإعلان ده مقصور على جمهور معين اختاره البائع، فما ينفعش تزايد عليه.',
+        'This listing is restricted to an audience chosen by the seller, so you cannot bid on it.',
+        'Cette annonce est réservée à un public choisi par le vendeur : enchère impossible.');
+  }
+  if (raw.contains('auction_account_not_active')) {
+    return t('حسابك مش مفعّل حاليًا، فما ينفعش تزايد أو تبدأ مزاد.',
+        'Your account is not active right now, so you cannot bid or start an auction.',
+        'Votre compte n’est pas actif : enchère impossible pour le moment.');
+  }
+  if (raw.contains('auction_not_your_product')) {
+    return t('المنتج ده مش بتاعك، فما ينفعش تبدأ أو تلغي مزاده.',
+        'This item is not yours, so you cannot start or cancel its auction.',
+        'Cet article ne vous appartient pas : impossible de lancer ou d’annuler son enchère.');
+  }
+  if (raw.contains('auction_listing_unavailable') || raw.contains('auction_not_found')) {
+    return t('المزاد ده مش متاح دلوقتي. حدّث الصفحة وحاول مرة أخرى.',
+        'This auction is not available right now. Refresh and try again.',
+        'Cette enchère n’est pas disponible pour le moment. Actualisez et réessayez.');
+  }
+  if (raw.contains('auction_')) {
+    return t('تعذر إتمام إجراء المزاد. راجع البيانات وحاول مرة أخرى.',
+        'The auction action could not be completed. Check the details and try again.',
+        'L’action d’enchère n’a pas pu aboutir. Vérifiez et réessayez.');
+  }
   if (raw.contains('check constraint') || raw.contains('23514') || raw.contains('invalid input')) {
     return t('بعض البيانات المدخلة غير صحيحة. راجع الخانات وحاول مرة أخرى.',
         'Some entered data is invalid. Review the fields and try again.',

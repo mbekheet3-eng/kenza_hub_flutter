@@ -9,6 +9,7 @@ import '../utils/friendly_error.dart';
 
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
+import '../widgets/auction_panel.dart';
 
 import '../models/product.dart';
 import '../models/category.dart';
@@ -56,6 +57,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // page rebuilds, instead of pulling the user back to the top.
   final ScrollController _scrollController = ScrollController();
   int _selectedQuantity = 1;
+  // While an auction is live, buying happens by bidding only:
+  // the normal offer/buy/cart bar is hidden (server enforces too).
+  bool _auctionActive = false;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
 
   AppStrings get _l10n => AppStrings.of(context)!;
@@ -860,7 +864,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
             ],
           ),
-          bottomNavigationBar: isOwner
+          bottomNavigationBar: isOwner || _auctionActive
               ? null
               : _stickyActionBar(product, selectedVariant, selectedQuantity),
           body: ListView(
@@ -1150,6 +1154,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               ? _l10n.audienceMenOnly
                               : _l10n.audienceAll),
                     ),
+                    if (FeatureFlags.auctionsEnabled)
+                      AuctionPanel(
+                        productId: product.id,
+                        isOwner: isOwner,
+                        onAuctionChanged: (auction) {
+                          final active = auction?.isActive ?? false;
+                          if (mounted && active != _auctionActive) {
+                            setState(() => _auctionActive = active);
+                          }
+                        },
+                      ),
                     const SizedBox(height: 20),
                     Text(_l10n.descriptionLabel, style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
