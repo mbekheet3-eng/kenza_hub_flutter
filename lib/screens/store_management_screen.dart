@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -120,6 +121,83 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
         throw Exception(_t('حجم الصورة يجب ألا يتجاوز 10 ميجابايت', 'Image must not exceed 10 MB', 'L’image ne doit pas dépasser 10 Mo'));
       }
+      // Aspect validation + crop preview before anything is saved:
+      // banner displays 3:1, logo displays square. Too-small images
+      // are blocked; off-aspect images show exactly how they will be
+      // cropped and need explicit confirmation.
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final width = frame.image.width;
+      final height = frame.image.height;
+      frame.image.dispose();
+      final isBanner = field == 'banner_url';
+      final targetAspect = isBanner ? 3.0 : 1.0;
+      final minWidth = isBanner ? 600 : 200;
+      final minHeight = isBanner ? 200 : 200;
+      if (!mounted) return;
+      if (width < minWidth || height < minHeight) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_t(
+            'الصورة صغيرة جدًا ($width×$height). الحد الأدنى ${minWidth}×$minHeight عشان متبقاش مبكسلة.',
+            'Image is too small ($width×$height). Minimum is ${minWidth}×$minHeight so it does not look pixelated.',
+            'Image trop petite ($width×$height). Minimum ${minWidth}×$minHeight.',
+          )),
+        ));
+        return;
+      }
+      final aspect = width / height;
+      final offAspect = (aspect - targetAspect).abs() / targetAspect > 0.15;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_t('معاينة القص قبل الحفظ',
+              'Crop preview before saving', 'Aperçu du recadrage')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: targetAspect,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(bytes, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(_t(
+                'دي الصورة زي ما هتظهر (${isBanner ? '٣:١' : 'مربعة'}). أبعاد الأصل $width×$height.',
+                'This is how it will appear (${isBanner ? '3:1' : 'square'}). Original is $width×$height.',
+                'Voici le rendu (${isBanner ? '3:1' : 'carré'}). Original $width×$height.',
+              )),
+              if (offAspect) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _t(
+                    'تنبيه: أبعاد الصورة مش متناسبة مع مكان العرض، فأجزاء من الأطراف هتتقص زي المعاينة. خلي النص والعناصر المهمة في النص.',
+                    'Warning: the image aspect does not match its display area, so edges will be cropped as shown. Keep text and key elements centered.',
+                    'Attention : les bords seront recadrés comme dans l’aperçu. Centrez le texte et les éléments importants.',
+                  ),
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_t('إلغاء', 'Cancel', 'Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_t('حفظ الصورة', 'Save image', 'Enregistrer')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
       final previousUrl = store[field] as String?;
       final path = '${user.id}/${store['id']}/${field}_${DateTime.now().microsecondsSinceEpoch}.jpg';
       setState(() => _saving = true);

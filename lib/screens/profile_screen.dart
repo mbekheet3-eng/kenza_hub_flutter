@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import '../services/account_access_service.dart';
 import '../services/image_processing_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/marketplace_service.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/kenza_asset_icon.dart';
 import 'about_kenza_screen.dart';
@@ -52,6 +53,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isKenzaAdmin = false;
   Map<String, dynamic>? _latestProSellerRequest;
   Map<String, dynamic>? _store;
+  // Seller summary (pending actions, published/draft counts, rating,
+  // low stock). Null until loaded; hidden for non-sellers.
+  Map<String, num>? _sellerSummary;
 
   User? get _user => Supabase.instance.client.auth.currentUser;
 
@@ -75,6 +79,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .eq('id', user.id)
           .maybeSingle();
       final accountAccess = await _accountAccess.loadCurrentAccount();
+      Map<String, num>? sellerSummary;
+      try {
+        final marketplace = MarketplaceService();
+        final results = await Future.wait<dynamic>([
+          marketplace.getMyProducts(),
+          marketplace.getSellerStats(),
+          marketplace.getSellerPublicDetails(user.id),
+        ]);
+        final products = results[0] as List;
+        final stats = results[1] as SellerStatsSummary;
+        final summary =
+            (results[2] as Map<String, dynamic>)['summary']
+                as Map<String, dynamic>?;
+        if (products.isNotEmpty ||
+            stats.pendingOrders > 0 ||
+            stats.pendingOffers > 0) {
+          sellerSummary = {
+            'published':
+                products.where((p) => p.status == 'published').length,
+            'draft': products.where((p) => p.status == 'draft').length,
+            'lowStock': products
+                .where((p) =>
+                    p.status != 'archived' && p.availableQuantity <= 2)
+                .length,
+            'pending': stats.pendingOrders + stats.pendingOffers,
+            'rating':
+                (summary?['average_rating'] as num?)?.toDouble() ?? -1,
+            'reviews': (summary?['review_count'] as num?)?.toInt() ?? 0,
+          };
+        }
+      } catch (_) {
+        // Seller summary is optional; account screen must still load.
+      }
       if (!mounted) return;
       setState(() {
         _profile = profile;
@@ -82,6 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _isKenzaAdmin = accountAccess['isAdmin'] as bool;
         _latestProSellerRequest = accountAccess['request'] as Map<String, dynamic>?;
         _store = accountAccess['store'] as Map<String, dynamic>?;
+        _sellerSummary = sellerSummary;
       });
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -456,6 +494,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                       ),
+                      if (_sellerSummary != null) ...[
+                        const SizedBox(height: 8),
+                        Builder(builder: (context) {
+                          final lang =
+                              Localizations.localeOf(context).languageCode;
+                          String t(String ar, String en, String fr) =>
+                              lang == 'ar' ? ar : lang == 'fr' ? fr : en;
+                          final summary = _sellerSummary!;
+                          final rating = summary['rating']!.toDouble();
+                          Widget chip(String label, String value) =>
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    Text(value,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                    Text(label,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall),
+                                  ],
+                                ),
+                              );
+                          return Card(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => Navigator.of(context)
+                                  .push(MaterialPageRoute(
+                                    builder: (_) =>
+                                        const MyProductsScreen(),
+                                  ))
+                                  .then((_) => _load()),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 14, horizontal: 8),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional
+                                          .only(start: 8, bottom: 10),
+                                      child: Text(
+                                        t('ملخص البائع', 'Seller summary',
+                                            'Résumé vendeur'),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                    Row(children: [
+                                      chip(
+                                        t('إجراءات منتظرة',
+                                            'Pending actions', 'En attente'),
+                                        '${summary['pending']!.toInt()}',
+                                      ),
+                                      chip(
+                                        t('منشور', 'Published', 'Publiés'),
+                                        '${summary['published']!.toInt()}',
+                                      ),
+                                      chip(
+                                        t('قيد المراجعة', 'In review',
+                                            'En révision'),
+                                        '${summary['draft']!.toInt()}',
+                                      ),
+                                      chip(
+                                        t('مخزون منخفض', 'Low stock',
+                                            'Stock faible'),
+                                        '${summary['lowStock']!.toInt()}',
+                                      ),
+                                      chip(
+                                        t('التقييم', 'Rating', 'Note'),
+                                        rating < 0
+                                            ? '—'
+                                            : '${rating.toStringAsFixed(1)} (${summary['reviews']!.toInt()})',
+                                      ),
+                                    ]),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
                       const SizedBox(height: 16),
                       const Divider(height: 28),
                       Padding(
