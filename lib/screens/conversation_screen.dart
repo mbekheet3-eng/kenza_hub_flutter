@@ -105,9 +105,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${strings.dateLabel}'),
+            Text('${strings.dateLabel}: $dateText'),
             const SizedBox(height: 8),
-            Text('${strings.timeLabel}'),
+            Text('${strings.timeLabel}: $timeText'),
             if (relativeText.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
