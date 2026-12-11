@@ -21,6 +21,26 @@ class _AuthGateState extends State<AuthGate> {
   final AuthService _auth = AuthService();
   bool _clearingConfirmationNotice = false;
 
+  // False until the persisted recovery flag has been read. While it is
+  // unknown and a session exists, show a loader instead of flashing the
+  // normal home screen for what may be a recovery session. The live
+  // AuthService flag decides afterwards, so clearing it (password
+  // updated / signed out) leaves the recovery screen immediately.
+  bool _recoveryFlagLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      try {
+        await AuthService.loadPasswordRecoveryPending();
+      } catch (_) {
+        // Unreadable preferences must not block entry forever.
+      }
+      if (mounted) setState(() => _recoveryFlagLoaded = true);
+    }();
+  }
+
   Future<void> _continueAfterEmailConfirmation() async {
     if (_clearingConfirmationNotice) return;
     setState(() => _clearingConfirmationNotice = true);
@@ -36,12 +56,18 @@ class _AuthGateState extends State<AuthGate> {
     return StreamBuilder<AuthState>(
       stream: _auth.authChanges,
       builder: (context, snapshot) {
-        if (AuthService.isPasswordRecoveryPending ||
-            snapshot.data?.event == AuthChangeEvent.passwordRecovery) {
+        final user = _auth.currentUser;
+        if (!_recoveryFlagLoaded && user != null) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (user != null &&
+            (AuthService.isPasswordRecoveryPending ||
+                snapshot.data?.event == AuthChangeEvent.passwordRecovery)) {
           return const PasswordRecoveryScreen();
         }
 
-        final user = _auth.currentUser;
         if (user == null) return const WelcomeScreen();
 
         if (user.userMetadata?['signup_confirmation_pending'] == true) {

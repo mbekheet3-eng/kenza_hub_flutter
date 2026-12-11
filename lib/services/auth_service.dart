@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_environment.dart';
@@ -26,6 +27,12 @@ class AuthService {
   static StreamSubscription<AuthState>? _recoverySubscription;
   static bool _passwordRecoveryPending = false;
 
+  /// Persisted so a recovery session survives an app restart: without it,
+  /// reopening the app turned the recovery session into a normal login
+  /// and the password was never changed. Cleared after the password is
+  /// updated or on sign-out.
+  static const _recoveryPendingKey = 'kenza_password_recovery_pending';
+
   static bool get isPasswordRecoveryPending => _passwordRecoveryPending;
 
   /// Capture recovery events as soon as Supabase is initialized.
@@ -33,13 +40,37 @@ class AuthService {
     _recoverySubscription ??=
         Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.passwordRecovery) {
-        _passwordRecoveryPending = true;
+        unawaited(_setPasswordRecoveryPending());
+      } else if (state.event == AuthChangeEvent.signedOut) {
+        unawaited(clearPasswordRecovery());
       }
     });
   }
 
-  static void clearPasswordRecovery() {
+  static Future<void> _setPasswordRecoveryPending() async {
+    _passwordRecoveryPending = true;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_recoveryPendingKey, true);
+  }
+
+  /// Reads the persisted recovery flag (e.g. after an app restart).
+  /// A flag with no live session is stale (session expired/was cleared),
+  /// so it is dropped instead of trapping the user on the recovery screen.
+  static Future<bool> loadPasswordRecoveryPending() async {
+    final preferences = await SharedPreferences.getInstance();
+    final pending = preferences.getBool(_recoveryPendingKey) ?? false;
+    if (pending && Supabase.instance.client.auth.currentUser == null) {
+      await clearPasswordRecovery();
+      return false;
+    }
+    if (pending) _passwordRecoveryPending = true;
+    return _passwordRecoveryPending;
+  }
+
+  static Future<void> clearPasswordRecovery() async {
     _passwordRecoveryPending = false;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_recoveryPendingKey);
   }
 
   User? get currentUser => _client.auth.currentUser;
@@ -76,6 +107,18 @@ class AuthService {
         'privacy_policy_version': privacyPolicyVersion,
       },
     );
+
+    // Supabase hides whether an email is taken: signing up again with a
+    // confirmed email returns a user with NO identities and sends no
+    // code. Say so precisely instead of opening an OTP screen that can
+    // never succeed.
+    final identities = response.user?.identities;
+    if (identities != null && identities.isEmpty) {
+      throw const AuthException(
+        'User already registered',
+        code: 'user_already_exists',
+      );
+    }
 
     // Email confirmation must remain enabled in Supabase. A returned session
     // means the project is auto-confirming new email accounts instead of
@@ -124,9 +167,16 @@ class AuthService {
   /// Returns false when the user cancels the picker.
   Future<bool> signInWithGoogle() async {
     final googleSignIn = GoogleSignIn.instance;
-    _googleInitialize ??=
-        googleSignIn.initialize(serverClientId: _googleWebClientId);
-    await _googleInitialize;
+    try {
+      _googleInitialize ??=
+          googleSignIn.initialize(serverClientId: _googleWebClientId);
+      await _googleInitialize;
+    } catch (_) {
+      // Do not cache a failed initialization forever: the next attempt
+      // (e.g. after the network returns) must retry initialize().
+      _googleInitialize = null;
+      rethrow;
+    }
 
     final GoogleSignInAccount account;
     try {
@@ -142,13 +192,13 @@ class AuthService {
     if (idToken == null) {
       throw StateError('Google sign-in did not return an ID token.');
     }
-    final authorization = await account.authorizationClient.authorizeScopes(
-      const ['email', 'profile'],
-    );
+    // No authorizeScopes() here: with an ID token present, Supabase
+    // creates the session from the token alone (email/profile are in its
+    // claims), so a second consent prompt would be unnecessary — and
+    // cancelling it used to fail an otherwise valid sign-in.
     final response = await _client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: idToken,
-      accessToken: authorization.accessToken,
     );
     if (response.session == null) {
       throw StateError('Google sign-in did not create a session.');
@@ -181,6 +231,9 @@ class AuthService {
     if (response.session == null) {
       throw StateError('Password recovery verification did not create a session.');
     }
+    // Persist before returning: if the app is closed now, the next launch
+    // must return to the set-new-password screen, not a normal login.
+    await _setPasswordRecoveryPending();
   }
 
   /// Requests a fresh recovery code using the same recovery email endpoint.
@@ -200,6 +253,7 @@ class AuthService {
       throw ArgumentError(strings.passwordTooWeak);
     }
     await _client.auth.updateUser(UserAttributes(password: password));
+    await clearPasswordRecovery();
   }
 
   Future<void> updateDisplayName(String displayName) async {
@@ -217,5 +271,6 @@ class AuthService {
       // below is the one that must succeed.
     }
     await _client.auth.signOut();
+    await clearPasswordRecovery();
   }
 }
