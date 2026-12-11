@@ -1203,6 +1203,10 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       _ => Theme.of(context).colorScheme.primary,
     };
     final next = _nextAction(row);
+    // For pending transactions, the single status chip reflects whose action is due.
+    // Keep action buttons separate, but avoid showing a second competing status line.
+    final showNextAction = next != null && status != 'pending';
+    final statusLabel = status == 'pending' && next != null ? next.$1 : _status(status);
     final payFulfill = _paymentFulfillmentLabel(row);
     final pickupSnapshot = row['pickup_address_snapshot'];
     final theme = Theme.of(context);
@@ -1246,7 +1250,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (next != null) ...[
+              if (showNextAction) ...[
                 Row(
                   children: [
                     Icon(
@@ -1361,7 +1365,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                 spacing: 6,
                 runSpacing: 4,
                 children: [
-                  chip(_status(status), statusColor),
+                  chip(statusLabel, statusColor),
                   if (row['buyer_protection_selected'] == true)
                     chip(strings.buyerProtectionBadge, theme.colorScheme.tertiary),
                 ],
