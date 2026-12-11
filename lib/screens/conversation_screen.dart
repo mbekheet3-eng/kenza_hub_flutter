@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -22,6 +23,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _sending = false;
   late Stream<List<Map<String, dynamic>>> _messages;
   late Future<Map<String, dynamic>?> _otherMember;
+  String? _otherMemberId;
+  String? _productId;
+  bool _blockedByMe = false;
+  final Map<String, Future<String>> _imageUrls = {};
+
+  String _t(String ar, String en, String fr) =>
+      switch (Localizations.localeOf(context).languageCode) {
+        'ar' => ar,
+        'fr' => fr,
+        _ => en,
+      };
 
   @override
   void initState() {
@@ -43,7 +55,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
     final conversation = await client
         .from('conversations')
-        .select('buyer_id,seller_id')
+        .select('buyer_id,seller_id,product_id')
         .eq('id', widget.conversationId)
         .maybeSingle();
     if (conversation == null) return null;
@@ -51,6 +63,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final otherMemberId = conversation['buyer_id'] == myId
         ? conversation['seller_id'] as String
         : conversation['buyer_id'] as String;
+    _otherMemberId = otherMemberId;
+    _productId = conversation['product_id'] as String?;
+    final blocked = await _service.hasBlocked(otherMemberId);
+    if (mounted && blocked != _blockedByMe) {
+      setState(() => _blockedByMe = blocked);
+    }
     return client
         .from('member_public_profiles')
         .select('first_name,avatar_url')
@@ -79,6 +97,133 @@ class _ConversationScreenState extends State<ConversationScreen> {
       }
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _sendImage() async {
+    if (_sending) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 1800,
+      maxHeight: 2200,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last
+          : 'jpg';
+      await _service.sendImageMessage(
+        widget.conversationId,
+        bytes: bytes,
+        fileExtension: extension,
+        caption: _messageController.text,
+      );
+      _messageController.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_t(
+            'إرسال الصور مش متاح لسه أو فشل، جرّب تاني',
+            'Image sending is not available yet or failed, try again',
+            "L'envoi d'images n'est pas encore disponible ou a échoué",
+          )),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _blockOther() async {
+    final otherId = _otherMemberId;
+    if (otherId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('حظر المستخدم؟', 'Block this user?',
+            'Bloquer cet utilisateur ?')),
+        content: Text(_t(
+          'مش هتقدروا تبعتوا رسائل لبعض بعد الحظر.',
+          'You will no longer be able to message each other.',
+          'Vous ne pourrez plus vous envoyer de messages.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_t('رجوع', 'Back', 'Retour')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_t('حظر', 'Block', 'Bloquer')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _service.blockUser(otherId);
+      if (!mounted) return;
+      setState(() => _blockedByMe = true);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t('تم الحظر', 'User blocked', 'Utilisateur bloqué')),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t(
+          'الحظر مش متاح لسه، جرّب تاني بعدين',
+          'Blocking is not available yet, try again later',
+          "Le blocage n'est pas encore disponible",
+        )),
+      ));
+    }
+  }
+
+  Future<void> _reportOther() async {
+    final productId = _productId;
+    if (productId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('إبلاغ عن المستخدم؟', 'Report this user?',
+            'Signaler cet utilisateur ?')),
+        content: Text(_t(
+          'هيوصل بلاغك لفريق كنزا للمراجعة.',
+          'Your report will go to the Kenza team for review.',
+          "Votre signalement sera examiné par l'équipe Kenza.",
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_t('رجوع', 'Back', 'Retour')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_t('إبلاغ', 'Report', 'Signaler')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _service.reportConversationProduct(productId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t('وصل بلاغك، شكرًا', 'Report sent, thank you',
+            'Signalement envoyé, merci')),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t(
+          'البلاغ ما اتبعتش، يمكن فيه بلاغ مفتوح من قبل',
+          'Report not sent; you may already have an open report',
+          "Signalement non envoyé; un signalement est peut-être déjà ouvert",
+        )),
+      ));
     }
   }
 
@@ -127,6 +272,57 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  Widget _bubbleContent(
+      BuildContext context, Map<String, dynamic> row, bool mine) {
+    final body = (row['body'] as String? ?? '').trim();
+    final imagePath = row['image_storage_path'] as String?;
+    final textStyle = TextStyle(
+      color: mine
+          ? Theme.of(context).colorScheme.onPrimaryContainer
+          : Colors.black87,
+    );
+    if (imagePath == null || imagePath.isEmpty) {
+      return Text(body, style: textStyle);
+    }
+    final urlFuture = _imageUrls.putIfAbsent(
+        imagePath, () => _service.signedMessageImageUrl(imagePath));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: FutureBuilder<String>(
+            future: urlFuture,
+            builder: (context, snapshot) {
+              if (snapshot.hasData) {
+                return Image.network(
+                  snapshot.data!,
+                  width: 220,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(
+                    width: 220,
+                    height: 140,
+                    child: Icon(Icons.broken_image_outlined),
+                  ),
+                );
+              }
+              return const SizedBox(
+                width: 220,
+                height: 140,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            },
+          ),
+        ),
+        if (body.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(body, style: textStyle),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final myId = Supabase.instance.client.auth.currentUser?.id;
@@ -154,6 +350,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
             );
           },
         ),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'block') _blockOther();
+              if (value == 'report') _reportOther();
+            },
+            itemBuilder: (_) => [
+              if (!_blockedByMe)
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text(_t('حظر المستخدم', 'Block user', 'Bloquer')),
+                ),
+              PopupMenuItem(
+                value: 'report',
+                child: Text(_t('إبلاغ', 'Report', 'Signaler')),
+              ),
+            ],
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -210,16 +425,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 : Colors.grey.shade200,
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: Text(
-                            row['body'] as String,
-                            style: TextStyle(
-                              color: mine
-                                  ? Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer
-                                  : Colors.black87,
-                            ),
-                          ),
+                          child: _bubbleContent(context, row, mine),
                         ),
                       ),
                     );
@@ -234,6 +440,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Row(
                 children: [
+                  IconButton(
+                    onPressed: _sending || _blockedByMe ? null : _sendImage,
+                    icon: const Icon(Icons.image_outlined),
+                    tooltip: _t('إرسال صورة', 'Send image', 'Envoyer une image'),
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _messageController,
@@ -248,7 +459,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    onPressed: _sending ? null : _send,
+                    onPressed: _sending || _blockedByMe ? null : _send,
                     icon: _sending
                         ? const SizedBox(
                             width: 18,

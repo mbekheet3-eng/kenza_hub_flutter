@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_locale.dart';
@@ -474,6 +476,103 @@ class MarketplaceTransactionService {
       'conversation_id': conversationId,
       'sender_id': await _requireUserId(),
       'body': text,
+    });
+  }
+
+  static const String messageImagesBucket = 'message-images';
+
+  /// Upload an image to the private message-images bucket and send it as
+  /// a message, with [caption] as the optional text. Throws if the
+  /// backend migration (image column + bucket) is not applied yet, so
+  /// the caller can tell the user it is not available instead of
+  /// silently dropping the image. A failed insert removes the upload.
+  Future<void> sendImageMessage(
+    String conversationId, {
+    required Uint8List bytes,
+    required String fileExtension,
+    String caption = '',
+  }) async {
+    final userId = await _requireUserId();
+    final extension = switch (fileExtension.toLowerCase()) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpg',
+    };
+    final contentType = switch (extension) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path =
+        '$conversationId/$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    await _client.storage.from(messageImagesBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+    try {
+      await _client.from('messages').insert({
+        'conversation_id': conversationId,
+        'sender_id': userId,
+        'body': caption.trim(),
+        'image_storage_path': path,
+      });
+    } catch (_) {
+      try {
+        await _client.storage.from(messageImagesBucket).remove([path]);
+      } catch (_) {
+        // Best effort cleanup; the send failure is what matters.
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> signedMessageImageUrl(String storagePath) {
+    return _client.storage
+        .from(messageImagesBucket)
+        .createSignedUrl(storagePath, 3600);
+  }
+
+  /// Block another member. A database trigger then stops new messages
+  /// between the pair in either direction. Throws if the user_blocks
+  /// table is not applied yet (PROD before approval).
+  Future<void> blockUser(String blockedUserId) async {
+    final userId = await _requireUserId();
+    await _client.from('user_blocks').upsert(
+      {'blocker_id': userId, 'blocked_id': blockedUserId},
+      onConflict: 'blocker_id,blocked_id',
+      ignoreDuplicates: true,
+    );
+  }
+
+  Future<bool> hasBlocked(String otherUserId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final row = await _client
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', userId)
+          .eq('blocked_id', otherUserId)
+          .maybeSingle();
+      return row != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Report the other party through the existing reports RPC, keyed by
+  /// the conversation's product so admins see the listing context.
+  Future<void> reportConversationProduct(
+    String productId, {
+    String reason = 'harassment',
+    String? details,
+  }) async {
+    await _requireUserId();
+    await _client.rpc('submit_user_report', params: {
+      'p_product_id': productId,
+      'p_reason': reason,
+      'p_details': details,
     });
   }
 }
