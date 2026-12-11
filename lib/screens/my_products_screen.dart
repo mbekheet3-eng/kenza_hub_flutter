@@ -501,7 +501,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                           decoration: BoxDecoration(
                             color: Theme.of(context)
                                 .colorScheme
-                                .errorContainer,
+                                .surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -513,8 +513,11 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                                   'Low-stock alert (${lowStock.length})',
                                   'Alerte stock faible (${lowStock.length})',
                                 ),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      Theme.of(context).colorScheme.error,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               for (final p in lowStock.take(5))
@@ -522,6 +525,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                                   '• ${p.title} — ${_t('المتبقي', 'left', 'restant')} ${p.availableQuantity}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.error,
+                                  ),
                                 ),
                             ],
                           ),
