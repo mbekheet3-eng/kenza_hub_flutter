@@ -302,10 +302,37 @@ class MarketplaceService {
     int offset = 0,
     double? latitude,
     double? longitude,
+  }) async =>
+      (await getPublishedProductsOrdered(
+        categoryId: categoryId,
+        query: query,
+        limit: limit,
+        offset: offset,
+        latitude: latitude,
+        longitude: longitude,
+      ))
+          .products;
+
+  /// Same feed as [getPublishedProducts], plus which ordering actually
+  /// applied. [sort] is 'nearest' (default), 'newest', 'price_low' or
+  /// 'price_high'. Nearest only applies to the plain feed (no category,
+  /// no query) with a known position; otherwise it falls back to
+  /// newest and [nearestApplied] is false, so the UI never claims a
+  /// nearest ordering that did not happen.
+  Future<({List<Product> products, bool nearestApplied})>
+      getPublishedProductsOrdered({
+    String? categoryId,
+    String? query,
+    int limit = 40,
+    int offset = 0,
+    double? latitude,
+    double? longitude,
+    String sort = 'nearest',
   }) async {
     // Nearest-first on the plain home feed when we know where the
     // member is. Coordinates stay server-side; only ordered ids return.
-    if (latitude != null &&
+    if (sort == 'nearest' &&
+        latitude != null &&
         longitude != null &&
         (categoryId == null || categoryId.isEmpty) &&
         (query == null || query.trim().isEmpty)) {
@@ -326,10 +353,13 @@ class MarketplaceService {
         if (ids.isNotEmpty) {
           final products = await getProductsByIds(ids);
           final byId = {for (final product in products) product.id: product};
-          return ids
-              .map((id) => byId[id])
-              .whereType<Product>()
-              .toList();
+          return (
+            products: ids
+                .map((id) => byId[id])
+                .whereType<Product>()
+                .toList(),
+            nearestApplied: true,
+          );
         }
       } catch (_) {
         // Fall through to the normal newest-first feed.
@@ -361,7 +391,9 @@ class MarketplaceService {
     }
 
     if (categoryScope != null) {
-      if (categoryScope.isEmpty) return [];
+      if (categoryScope.isEmpty) {
+        return (products: <Product>[], nearestApplied: false);
+      }
       request = request.inFilter('category_id', categoryScope.toList());
     }
 
@@ -373,11 +405,15 @@ class MarketplaceService {
 
     final safeLimit = limit.clamp(1, 100).toInt();
     final safeOffset = offset < 0 ? 0 : offset;
-    final rows = await request
-        .order('created_at', ascending: false)
+    final ordered = switch (sort) {
+      'price_low' => request.order('price', ascending: true),
+      'price_high' => request.order('price', ascending: false),
+      _ => request.order('created_at', ascending: false),
+    };
+    final rows = await ordered
         .order('id', ascending: true)
         .range(safeOffset, safeOffset + safeLimit - 1);
-    return _mapProducts(rows);
+    return (products: await _mapProducts(rows), nearestApplied: false);
   }
 
   /// Product ids ordered nearest-first for a known position. Only ids
