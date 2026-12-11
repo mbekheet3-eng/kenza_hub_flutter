@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _busy = false;
   bool _hidePassword = true;
+  String? _emailError;
 
   @override
   void dispose() {
@@ -69,11 +70,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final strings = AppStrings.of(context)!;
     final email = _email.text.trim();
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.emailFirst)),
-      );
+      setState(() => _emailError = strings.emailFirst);
       return;
     }
+    if (_emailError != null) setState(() => _emailError = null);
 
     setState(() => _busy = true);
     try {
@@ -118,8 +118,12 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
+              onChanged: (_) {
+                if (_emailError != null) setState(() => _emailError = null);
+              },
               decoration: InputDecoration(
                 labelText: strings.email,
+                errorText: _emailError,
                 prefixIcon: const Icon(Icons.email_outlined),
               ),
             ),
