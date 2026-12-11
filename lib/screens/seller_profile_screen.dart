@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
@@ -27,11 +28,28 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   int _soldCount = 0;
   bool _loading = true;
   bool _savingLocation = false;
+  bool _following = false;
   String? _error;
   bool get _isOwnProfile => Supabase.instance.client.auth.currentUser?.id == widget.sellerId;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _loadFollow(); }
+
+  Future<void> _loadFollow() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _following =
+        (prefs.getStringList('followed_sellers') ?? []).contains(widget.sellerId));
+  }
+
+  Future<void> _toggleFollow() async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = prefs.getStringList('followed_sellers') ?? [];
+    if (_following) { list.remove(widget.sellerId); } else { list.add(widget.sellerId); }
+    await prefs.setStringList('followed_sellers', list);
+    if (!mounted) return;
+    setState(() => _following = !_following);
+  }
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
@@ -329,6 +347,40 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 5), Text(strings.sellerOnKenza),
                             const SizedBox(height: 5), Text('$_productCount ${strings.productsCount}'),
+                            Builder(builder: (context) {
+                              final summary = _details?['summary'] as Map<String, dynamic>?;
+                              final average = (summary?['average_rating'] as num?)?.toDouble();
+                              final count = (summary?['review_count'] as num?)?.toInt() ?? 0;
+                              final lastActive = DateTime.tryParse((_profile?['last_active_at'] as Object?)?.toString() ?? '');
+                              final lang = Localizations.localeOf(context).languageCode;
+                              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                const SizedBox(height: 5),
+                                Row(children: [
+                                  const Icon(Icons.star, color: Colors.amber, size: 18),
+                                  const SizedBox(width: 4),
+                                  Text(average == null ? strings.sellerNoReviews : '${average.toStringAsFixed(1)} ($count)'),
+                                ]),
+                                if (lastActive != null) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    DateTime.now().difference(lastActive.toLocal()).inHours < 24
+                                        ? strings.sellerActiveToday
+                                        : '${strings.sellerLastActiveLabel} ${formatRelativeTime(lastActive, strings)}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                                if (!_isOwnProfile) ...[
+                                  const SizedBox(height: 8),
+                                  OutlinedButton.icon(
+                                    onPressed: _toggleFollow,
+                                    icon: Icon(_following ? Icons.check : Icons.person_add_outlined, size: 18),
+                                    label: Text(_following
+                                        ? (lang == 'ar' ? 'بتابعه' : lang == 'fr' ? 'Suivi' : 'Following')
+                                        : (lang == 'ar' ? 'متابعة' : lang == 'fr' ? 'Suivre' : 'Follow')),
+                                  ),
+                                ],
+                              ]);
+                            }),
                           ])),
                         ]),
                       ),
