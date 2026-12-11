@@ -1218,7 +1218,12 @@ class MarketplaceService {
     }
   }
 
-  Future<void> deleteProduct(String productId) async {
+  /// Deletes a product, or archives it when history rows (orders, bundle
+  /// items, offers, conversations) reference it and block a hard delete.
+  /// Returns true when archived. Storage images are removed only after
+  /// the database step succeeds, so a failed delete never leaves a
+  /// published product without images.
+  Future<bool> deleteProduct(String productId) async {
     final strings = await _localizedStrings();
     final user = _client.auth.currentUser;
     if (user == null) throw Exception(strings.loginRequired);
@@ -1238,19 +1243,73 @@ class MarketplaceService {
         .from('product_images')
         .select('storage_path')
         .eq('product_id', productId);
+    final paths = <String>{
+      for (final row in rows) ...[
+        row['storage_path'] as String,
+        thumbnailPathFor(row['storage_path'] as String),
+      ],
+    }.toList();
 
-    final paths = rows.map((row) => row['storage_path'] as String).toList();
-    if (paths.isNotEmpty) {
-      await _client.storage.from(bucket).remove(paths);
+    Future<void> removeImages() async {
+      if (paths.isEmpty) return;
+      try {
+        await _client.storage.from(bucket).remove(paths);
+      } catch (_) {
+        // Best effort: orphaned files are harmless, a published
+        // imageless product is not.
+      }
     }
 
-    final deleted = await _client
-        .from('products')
-        .delete()
-        .eq('id', productId)
-        .eq('owner_id', user.id)
-        .select('id');
+    Future<bool> archive() async {
+      final updated = await _client
+          .from('products')
+          .update({'status': 'archived'})
+          .eq('id', productId)
+          .eq('owner_id', user.id)
+          .select('id');
+      if (updated.isEmpty) throw Exception(strings.productDeleteFailed);
+      await removeImages();
+      return true;
+    }
 
-    if (deleted.isEmpty) throw Exception(strings.productDeleteFailed);
+    var hasHistory = false;
+    for (final table in const [
+      'product_orders',
+      'bundle_order_items',
+      'product_offers',
+      'conversations',
+    ]) {
+      try {
+        final refs = await _client
+            .from(table)
+            .select('id')
+            .eq('product_id', productId)
+            .limit(1);
+        if (refs.isNotEmpty) {
+          hasHistory = true;
+          break;
+        }
+      } catch (_) {
+        // Unreadable table: fall through to the delete attempt below,
+        // which archives on FK failure instead.
+      }
+    }
+    if (hasHistory) return archive();
+
+    try {
+      final deleted = await _client
+          .from('products')
+          .delete()
+          .eq('id', productId)
+          .eq('owner_id', user.id)
+          .select('id');
+      if (deleted.isEmpty) throw Exception(strings.productDeleteFailed);
+    } on Exception catch (error) {
+      if (error.toString().contains(strings.productDeleteFailed)) rethrow;
+      // FK restrict from a history row we could not see: archive.
+      return archive();
+    }
+    await removeImages();
+    return false;
   }
 }
