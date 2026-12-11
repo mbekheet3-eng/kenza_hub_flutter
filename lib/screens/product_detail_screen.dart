@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/kenza_asset_icon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
@@ -592,6 +593,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final offersToday = prefs.getString('offers_date') == today
+        ? (prefs.getInt('offers_count') ?? 0)
+        : 0;
+    const dailyOfferLimit = 25;
+    if (!mounted) return;
+    if (offersToday >= dailyOfferLimit) {
+      final lang = Localizations.localeOf(context).languageCode;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(lang == 'ar'
+            ? 'وصلت لحد العروض اليومي، جرّب بكرة'
+            : lang == 'fr'
+                ? 'Limite quotidienne d\'offres atteinte'
+                : 'Daily offer limit reached, try tomorrow'),
+      ));
+      return;
+    }
     final priceController = TextEditingController();
     final noteController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -623,6 +642,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final discount in [0.15, 0.30])
+                    ActionChip(
+                      label: Text(
+                          '${(product.price * (1 - discount)).toStringAsFixed(0)} (-${(discount * 100).toInt()}%)'),
+                      onPressed: () => priceController.text =
+                          (product.price * (1 - discount)).toStringAsFixed(0),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  switch (Localizations.localeOf(ctx).languageCode) {
+                    'ar' => 'باقي لك ${dailyOfferLimit - offersToday} عرض النهاردة',
+                    'fr' => 'Il vous reste ${dailyOfferLimit - offersToday} offres aujourd\'hui',
+                    _ => 'You have ${dailyOfferLimit - offersToday} offers left today',
+                  },
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(height: 8),
               TextFormField(
                 controller: priceController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -671,6 +715,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             deliveryLongitude: (delivery['longitude'] as num).toDouble(),
             message: noteController.text,
           );
+          await prefs.setString('offers_date', today);
+          await prefs.setInt('offers_count', offersToday + 1);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(_l10n.offerSent)),
