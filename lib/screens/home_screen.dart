@@ -40,6 +40,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _loadGeneration = 0;
   String? _error;
   String? _loadMoreError;
+  // 'nearest' (default) | 'newest' | 'price_low' | 'price_high'
+  String _sort = 'nearest';
+  bool _nearestApplied = false;
+  Position? _position;
 
   @override
   void initState() {
@@ -57,9 +61,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<Position?> _knownPosition() async {
+  Future<Position?> _knownPosition({bool requestIfNeeded = false}) async {
     try {
-      final permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+      if (requestIfNeeded && permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
       if (permission != LocationPermission.always &&
           permission != LocationPermission.whileInUse) {
         return null;
@@ -88,15 +95,20 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     try {
       final categories = await _service.getCategories();
-      final position = await _knownPosition();
-      final products = await _service.getPublishedProducts(
+      final position = _sort == 'nearest'
+          ? await _knownPosition()
+          : _position;
+      _position = position ?? _position;
+      final feed = await _service.getPublishedProductsOrdered(
         categoryId: _categoryId,
         query: _search.text,
         limit: _pageSize,
         offset: 0,
-        latitude: position?.latitude,
-        longitude: position?.longitude,
+        latitude: _position?.latitude,
+        longitude: _position?.longitude,
+        sort: _sort,
       );
+      final products = feed.products;
       var favoriteIds = <String>{};
       if (Supabase.instance.client.auth.currentUser != null) {
         try {
@@ -108,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _categories = categories;
+        _nearestApplied = feed.nearestApplied;
         _products = products;
         _favoriteIds = favoriteIds;
         _nextOffset = products.length;
@@ -146,22 +159,30 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       List<Product> products;
       try {
-        products = await _service.getPublishedProducts(
+        products = (await _service.getPublishedProductsOrdered(
           categoryId: _categoryId,
           query: _search.text,
           limit: _pageSize,
           offset: _nextOffset,
-        );
+          latitude: _position?.latitude,
+          longitude: _position?.longitude,
+          sort: _sort,
+        ))
+            .products;
       } catch (_) {
         // One quiet retry: a transient network drop should not stop
         // the feed with an error the user has to tap away.
         await Future<void>.delayed(const Duration(seconds: 2));
-        products = await _service.getPublishedProducts(
+        products = (await _service.getPublishedProductsOrdered(
           categoryId: _categoryId,
           query: _search.text,
           limit: _pageSize,
           offset: _nextOffset,
-        );
+          latitude: _position?.latitude,
+          longitude: _position?.longitude,
+          sort: _sort,
+        ))
+            .products;
       }
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -306,6 +327,32 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
   }
+
+  Future<void> _selectSort(String sort) async {
+    if (sort == _sort) return;
+    setState(() => _sort = sort);
+    if (sort == 'nearest' && _position == null) {
+      // Explicit choice: this is the moment to ask for location.
+      _position = await _knownPosition(requestIfNeeded: true);
+      if (!mounted) return;
+    }
+    _load();
+  }
+
+  String _sortLabel(String sort, String lang) => switch ((sort, lang)) {
+        ('nearest', 'ar') => 'الأقرب ليّا',
+        ('nearest', 'fr') => 'Près de moi',
+        ('nearest', _) => 'Nearest',
+        ('newest', 'ar') => 'الأحدث',
+        ('newest', 'fr') => 'Plus récents',
+        ('newest', _) => 'Newest',
+        ('price_low', 'ar') => 'السعر: من الأقل',
+        ('price_low', 'fr') => 'Prix croissant',
+        ('price_low', _) => 'Price: low to high',
+        ('price_high', 'ar') => 'السعر: من الأعلى',
+        ('price_high', 'fr') => 'Prix décroissant',
+        _ => 'Price: high to low',
+      };
 
   /// One thin text tab: red text with a thin red underline when active,
   /// grey text otherwise. No pills, no backgrounds.
@@ -484,6 +531,94 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
               },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: Row(
+                children: [
+                  PopupMenuButton<String>(
+                    initialValue: _sort,
+                    onSelected: _selectSort,
+                    itemBuilder: (context) => [
+                      for (final sort in const [
+                        'nearest',
+                        'newest',
+                        'price_low',
+                        'price_high',
+                      ])
+                        PopupMenuItem(
+                          value: sort,
+                          child: Row(
+                            children: [
+                              Icon(
+                                sort == _sort
+                                    ? Icons.check
+                                    : Icons.remove,
+                                size: 18,
+                                color: sort == _sort
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.transparent,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(_sortLabel(sort, languageCode)),
+                            ],
+                          ),
+                        ),
+                    ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.swap_vert, size: 18),
+                        const SizedBox(width: 4),
+                        Text(
+                          _sortLabel(_sort, languageCode),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Icon(Icons.arrow_drop_down, size: 18),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  // Honest ordering indicator: only claims nearest-first
+                  // when the server actually ordered that way.
+                  if (!_loading && _error == null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _nearestApplied
+                              ? Icons.near_me_outlined
+                              : Icons.schedule_outlined,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _nearestApplied
+                              ? (languageCode == 'ar'
+                                  ? 'مرتبة الأقرب ليك أولاً'
+                                  : languageCode == 'fr'
+                                      ? 'Triés par proximité'
+                                      : 'Sorted nearest first')
+                              : _sort == 'nearest'
+                                  ? (languageCode == 'ar'
+                                      ? 'مرتبة الأحدث أولاً'
+                                      : languageCode == 'fr'
+                                          ? 'Triés par nouveauté'
+                                          : 'Sorted newest first')
+                                  : _sortLabel(_sort, languageCode),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.secondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
             Expanded(
               child: RefreshIndicator(
