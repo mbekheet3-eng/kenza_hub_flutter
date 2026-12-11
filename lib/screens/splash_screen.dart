@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../config/app_colors.dart';
+import '../services/deep_link_service.dart';
 import 'auth_gate.dart';
 
 /// Animated splash: "Kenza" is written left to right in a freehand brush
@@ -47,6 +48,10 @@ class _KenzaSplashScreenState extends State<KenzaSplashScreen>
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
+    );
+    // Open any product deep link that arrived during the splash.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => DeepLinkService.markAppReady(),
     );
   }
 
