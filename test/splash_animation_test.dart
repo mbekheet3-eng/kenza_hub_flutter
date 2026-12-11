@@ -3,50 +3,50 @@ import 'package:kenza_hub_marketplace/screens/splash_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('splash animation assembles straight K with ENZA',
-      (tester) async {
+  testWidgets('splash writes Kenza in brush script, no image or text letters', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: KenzaSplashAnimation(
-              progress: AlwaysStoppedAnimation<double>(1),
-            ),
+          body: KenzaSplashAnimation(
+            progress: AlwaysStoppedAnimation<double>(1),
           ),
         ),
       ),
     );
     await tester.pump();
 
-    // The K is a straight upright letter, followed by E, N, Z, A.
+    // The word is drawn in code: no image asset, no text letters.
     expect(find.byType(Image), findsNothing);
-    expect(KenzaSplashScreen.animationDuration,
-        const Duration(milliseconds: 4000));
-    for (final letter in ['K', 'E', 'N', 'Z', 'A']) {
-      expect(find.text(letter), findsOneWidget);
+    for (final letter in ['K', 'E', 'N', 'Z', 'A', 'Kenza']) {
+      expect(find.text(letter), findsNothing);
     }
+    // Word painter plus the loading arc once writing is done.
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(
+      KenzaSplashScreen.animationDuration,
+      const Duration(milliseconds: 4000),
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('splash animation starts before letters settle',
-      (tester) async {
+  testWidgets('splash starts blank and shows no loading arc yet', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: KenzaSplashAnimation(
-              progress: AlwaysStoppedAnimation<double>(0),
-            ),
+          body: KenzaSplashAnimation(
+            progress: AlwaysStoppedAnimation<double>(0),
           ),
         ),
       ),
     );
     await tester.pump();
 
-    final opacities = tester
-        .widgetList<Opacity>(find.byType(Opacity))
-        .map((widget) => widget.opacity);
-    expect(opacities.every((opacity) => opacity == 0), isTrue);
+    // Only the word painter is present; the arc appears near the end.
+    expect(find.byType(CustomPaint), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
