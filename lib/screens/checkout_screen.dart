@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/product.dart';
 import '../config/feature_flags.dart';
 import '../services/marketplace_transaction_service.dart';
+import '../services/platform_settings_service.dart';
 import '../utils/order_totals.dart';
 import '../utils/price_format.dart';
 import 'delivery_address_screen.dart';
@@ -57,6 +58,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _protection = false;
   bool _submitting = false;
 
+  // Server money settings (shipping fee + protection %); starts at
+  // the 70 EGP / 8% fallback and updates when the server row loads.
+  PlatformSettings _settings = PlatformSettingsService.current;
+
+  @override
+  void initState() {
+    super.initState();
+    PlatformSettingsService().load().then((settings) {
+      if (mounted) setState(() => _settings = settings);
+    });
+  }
+
+  String get _protectionPercentLabel {
+    final percent = _settings.protectionPercent;
+    final text = percent == percent.roundToDouble()
+        ? percent.toInt().toString()
+        : percent.toString();
+    if (!_ar) return text;
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return text.replaceAllMapped(
+      RegExp(r'[0-9]'),
+      (match) => arabicDigits[int.parse(match.group(0)!)],
+    );
+  }
+
   bool get _ar => Localizations.localeOf(context).languageCode == 'ar';
   bool get _fr => Localizations.localeOf(context).languageCode == 'fr';
   String _t(String ar, String en, [String? fr]) =>
@@ -76,9 +102,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             FeatureFlags.buyerProtectionEnabled &&
             FeatureFlags.buyerFeeEnabled &&
             _protection,
-        protectionPercent: FeatureFlags.buyerFeePercent,
-        pilotShippingFee:
-            FeatureFlags.shippingFeeEgpPerShipment.toDouble(),
+        protectionPercent: _settings.protectionPercent,
+        pilotShippingFee: _settings.shippingFeeEgp,
       );
   double get _shipping => _totals.shipping;
   double get _protectionFee => _totals.protectionFee;
@@ -430,7 +455,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 value: _protection,
                 onChanged: (value) => setState(() => _protection = value ?? false),
                 controlAffinity: ListTileControlAffinity.leading,
-                title: Text(_t('حماية المشتري الاختيارية – ٨٪', 'Optional buyer protection – 8%', 'Protection acheteur facultative – 8 %')),
+                title: Text(_t('حماية المشتري الاختيارية – $_protectionPercentLabel٪', 'Optional buyer protection – $_protectionPercentLabel%', 'Protection acheteur facultative – $_protectionPercentLabel %')),
                 subtitle: Text(_t('تُحجز مستحقات البائع، وتقدر تقدم اعتراض خلال ٤٨ ساعة بعد تأكيد الاستلام.', 'Seller proceeds stay on hold; you can report a mismatch within 48 hours after confirming receipt.', 'Les fonds restent bloqués; vous pouvez signaler un problème dans les 48 heures après réception.')),
               ),
             ],
@@ -448,7 +473,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               style: Theme.of(context).textTheme.titleMedium),
           _priceLine(_t('سعر المنتجات (نهائي)', 'Product price (final)', 'Prix des produits (final)'), _itemsTotal),
           if (_protectionFee > 0)
-            _priceLine(_t('حماية المشتري (٨٪)', 'Buyer protection (8%)', 'Protection (8 %)'), _protectionFee),
+            _priceLine(_t('حماية المشتري ($_protectionPercentLabel٪)', 'Buyer protection ($_protectionPercentLabel%)', 'Protection ($_protectionPercentLabel %)'), _protectionFee),
           if (_shipping > 0)
             _priceLine(_t('الشحن (يُحسب حسب المسافة)', 'Shipping (by distance)', 'Livraison (selon la distance)'), _shipping),
           const Divider(height: 18),

@@ -33,9 +33,17 @@ Deno.serve(async (req: Request) => {
     const orderId = typeof body?.order_id === "string" ? body.order_id : "";
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({error_code:"invalid_order_id"},400);
     const admin = createClient(url, service, {auth:{persistSession:false,autoRefreshToken:false}});
-    const {data:order,error:orderError} = await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,shipping_fee_cents,payment_due_at")
+    // protection_fee_percent is the order's snapshot of the settings
+    // percent; retry without it on a pre-migration database (legacy
+    // orders then fall back to 8 below).
+    let {data:order,error:orderError} = await admin.from("product_orders")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,protection_fee_percent,shipping_fee_cents,payment_due_at")
       .eq("id",orderId).maybeSingle();
+    if (orderError) {
+      ({data:order,error:orderError} = await admin.from("product_orders")
+        .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,shipping_fee_cents,payment_due_at")
+        .eq("id",orderId).maybeSingle());
+    }
     if (orderError || !order) return json({error_code:"order_not_found"},404);
     if (order.buyer_id !== auth.user.id) return json({error_code:"not_order_buyer"},403);
     if (order.status !== "accepted" || order.payment_status !== "unpaid") return json({error_code:"order_not_payable"},409);
@@ -56,7 +64,7 @@ Deno.serve(async (req: Request) => {
     if (existing) return json({error_code:"payment_attempt_already_active",payment_id:existing.id},409);
     const {error:insertError} = await admin.from("payments").insert({
       id:paymentId, order_id:orderId, provider:"paymob", merchant_order_id:paymentId,
-      product_price_cents:price, fee_percent:protectionSelected ? 8 : 0, fee_cents:fee,
+      product_price_cents:price, fee_percent:protectionSelected ? (Number.isSafeInteger(order.protection_fee_percent) && order.protection_fee_percent >= 0 ? order.protection_fee_percent : 8) : 0, fee_cents:fee,
       delivery_fee_cents:shipping, amount_cents:total, currency:"EGP",
       payment_method:"card", buyer_protection_selected:protectionSelected,
       status:"pending", creation_state:"not_attempted"
