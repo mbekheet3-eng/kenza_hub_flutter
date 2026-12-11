@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/kenza_asset_icon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
@@ -23,6 +22,7 @@ import '../services/marketplace_transaction_service.dart';
 import 'login_screen.dart';
 import 'cart_screen.dart';
 import '../services/cart_service.dart';
+import '../services/buyer_state_service.dart';
 import 'checkout_screen.dart';
 import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
@@ -613,12 +613,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    final offersToday = prefs.getString('offers_date') == today
-        ? (prefs.getInt('offers_count') ?? 0)
-        : 0;
-    const dailyOfferLimit = 25;
+    final buyerState = BuyerStateService();
+    final offersToday = await buyerState.offersCreatedToday();
+    const dailyOfferLimit = BuyerStateService.dailyOfferLimit;
     if (!mounted) return;
     if (offersToday >= dailyOfferLimit) {
       final lang = Localizations.localeOf(context).languageCode;
@@ -735,8 +732,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             deliveryLongitude: (delivery['longitude'] as num).toDouble(),
             message: noteController.text,
           );
-          await prefs.setString('offers_date', today);
-          await prefs.setInt('offers_count', offersToday + 1);
+          await buyerState.recordOfferCreatedLocally(offersToday);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(_l10n.offerSent)),

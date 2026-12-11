@@ -349,7 +349,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _paymentMethod = FeatureFlags.paymentsEnabled ? 'card' : 'cash_on_delivery';
               _protection = false;
             }) : null,
-            title: Text(_t('شحن كنزة', 'Kenza shipping', 'Livraison Kenza')),
+            title: Text(_t('شحن كنزا', 'Kenza shipping', 'Livraison Kenza')),
             subtitle: Text(_t('الشحن يُحسب حسب المسافة', 'Shipping is calculated by distance', 'Livraison calculée selon la distance')),
           ),
           RadioListTile<String>(
@@ -365,7 +365,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _paymentMethod = 'offline';
                   }),
             title: Text(_t('استلام شخصي من البائع', 'Personal pickup', 'Retrait chez le vendeur')),
-            subtitle: Text(_t('اتفاق مباشر بدون شحن أو حماية من كنزة', 'Direct arrangement without Kenza shipping or protection', 'Accord direct sans livraison ni protection Kenza')),
+            subtitle: Text(_t('اتفاق مباشر بدون شحن أو حماية من كنزا', 'Direct arrangement without Kenza shipping or protection', 'Accord direct sans livraison ni protection Kenza')),
           ),
           const Divider(height: 24),
           if (_fulfillment == 'kenza_shipping') ...[
@@ -413,7 +413,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ? (value) => setState(() => _paymentMethod = value!)
                   : null,
               title: Text(_t('دفع إلكتروني بعد قبول البائع', 'Online payment after seller acceptance', 'Paiement en ligne après acceptation du vendeur')),
-              subtitle: Text(_t('الدفع يتم في صفحة بوابة دفع مستضافة؛ بيانات البطاقة لا تمر على كنزة.', 'Payment opens the provider-hosted page; card details never pass through Kenza.', 'Le paiement se fait sur la page sécurisée du prestataire.')),
+              subtitle: Text(_t('الدفع يتم في صفحة بوابة دفع مستضافة؛ بيانات البطاقة لا تمر على كنزا.', 'Payment opens the provider-hosted page; card details never pass through Kenza.', 'Le paiement se fait sur la page sécurisée du prestataire.')),
             ),
             RadioListTile<String>(
               contentPadding: EdgeInsets.zero,
