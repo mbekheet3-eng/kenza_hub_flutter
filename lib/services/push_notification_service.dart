@@ -182,7 +182,7 @@ class PushNotificationService {
     final title = message.notification?.title?.trim();
     final body = message.notification?.body?.trim();
     final notificationTitle =
-        title == null || title.isEmpty ? 'كنزة هب' : title;
+        title == null || title.isEmpty ? 'كنزا هب' : title;
     final notificationBody =
         body == null || body.isEmpty ? 'لديك إشعار جديد' : body;
 
