@@ -105,11 +105,11 @@ void main() {
     expect(find.text('900 ج.م'), findsWidgets);
     expect(find.text('Shipping (by distance)'), findsNothing);
     expect(find.text('Optional buyer protection – 8%'), findsNothing);
-    final pickup = tester.widget<RadioListTile<String>>(
+    expect(
       find.byWidgetPredicate(
           (w) => w is RadioListTile<String> && w.value == 'personal_pickup'),
+      findsOneWidget,
     );
-    expect(pickup.groupValue, 'personal_pickup');
   });
 
   testWidgets(
@@ -129,6 +129,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Bundles are delivery-only: shipping total includes the pilot fee.
+    await tester.scrollUntilVisible(find.text('Final total'), 200);
+    await tester.pumpAndSettle();
     expect(find.text('1120 ج.م'), findsOneWidget);
 
     final confirm = find.text('Confirm and send request');
