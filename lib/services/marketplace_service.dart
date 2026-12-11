@@ -610,30 +610,27 @@ class MarketplaceService {
     }
 
     if (pathsToSign.isNotEmpty) {
-      final results = await _client.storage
-          .from(bucket)
-          .createSignedUrlsResult(pathsToSign, _signedImageUrlLifetimeSeconds);
-      final expiresAt = DateTime.now().add(
-        Duration(seconds: _signedImageUrlLifetimeSeconds) -
-            _signedImageUrlSafetyWindow,
-      );
+      try {
+        final results = await _client.storage
+            .from(bucket)
+            .createSignedUrlsResult(pathsToSign, _signedImageUrlLifetimeSeconds);
+        final expiresAt = DateTime.now().add(
+          Duration(seconds: _signedImageUrlLifetimeSeconds) -
+              _signedImageUrlSafetyWindow,
+        );
 
-      for (final result in results) {
-        if (result is SignedUrlSuccess) {
-          urlsByPath[result.path] = result.signedUrl;
-          _signedImageUrlCache['$userScope::${result.path}'] =
-              _CachedSignedImageUrl(result.signedUrl, expiresAt);
-        } else if (result is SignedUrlFailure) {
-          throw StateError(
-            'Unable to create a signed URL for product image: ${result.path}',
-          );
+        for (final result in results) {
+          if (result is SignedUrlSuccess) {
+            urlsByPath[result.path] = result.signedUrl;
+            _signedImageUrlCache['$userScope::${result.path}'] =
+                _CachedSignedImageUrl(result.signedUrl, expiresAt);
+          }
+          // A missing or inaccessible image is isolated to that path.
+          // Callers can fall back to the original or omit the broken image.
         }
-      }
-
-      for (final path in pathsToSign) {
-        if (!urlsByPath.containsKey(path)) {
-          throw StateError('No signed URL returned for product image: $path');
-        }
+      } catch (_) {
+        // A batch signing failure must not take down the product feed.
+        // Successfully cached URLs remain available to the caller.
       }
     }
 
@@ -681,8 +678,9 @@ class MarketplaceService {
     List<Map<String, dynamic>> rows, {
     bool includeAllImages = false,
   }) async {
-    final pathsByProduct = <List<String>>[];
-    final allPaths = <String>[];
+    final candidatePathsByProduct = <List<String>>[];
+    final thumbnailPaths = <String>[];
+    final originalPaths = <String>[];
 
     for (final row in rows) {
       final imageRows = (row['product_images'] as List<dynamic>? ?? [])
@@ -696,37 +694,68 @@ class MarketplaceService {
       final visibleImageRows = includeAllImages || imageRows.isEmpty
           ? imageRows
           : imageRows.take(1).toList();
-      final paths = visibleImageRows
-          .map((image) => includeAllImages
-              ? image['storage_path'] as String
-              : thumbnailPathFor(image['storage_path'] as String))
+      final originals = visibleImageRows
+          .map((image) => image['storage_path'] as String)
           .toList();
-      pathsByProduct.add(paths);
-      allPaths.addAll(paths);
+      final candidates = includeAllImages
+          ? originals
+          : originals.map(thumbnailPathFor).toList();
+      candidatePathsByProduct.add(candidates);
+      originalPaths.addAll(originals);
+      if (!includeAllImages) thumbnailPaths.addAll(candidates);
     }
 
-    // Sign all uncached images in one Storage request for this product batch,
-    // instead of firing one request per product card.
-    final urlsByPath = await _getSignedImageUrls(allPaths);
+    // Resolve thumbnails first for cards, then sign only the originals whose
+    // thumbnails could not be resolved. A failed image never fails the feed.
+    final urlsByPath = await _getSignedImageUrls(
+      includeAllImages ? originalPaths : thumbnailPaths,
+    );
     if (!includeAllImages) {
-      final missing = allPaths.where((path) => !urlsByPath.containsKey(path)).toList();
-      if (missing.isNotEmpty) {
-        final originals = missing
-            .map((path) => path.replaceFirst('_thumb.jpg', '.jpg'))
-            .toList();
-        final originalUrls = await _getSignedImageUrls(originals);
-        for (var i = 0; i < missing.length; i++) {
-          final url = originalUrls[originals[i]];
-          if (url != null) urlsByPath[missing[i]] = url;
+      final missingOriginals = <String>[];
+      for (var i = 0; i < candidatePathsByProduct.length; i++) {
+        for (var j = 0; j < candidatePathsByProduct[i].length; j++) {
+          final thumbnail = candidatePathsByProduct[i][j];
+          if (!urlsByPath.containsKey(thumbnail)) {
+            final rowImages = (rows[i]['product_images'] as List<dynamic>? ?? [])
+                .cast<Map<String, dynamic>>()
+              ..sort((a, b) =>
+                  (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+            final visible = includeAllImages || rowImages.isEmpty
+                ? rowImages
+                : rowImages.take(1).toList();
+            if (j < visible.length) {
+              missingOriginals.add(visible[j]['storage_path'] as String);
+            }
+          }
         }
       }
+      final originalUrls = await _getSignedImageUrls(missingOriginals);
+      urlsByPath.addAll(originalUrls);
     }
+
     return List<Product>.generate(rows.length, (index) {
-      final paths = pathsByProduct[index];
+      final originalRows = (rows[index]['product_images'] as List<dynamic>? ?? [])
+          .cast<Map<String, dynamic>>()
+        ..sort(
+          (a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int),
+        );
+      final visibleRows = includeAllImages || originalRows.isEmpty
+          ? originalRows
+          : originalRows.take(1).toList();
+      final resolvedPaths = <String>[];
+      final resolvedUrls = <String>[];
+      for (final image in visibleRows) {
+        final original = image['storage_path'] as String;
+        final preferred = includeAllImages ? original : thumbnailPathFor(original);
+        final url = urlsByPath[preferred] ?? urlsByPath[original];
+        if (url == null) continue;
+        resolvedPaths.add(urlsByPath.containsKey(preferred) ? preferred : original);
+        resolvedUrls.add(url);
+      }
       return Product.fromMap(
         rows[index],
-        signedImageUrls: paths.map((path) => urlsByPath[path]!).toList(),
-        paths: paths,
+        signedImageUrls: resolvedUrls,
+        paths: resolvedPaths,
       );
     });
   }
