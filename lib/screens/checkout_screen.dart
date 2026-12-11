@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/product.dart';
@@ -270,7 +271,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
       );
       if (mounted) Navigator.of(context).pop(orderId);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      // Raw cause logged; buyer sees only the friendly checkout message.
+      debugPrint('Checkout submit failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_friendlyCheckoutError(error))),

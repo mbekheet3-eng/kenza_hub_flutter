@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../config/feature_flags.dart';
@@ -82,7 +83,9 @@ class _CartScreenState extends State<CartScreen> {
         await _cart.removeAll(available.map((i) => i['id'] as String));
       }
       if (mounted) _reload();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Cart checkout failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_l10n.cartLoadError)),

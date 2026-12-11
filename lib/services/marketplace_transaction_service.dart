@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_locale.dart';
@@ -36,6 +38,10 @@ class MarketplaceTransactionService {
       final code = e.details is Map
           ? (e.details as Map)['error_code']?.toString()
           : null;
+      // Raw gateway failure is logged for diagnosis; the buyer only ever
+      // sees the friendly routing message below.
+      debugPrint(
+          'Edge function $name failed: status=${e.status} code=$code details=${e.details}');
       if (e.status == 502 ||
           code == 'routing_temporarily_unavailable' ||
           code == 'routing_quota_exceeded') {
@@ -110,6 +116,8 @@ class MarketplaceTransactionService {
     final data = response.data;
     if (response.status < 200 || response.status >= 300 || data is! Map || data['success'] != true) {
       final code = data is Map ? data['error_code']?.toString() : null;
+      debugPrint(
+          'create-delivery-order rejected: status=${response.status} code=$code data=$data');
       if (code == 'outside_delivery_coverage') throw Exception(AppLocale.notifier.value.languageCode == 'ar'
           ? 'العنوان خارج نطاق توصيل كنزا حاليًا.' : 'This address is currently outside Kenza delivery coverage.');
       if (code == 'routing_temporarily_unavailable' || code == 'routing_quota_exceeded' || code == 'delivery_not_configured')
@@ -167,6 +175,8 @@ class MarketplaceTransactionService {
     if (response.status < 200 || response.status >= 300 ||
         data is! Map || data['success'] != true) {
       final code = data is Map ? data['error_code']?.toString() : null;
+      debugPrint(
+          'create-delivery-bundle-order rejected: status=${response.status} code=$code data=$data');
       final isArabic = AppLocale.notifier.value.languageCode == 'ar';
       if (code == 'outside_delivery_coverage') {
         throw Exception(isArabic
@@ -225,6 +235,8 @@ class MarketplaceTransactionService {
       }
       return result;
     } on PostgrestException catch (e) {
+      debugPrint(
+          'create_personal_pickup_product_order failed: code=${e.code} message=${e.message} details=${e.details}');
       final message = e.message;
       if (message.contains('out_of_stock') ||
           message.contains('Product unavailable') ||
@@ -247,6 +259,7 @@ class MarketplaceTransactionService {
       // Friendly Exceptions thrown above pass through unchanged;
       // anything else (network, auth, unexpected) becomes generic.
       if (e.toString().startsWith('Exception: ')) rethrow;
+      debugPrint('createPersonalPickupOrder unexpected failure: $e');
       throw Exception(isArabic
           ? 'تعذر إرسال طلب الاستلام الشخصي حاليًا. لم يتم إرسال الطلب، حاول مرة أخرى.'
           : 'The personal-pickup request could not be sent right now. No order was submitted; please try again.');
@@ -302,6 +315,8 @@ class MarketplaceTransactionService {
     if (response.status < 200 || response.status >= 300 ||
         data is! Map || data['success'] != true) {
       final code = data is Map ? data['error_code']?.toString() : null;
+      debugPrint(
+          'accept-delivery-offer rejected: status=${response.status} code=$code data=$data');
       if (code == 'offer_requires_delivery_address') {
         throw Exception(AppLocale.notifier.value.languageCode == 'ar'
             ? 'هذا العرض قديم ولا يحتوي على عنوان توصيل، فلا يمكن قبوله. يلزم إرسال عرض جديد بعنوان التوصيل.'
@@ -517,11 +532,13 @@ class MarketplaceTransactionService {
         'body': caption.trim(),
         'image_storage_path': path,
       });
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Message image insert failed, cleaning up upload: $error');
       try {
         await _client.storage.from(messageImagesBucket).remove([path]);
-      } catch (_) {
+      } catch (cleanupError) {
         // Best effort cleanup; the send failure is what matters.
+        debugPrint('Message image cleanup also failed: $cleanupError');
       }
       rethrow;
     }
@@ -556,7 +573,10 @@ class MarketplaceTransactionService {
           .eq('blocked_id', otherUserId)
           .maybeSingle();
       return row != null;
-    } catch (_) {
+    } catch (error) {
+      // Fallback stays false (do not block the UI on a lookup failure),
+      // but a broken user_blocks table must not fail silently.
+      debugPrint('hasBlocked lookup failed: $error');
       return false;
     }
   }
