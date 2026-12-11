@@ -26,12 +26,17 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _stores = [];
-  static const _types = ['wekala_markets', 'social_stores', 'kenza_stock', 'local_brands'];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    // The gateway screen (storeType == 'all') only shows the four store-type
+    // entry cards; stores load after the user picks a type.
+    if (widget.storeType == 'all') {
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -40,17 +45,17 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       _error = null;
     });
     try {
-      final stores = widget.storeType == 'all'
-          ? [
-              for (final type in _types)
-                ...(await _service.getActiveStoresByType(type))
-                    .map((store) => {...store, '_type': type}),
-            ]
-          : await _service.getActiveStoresByType(widget.storeType);
+      final stores = await _service.getActiveStoresByType(widget.storeType);
       if (!mounted) return;
       setState(() => _stores = stores);
     } catch (error) {
-      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
+      if (mounted)
+        setState(
+          () => _error = friendlyError(
+            error,
+            Localizations.localeOf(context).languageCode,
+          ),
+        );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -61,54 +66,172 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
     final strings = AppStrings.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? ListView(children: [
-                    const SizedBox(height: 100),
-                    Center(child: Text(strings.homeProductsLoadError)),
-                    const SizedBox(height: 8),
-                    Center(child: Text(_error!, textAlign: TextAlign.center)),
-                    Center(child: TextButton(onPressed: _load, child: Text(strings.retryAction))),
-                  ])
-                : _stores.isEmpty
-                    ? ListView(children: [
+      body: widget.storeType == 'all'
+          ? _gateway(context)
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? ListView(
+                      children: [
+                        const SizedBox(height: 100),
+                        Center(child: Text(strings.homeProductsLoadError)),
+                        const SizedBox(height: 8),
+                        Center(
+                          child: Text(_error!, textAlign: TextAlign.center),
+                        ),
+                        Center(
+                          child: TextButton(
+                            onPressed: _load,
+                            child: Text(strings.retryAction),
+                          ),
+                        ),
+                      ],
+                    )
+                  : _stores.isEmpty
+                  ? ListView(
+                      children: [
                         const SizedBox(height: 140),
                         Center(child: Text(strings.noPublishedProducts)),
-                      ])
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                        children: [
-                          for (final (type, label, icon) in [
-                            ('all', 'الكل', Icons.storefront_outlined),
-                            ('wekala_markets', 'سوق الوكالة', Icons.store_mall_directory_outlined),
-                            ('social_stores', 'متاجر أونلاين', Icons.language_outlined),
-                            ('local_brands', 'متاجر محلية', Icons.location_on_outlined),
-                            ('kenza_stock', 'متاجر استوك', Icons.inventory_2_outlined),
-                          ])
-                            if (widget.storeType == 'all' || widget.storeType == type) ...[
-                              Row(children: [
-                                Icon(icon, size: 22),
-                                const SizedBox(width: 8),
-                                Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                              ]),
-                              const SizedBox(height: 10),
-                              for (final store in (type == 'all' ? _stores : _stores.where((e) => e['_type'] == type))) ...[
-                                _storeCard(context, store, strings),
-                                const SizedBox(height: 14),
-                              ],
-                              if ((type == 'all' ? _stores : _stores.where((e) => e['_type'] == type)).isEmpty)
-                                Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(strings.noPublishedProducts)),
-                            ],
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      children: [
+                        for (final store in _stores) ...[
+                          _storeCard(context, store, strings),
+                          const SizedBox(height: 14),
                         ],
-                      ),
-      ),
+                      ],
+                    ),
+            ),
     );
   }
 
-  Widget _storeCard(BuildContext context, Map<String, dynamic> store, AppStrings strings) {
+  Widget _gateway(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode;
+    final entries = <(String, IconData, String, String)>[
+      (
+        'wekala_markets',
+        Icons.store_mall_directory_outlined,
+        lang == 'ar'
+            ? 'سوق الوكالة'
+            : lang == 'fr'
+            ? 'Souk Wekala'
+            : 'Wekala Market',
+        lang == 'ar'
+            ? 'متاجر سوق الوكالة'
+            : lang == 'fr'
+            ? 'Boutiques du souk Wekala'
+            : 'Wekala market stores',
+      ),
+      (
+        'social_stores',
+        Icons.language_outlined,
+        lang == 'ar'
+            ? 'متاجر أونلاين'
+            : lang == 'fr'
+            ? 'Boutiques en ligne'
+            : 'Online Stores',
+        lang == 'ar'
+            ? 'متاجر بتبيع أونلاين'
+            : lang == 'fr'
+            ? 'Boutiques qui vendent en ligne'
+            : 'Stores selling online',
+      ),
+      (
+        'local_brands',
+        Icons.location_on_outlined,
+        lang == 'ar'
+            ? 'متاجر محلية'
+            : lang == 'fr'
+            ? 'Boutiques locales'
+            : 'Local Stores',
+        lang == 'ar'
+            ? 'متاجر قريبة منك'
+            : lang == 'fr'
+            ? 'Boutiques près de chez vous'
+            : 'Stores near you',
+      ),
+      (
+        'kenza_stock',
+        Icons.inventory_2_outlined,
+        lang == 'ar'
+            ? 'متاجر استوك'
+            : lang == 'fr'
+            ? 'Boutiques stock'
+            : 'Stock Stores',
+        lang == 'ar'
+            ? 'متاجر الاستوك والتصفيات'
+            : lang == 'fr'
+            ? 'Stock et déstockage'
+            : 'Stock and clearance stores',
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        for (final (type, icon, label, subtitle) in entries) ...[
+          Card(
+            clipBehavior: Clip.antiAlias,
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      StoreDirectoryScreen(storeType: type, title: label),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 28,
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      child: Icon(icon, size: 30),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(subtitle),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_left),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
+  Widget _storeCard(
+    BuildContext context,
+    Map<String, dynamic> store,
+    AppStrings strings,
+  ) {
     final logo = store['logo_url'] as String?;
     final banner = store['banner_url'] as String?;
     final name = store['store_name'] as String? ?? '';
@@ -118,30 +241,93 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StorefrontScreen(store: store))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Stack(clipBehavior: Clip.none, children: [
-            if (banner != null && banner.isNotEmpty)
-              AspectRatio(aspectRatio: 3, child: Image.network(banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 90, color: Theme.of(context).colorScheme.surfaceContainerHighest)))
-            else
-              Container(height: 90, color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.storefront_outlined, size: 40)),
-            PositionedDirectional(
-              start: 16, bottom: -28,
-              child: CircleAvatar(radius: 30, backgroundColor: Theme.of(context).colorScheme.surface, child: CircleAvatar(radius: 27, backgroundImage: logo == null || logo.isEmpty ? null : NetworkImage(logo), child: logo == null || logo.isEmpty ? Text(name.isEmpty ? 'ك' : name.characters.first, style: const TextStyle(fontWeight: FontWeight.w800)) : null)),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => StorefrontScreen(store: store)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (banner != null && banner.isNotEmpty)
+                  AspectRatio(
+                    aspectRatio: 3,
+                    child: Image.network(
+                      banner,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        height: 90,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    height: 90,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: const Icon(Icons.storefront_outlined, size: 40),
+                  ),
+                PositionedDirectional(
+                  start: 16,
+                  bottom: -28,
+                  child: CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    child: CircleAvatar(
+                      radius: 27,
+                      backgroundImage: logo == null || logo.isEmpty
+                          ? null
+                          : NetworkImage(logo),
+                      child: logo == null || logo.isEmpty
+                          ? Text(
+                              name.isEmpty ? 'ك' : name.characters.first,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 36, 16, 16),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(desc?.isNotEmpty == true ? desc! : strings.sellerOnKenza, maxLines: 2, overflow: TextOverflow.ellipsis),
-              ])),
-              const Icon(Icons.chevron_left),
-            ]),
-          ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 36, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          desc?.isNotEmpty == true
+                              ? desc!
+                              : strings.sellerOnKenza,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_left),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -180,7 +366,13 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
       if (!mounted) return;
       setState(() => _products = products);
     } catch (error) {
-      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
+      if (mounted)
+        setState(
+          () => _error = friendlyError(
+            error,
+            Localizations.localeOf(context).languageCode,
+          ),
+        );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -207,9 +399,10 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                     AspectRatio(
                       aspectRatio: 3,
                       child: Image.network(
-                      banner,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox(height: 12),
+                        banner,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const SizedBox(height: 12),
                       ),
                     ),
                   Padding(
@@ -218,7 +411,9 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                       children: [
                         CircleAvatar(
                           radius: 34,
-                          backgroundImage: logo == null || logo.isEmpty ? null : NetworkImage(logo),
+                          backgroundImage: logo == null || logo.isEmpty
+                              ? null
+                              : NetworkImage(logo),
                           child: logo == null || logo.isEmpty
                               ? const Icon(Icons.storefront_outlined, size: 30)
                               : null,
@@ -230,7 +425,8 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                             children: [
                               Text(
                                 widget.store['store_name'] as String? ?? '',
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w800),
                               ),
                               if (description.isNotEmpty) ...[
                                 const SizedBox(height: 5),
@@ -258,7 +454,10 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(strings.homeProductsLoadError),
-                      TextButton(onPressed: _load, child: Text(strings.retryAction)),
+                      TextButton(
+                        onPressed: _load,
+                        child: Text(strings.retryAction),
+                      ),
                     ],
                   ),
                 ),
@@ -278,20 +477,18 @@ class _StorefrontScreenState extends State<StorefrontScreen> {
                     mainAxisSpacing: 12,
                     childAspectRatio: 0.50,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final product = _products[index];
-                      return ProductCard(
-                        product: product,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProductDetailScreen(productId: product.id),
-                          ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final product = _products[index];
+                    return ProductCard(
+                      product: product,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ProductDetailScreen(productId: product.id),
                         ),
-                      );
-                    },
-                    childCount: _products.length,
-                  ),
+                      ),
+                    );
+                  }, childCount: _products.length),
                 ),
               ),
           ],
