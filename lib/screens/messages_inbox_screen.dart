@@ -221,6 +221,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
   }
 
   /// Route notifications to the screen that owns the referenced item.
+  /// Stay on the notifications tab: pushing the target above the inbox
+  /// means back returns to this tab with its scroll position intact,
+  /// instead of landing on the messages tab.
   /// The orders screen resolves the correct tab from the actual participants;
   /// notification type alone is ambiguous for counteroffers and expiries.
   void _openNotificationFromTab(Map<String, dynamic> row) {
@@ -230,7 +233,6 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         : <String, dynamic>{};
     final bundleOrderId = data['bundle_order_id']?.toString();
     if (bundleOrderId != null && bundleOrderId.isNotEmpty) {
-      _tabs.animateTo(0);
       Navigator.of(context)
           .push(
             MaterialPageRoute(
@@ -248,7 +250,6 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
       final isOffer = orderId == null || orderId.isEmpty;
       final targetId = isOffer ? offerId : orderId;
       if (targetId == null || targetId.isEmpty) return;
-      _tabs.animateTo(0);
       Navigator.of(context)
           .push(
             MaterialPageRoute(
@@ -263,7 +264,6 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
     }
 
     final conversationId = data['conversation_id']?.toString();
-    _tabs.animateTo(0);
     if (conversationId == null || conversationId.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: conversationId)),

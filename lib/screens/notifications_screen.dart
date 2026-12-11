@@ -4,7 +4,7 @@ import '../l10n/app_strings.dart';
 
 import '../services/notification_service.dart';
 import '../utils/message_date.dart';
-import 'main_navigation_screen.dart';
+import 'conversation_screen.dart';
 import 'bundle_order_details_screen.dart';
 import 'orders_offers_screen.dart';
 
@@ -22,7 +22,13 @@ class NotificationsList extends StatefulWidget {
   State<NotificationsList> createState() => _NotificationsListState();
 }
 
-class _NotificationsListState extends State<NotificationsList> {
+class _NotificationsListState extends State<NotificationsList>
+    with AutomaticKeepAliveClientMixin {
+  // Keep the list (and its scroll position) alive while a target screen
+  // pushed from a notification is open, and across tab switches.
+  @override
+  bool get wantKeepAlive => true;
+
   final _service = NotificationService();
   late Stream<List<Map<String, dynamic>>> _notifications;
 
@@ -115,6 +121,7 @@ class _NotificationsListState extends State<NotificationsList> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _notifications,
       builder: (context, snapshot) {
@@ -332,7 +339,10 @@ class _NotificationsListState extends State<NotificationsList> {
           ));
           items.add(const Divider(height: 1));
         }
-        return ListView(children: items);
+        return ListView(
+          key: const PageStorageKey('kenza-notifications-list'),
+          children: items,
+        );
       },
     );
   }
@@ -373,11 +383,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final conversationId = data['conversation_id']?.toString();
       final orderId = data['order_id']?.toString();
       final offerId = data['offer_id']?.toString();
-      // Close the app-level notifications route before opening the target.
-      final rootNavigator = Navigator.of(context, rootNavigator: true);
-      rootNavigator.pop();
+      // Push the target above this route instead of popping it first,
+      // so back returns to the notifications list at the same scroll
+      // position the user left.
+      final navigator = Navigator.of(context);
       if (bundleOrderId != null && bundleOrderId.isNotEmpty) {
-        await rootNavigator.push<void>(
+        await navigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => BundleOrderDetailsScreen(bundleOrderId: bundleOrderId),
           ),
@@ -392,7 +403,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final isOffer = orderId == null || orderId.isEmpty;
         final targetId = isOffer ? offerId : orderId;
         if (targetId == null || targetId.isEmpty) return;
-        await rootNavigator.push<void>(
+        await navigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => OrdersOffersScreen(
               targetTransactionId: targetId,
@@ -402,8 +413,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         );
         return;
       }
-      await MainNavigationScreen.openMessagesFromNotification(
-        conversationId: conversationId,
+      if (conversationId == null || conversationId.isEmpty) return;
+      await navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ConversationScreen(conversationId: conversationId),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
