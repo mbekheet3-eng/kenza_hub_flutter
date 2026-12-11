@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../utils/friendly_error.dart';
@@ -195,6 +196,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+            // Hidden until Apple sign-in is configured (Developer
+            // account + Supabase provider); see FeatureFlags.
+            if (FeatureFlags.appleSignInEnabled) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(_auth.signInWithApple),
@@ -213,6 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+            ],
             const SizedBox(height: 24),
             TextButton(
               onPressed: _busy
