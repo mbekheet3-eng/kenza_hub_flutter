@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
@@ -32,12 +33,14 @@ class _SearchScreenState extends State<SearchScreen> {
   String _sort = 'relevance';
   RangeValues _priceRange = const RangeValues(0, 100000);
   bool _filterPrice = false;
+  List<String> _savedSearches = [];
 
   @override
   void initState() {
     super.initState();
     _query = TextEditingController(text: widget.query);
     _scrollController.addListener(_onScroll);
+    _loadSavedSearches();
     _load();
   }
 
@@ -158,10 +161,31 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  Future<void> _showPriceFilter() async {
+  Future<void> _loadSavedSearches() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _savedSearches = prefs.getStringList('saved_searches') ?? []);
+  }
+
+  Future<void> _saveSearch() async {
+    final q = _query.text.trim();
+    if (q.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final list = [q, ..._savedSearches.where((e) => e != q)].take(10).toList();
+    await prefs.setStringList('saved_searches', list);
+    if (!mounted) return;
+    setState(() => _savedSearches = list);
+    final lang = Localizations.localeOf(context).languageCode;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(lang == 'ar' ? 'اتحفظ البحث' : lang == 'fr' ? 'Recherche enregistrée' : 'Search saved'),
+    ));
+  }
+
+  Future<void> _showFilters() async {
     var draft = _priceRange;
     var enabled = _filterPrice;
-    final result = await showModalBottomSheet<(RangeValues, bool)>(
+    var sort = _sort;
+    final result = await showModalBottomSheet<(RangeValues, bool, String)>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
@@ -172,6 +196,18 @@ class _SearchScreenState extends State<SearchScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DropdownButtonFormField<String>(
+                  initialValue: sort,
+                  decoration: InputDecoration(labelText: AppStrings.of(context)!.sortByLabel),
+                  items: [
+                    DropdownMenuItem(value: 'relevance', child: Text(AppStrings.of(context)!.relevanceLabel)),
+                    DropdownMenuItem(value: 'newest', child: Text(AppStrings.of(context)!.newestLabel)),
+                    DropdownMenuItem(value: 'price_low', child: Text(AppStrings.of(context)!.priceLowLabel)),
+                    DropdownMenuItem(value: 'price_high', child: Text(AppStrings.of(context)!.priceHighLabel)),
+                  ],
+                  onChanged: (v) => setSheetState(() => sort = v ?? 'relevance'),
+                ),
+                const SizedBox(height: 16),
                 Text(
                   AppStrings.of(context)!.priceRangeTitle,
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
@@ -196,7 +232,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext, (draft, enabled)),
+                    onPressed: () => Navigator.pop(sheetContext, (draft, enabled, sort)),
                     child: Text(AppStrings.of(context)!.applyPriceFilter),
                   ),
                 ),
@@ -210,6 +246,7 @@ class _SearchScreenState extends State<SearchScreen> {
       setState(() {
         _priceRange = result.$1;
         _filterPrice = result.$2;
+        _sort = result.$3;
       });
       _load();
     }
@@ -245,53 +282,49 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 64,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _sort,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        labelText: strings.sortByLabel,
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'relevance',
-                          child: Text(strings.relevanceLabel),
-                        ),
-                        DropdownMenuItem(
-                          value: 'newest',
-                          child: Text(strings.newestLabel),
-                        ),
-                        DropdownMenuItem(
-                          value: 'price_low',
-                          child: Text(strings.priceLowLabel),
-                        ),
-                        DropdownMenuItem(
-                          value: 'price_high',
-                          child: Text(strings.priceHighLabel),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        setState(() => _sort = value ?? 'relevance');
-                        _load();
-                      },
-                    ),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: _showFilters,
+                  icon: const Icon(Icons.tune),
+                  label: Text(switch (Localizations.localeOf(context).languageCode) {
+                    'ar' => 'الفلاتر',
+                    'fr' => 'Filtres',
+                    _ => 'Filters',
+                  }),
                 ),
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
-                  onPressed: _showPriceFilter,
-                  icon: const Icon(Icons.tune),
-                  label: Text(
-                    _filterPrice ? strings.priceFilterEnabled : strings.priceFilterLabel,
-                  ),
+                  onPressed: _saveSearch,
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: Text(switch (Localizations.localeOf(context).languageCode) {
+                    'ar' => 'حفظ البحث',
+                    'fr' => 'Enregistrer',
+                    _ => 'Save search',
+                  }),
                 ),
               ],
             ),
           ),
+          if (_savedSearches.isNotEmpty)
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (final saved in _savedSearches)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: ActionChip(
+                        label: Text(saved),
+                        onPressed: () {
+                          _query.text = saved;
+                          _load();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
