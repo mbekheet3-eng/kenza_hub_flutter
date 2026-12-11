@@ -457,6 +457,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 16),
                       const Divider(height: 28),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          Localizations.localeOf(context).languageCode == 'ar' ? 'حسابي' : Localizations.localeOf(context).languageCode == 'fr' ? 'Mon compte' : 'My account',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
                       Builder(
                         builder: (context) {
                           final strings = AppStrings.of(context)!;
@@ -524,6 +531,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           );
                         },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          Localizations.localeOf(context).languageCode == 'ar' ? 'نشاطي' : Localizations.localeOf(context).languageCode == 'fr' ? 'Mon activité' : 'My activity',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                        ),
                       ),
                       if (FeatureFlags.cartEnabled)
                         ListTile(
@@ -602,7 +616,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Divider(height: 28),
                       ExpansionTile(
                         leading: KenzaAssetIcon('assets/profile.png', size: 28, scale: 1.25),
-                        title: Text(AppStrings.of(context)!.accountTab),
+                        title: Text(Localizations.localeOf(context).languageCode == 'ar' ? 'إعدادات الحساب' : Localizations.localeOf(context).languageCode == 'fr' ? 'Paramètres du compte' : 'Account settings'),
                         initiallyExpanded: false,
                         children: [
                         ListTile(
@@ -670,6 +684,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          Localizations.localeOf(context).languageCode == 'ar' ? 'عن كنزا' : Localizations.localeOf(context).languageCode == 'fr' ? 'À propos de Kenza' : 'About Kenza',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                        ),
                       ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
