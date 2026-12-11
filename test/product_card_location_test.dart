@@ -45,6 +45,10 @@ void main() {
     await _pumpCard(tester, _product(location: 'الزمالك، القاهرة'));
 
     expect(find.text('القاهرة / الزمالك'), findsNothing);
+    expect(
+      find.text('السعر نهائي • حماية اختيارية ٨٪ • الشحن يُحسب حسب المسافة'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.location_on_outlined), findsNothing);
   });
 
