@@ -45,6 +45,18 @@ class AboutKenzaScreen extends StatelessWidget {
           _section(s.ideaTitle, s.ideaBody),
           _section(s.whatYouFindTitle, s.whatYouFindBody),
           _section(s.howItWorksTitle, s.howItWorksBody),
+          _section(
+            Localizations.localeOf(context).languageCode == 'ar'
+                ? 'الدفع والتوصيل والحماية'
+                : Localizations.localeOf(context).languageCode == 'fr'
+                    ? 'Paiement, livraison et protection'
+                    : 'Payment, delivery and protection',
+            Localizations.localeOf(context).languageCode == 'ar'
+                ? 'تظهر خيارات الدفع والتوصيل المتاحة وأي رسوم قبل تأكيد الطلب. كنزا وسيط بين البائع والمشتري، وعقد البيع بينهما. عند اختيار حماية المشتري يبقى المبلغ محميًا خلال فترة الحماية بعد تأكيد الاستلام وفق الشروط والسياسات المنشورة.'
+                : Localizations.localeOf(context).languageCode == 'fr'
+                    ? 'Les options de paiement et de livraison disponibles et les frais éventuels sont affichés avant la confirmation. Kenza est un intermédiaire entre vendeur et acheteur ; le contrat de vente les lie. Avec la protection acheteur, le montant reste protégé pendant la période prévue après confirmation de réception, selon les conditions publiées.'
+                    : 'Available payment and delivery options and any fees are shown before you confirm an order. Kenza is an intermediary between seller and buyer; the sale contract is between them. With buyer protection, the amount stays protected during the protection period after receipt is confirmed, under the published terms and policies.',
+          ),
           _section(s.missionTitle, s.missionBody),
           const SizedBox(height: 8),
           Text(s.aboutThanks, style: const TextStyle(height: 1.8, color: Color(0xFF475569))),
