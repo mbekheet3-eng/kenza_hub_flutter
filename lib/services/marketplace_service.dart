@@ -12,6 +12,7 @@ import '../l10n/app_strings.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
+import '../utils/product_condition.dart';
 import 'image_processing_service.dart';
 
 class ImageSearchUnavailableException implements Exception {
@@ -856,8 +857,12 @@ class MarketplaceService {
     if (hasVariants && (!await isActiveProSeller() || variants.isEmpty || variants.any((v) => v.quantity < 0 || ((v.color ?? '').trim().isEmpty && (v.size ?? '').trim().isEmpty)) || variants.map((v) => '${(v.color ?? '').trim().toLowerCase()}::${(v.size ?? '').trim().toLowerCase()}').toSet().length != variants.length)) {
       throw Exception('Only active Pro Sellers can publish variants; add a valid stock row.');
     }
-    if (title.trim().isEmpty || price <= 0 || !['new', 'used'].contains(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
+    if (title.trim().isEmpty || price <= 0 || !ProductCondition.isSelectable(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
       throw Exception(strings.productTitleAndPriceRequired);
+    }
+    if (ProductCondition.requiresDefectDetails(condition) &&
+        !ProductCondition.hasMeaningfulDefectText(defects)) {
+      throw Exception('used_with_defect requires a written defect description.');
     }
 
     final created = await _client
@@ -1033,8 +1038,12 @@ class MarketplaceService {
     if (previous == null) {
       throw Exception(strings.productNotFoundOrNoEditPermission);
     }
-    if (!['new', 'used'].contains(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
+    if (!ProductCondition.isSelectable(condition) || quantity < 1 || (location?.trim().length ?? 0) > 80) {
       throw Exception('Invalid product condition, location, or quantity.');
+    }
+    if (ProductCondition.requiresDefectDetails(condition) &&
+        !ProductCondition.hasMeaningfulDefectText(defects)) {
+      throw Exception('used_with_defect requires a written defect description.');
     }
 
     if (hasVariants && (!await isActiveProSeller() || variants.isEmpty || variants.any((v) => v.quantity < 0 || ((v.color ?? '').trim().isEmpty && (v.size ?? '').trim().isEmpty)) || variants.map((v) => '${(v.color ?? '').trim().toLowerCase()}::${(v.size ?? '').trim().toLowerCase()}').toSet().length != variants.length)) {

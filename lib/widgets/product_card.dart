@@ -4,6 +4,7 @@ import '../data/size_systems.dart';
 import '../models/product.dart';
 import '../l10n/app_strings.dart';
 import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -158,10 +159,10 @@ class ProductCard extends StatelessWidget {
 
   String _conditionSizeLine(Product product, String language) {
     final parts = <String>[];
-    if (product.condition != null) {
-      parts.add(product.condition == 'new'
-          ? (language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New')
-          : (language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used'));
+    final conditionLabel =
+        ProductCondition.label(product.condition, language);
+    if (conditionLabel != null) {
+      parts.add(conditionLabel);
     }
     final size = product.size?.trim() == null
         ? null
