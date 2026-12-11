@@ -1620,6 +1620,28 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     onChanged: _saving ? null : (value) => setState(() => _condition = value),
                   ),
                   const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _defects,
+                    maxLines: 2,
+                    maxLength: 300,
+                    decoration: InputDecoration(
+                      labelText: _formText('العيوب', 'Defects', 'Défauts'),
+                      hintText: _formText('اذكر أي عيوب بوضوح', 'Describe any defects clearly', 'Décrivez clairement tout défaut'),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? _formText(
+                            'اذكر العيوب، أو اكتب "لا يوجد" إن لم يكن هناك عيوب',
+                            'Describe the defects, or write "None" if there are none',
+                            'Décrivez les défauts, ou écrivez « Aucun » s’il n’y en a pas')
+                        : null,
+                  ),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(_formText('تفاصيل إضافية (اختياري)', 'Additional details (optional)', 'Détails supplémentaires (facultatif)')),
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   // Categories with a size system get a forced dropdown of
                   // that system's values (no free text); other categories
                   // keep the free-text field with One size / Free size.
@@ -1711,21 +1733,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _defects,
-                    maxLines: 2,
-                    maxLength: 300,
-                    decoration: InputDecoration(
-                      labelText: _formText('العيوب', 'Defects', 'Défauts'),
-                      hintText: _formText('اذكر أي عيوب بوضوح', 'Describe any defects clearly', 'Décrivez clairement tout défaut'),
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? _formText(
-                            'اذكر العيوب، أو اكتب "لا يوجد" إن لم يكن هناك عيوب',
-                            'Describe the defects, or write "None" if there are none',
-                            'Décrivez les défauts, ou écrivez « Aucun » s’il n’y en a pas')
-                        : null,
-                  ),
                   const SizedBox(height: 14),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -1852,6 +1859,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     const SizedBox(height: 16),
                     _buildVariantEditor(),
                   ],
+                        ],
+                      ),
+                    ],
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),
                     Text(_error!, style: const TextStyle(color: Colors.red)),
