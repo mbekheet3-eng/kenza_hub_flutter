@@ -222,8 +222,25 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
             ),
             const SizedBox(height: 28),
             _buildCodeBoxes(context),
+            const SizedBox(height: 8),
+            Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'متبقي ${6 - _code.text.trim().length} أرقام لإكمال الرمز'
+                  : Localizations.localeOf(context).languageCode == 'fr'
+                      ? 'Encore ${6 - _code.text.trim().length} chiffres à saisir'
+                      : '${6 - _code.text.trim().length} digits remaining',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
             const SizedBox(height: 18),
             FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
+                disabledForegroundColor: Colors.white,
+              ),
               onPressed: _busy || _code.text.trim().length != 6
                   ? null
                   : _verify,
