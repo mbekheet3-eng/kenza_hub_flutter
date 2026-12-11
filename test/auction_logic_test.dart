@@ -182,9 +182,12 @@ void main() {
       expect(AuctionLogic.extendsEnd(endsAt: endsAt, now: now), isTrue);
     });
 
-    test('bid exactly two minutes before the end extends', () {
+    test('bid exactly two minutes before the end keeps the same end', () {
+      // now + window == endsAt, so there is nothing to extend yet.
       final now = endsAt.subtract(const Duration(minutes: 2));
-      expect(AuctionLogic.extendsEnd(endsAt: endsAt, now: now), isTrue);
+      expect(AuctionLogic.endAfterBid(endsAt: endsAt, now: now), endsAt);
+      final inside = endsAt.subtract(const Duration(seconds: 119));
+      expect(AuctionLogic.extendsEnd(endsAt: endsAt, now: inside), isTrue);
     });
   });
 
