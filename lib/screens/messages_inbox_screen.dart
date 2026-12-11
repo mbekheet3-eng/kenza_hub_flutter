@@ -378,8 +378,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Flexible(
-                  child: FittedBox(
+                FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
                     child: Text(
@@ -392,7 +391,6 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
                 ),
                 if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
               ],
