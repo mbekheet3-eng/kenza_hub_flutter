@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/egypt_locations.dart';
 import '../data/size_systems.dart';
 import '../models/product.dart';
 import '../l10n/app_strings.dart';
@@ -24,7 +23,6 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context)!;
     final language = Localizations.localeOf(context).languageCode;
-    final locationLine = _locationLine(product);
     // Decode grid thumbnails near their rendered physical size instead of
     // keeping the full-resolution upload in memory for every visible card.
     final imageDecodeSize = (MediaQuery.sizeOf(context).width *
@@ -120,30 +118,6 @@ class ProductCard extends StatelessWidget {
               ),
             ),
           ],
-          if (locationLine != null) ...[
-            const SizedBox(height: 3),
-            Row(
-              children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  size: 14,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
-                const SizedBox(width: 3),
-                Expanded(
-                  child: Text(
-                    locationLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
           if (product.hasVariants) ...[
             const SizedBox(height: 4),
             Wrap(
@@ -180,38 +154,6 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  /// Product place as shown on the card, e.g. "القاهرة / الزمالك":
-  /// governorate first, then the district (or the city when no
-  /// district is saved). Legacy free text that does not parse is
-  /// shown as stored, and an unrecognised district part is kept
-  /// rather than dropped.
-  String? _locationLine(Product product) {
-    final stored = product.location?.trim();
-    if (stored == null || stored.isEmpty) return null;
-    final selection = EgyptLocations.parse(stored);
-    final governorate = selection.governorate;
-    if (governorate == null) return stored;
-    var area = selection.district;
-    if (area == null) {
-      final known = {
-        EgyptLocations.normalizeKey(governorate),
-        if (selection.city != null)
-          EgyptLocations.normalizeKey(selection.city!),
-      };
-      for (final part in stored.split(RegExp(r'[،,]|\s-\s'))) {
-        final value = part.trim();
-        if (value.isNotEmpty &&
-            !known.contains(EgyptLocations.normalizeKey(value))) {
-          area = value;
-          break;
-        }
-      }
-    }
-    area ??= selection.city != governorate ? selection.city : null;
-    return area == null ? governorate : '$governorate / $area';
-  }
-
-  /// Condition and size as shown on the card, e.g. "مستعمل • مقاس M".
   String _conditionSizeLine(Product product, String language) {
     final parts = <String>[];
     if (product.condition != null) {

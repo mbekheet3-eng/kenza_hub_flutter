@@ -40,12 +40,12 @@ Future<void> _pumpCard(WidgetTester tester, Product product) async {
 }
 
 void main() {
-  testWidgets('product card shows governorate / district place',
+  testWidgets('product card does not show place',
       (tester) async {
     await _pumpCard(tester, _product(location: 'الزمالك، القاهرة'));
 
-    expect(find.text('القاهرة / الزمالك'), findsOneWidget);
-    expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+    expect(find.text('القاهرة / الزمالك'), findsNothing);
+    expect(find.byIcon(Icons.location_on_outlined), findsNothing);
   });
 
   testWidgets('product card without a place shows no location line',
