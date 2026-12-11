@@ -246,9 +246,16 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: SizedBox(
+                    height: 64,
+                    child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _sort,
-                    decoration: InputDecoration(labelText: strings.sortByLabel),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      labelText: strings.sortByLabel,
+                    ),
                     items: [
                       DropdownMenuItem(
                         value: 'relevance',
@@ -271,6 +278,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       setState(() => _sort = value ?? 'relevance');
                       _load();
                     },
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
