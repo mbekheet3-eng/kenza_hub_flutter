@@ -27,3 +27,8 @@ ios/.symlinks/
 *.jks
 *.keystore
 key.properties
+
+# Database backups (never commit dumps or connection strings)
+backups/
+*.dump
+*.dump.sha256
