@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import '../utils/friendly_error.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
@@ -70,10 +71,10 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
         Navigator.of(context, rootNavigator: true)
             .popUntil((route) => route.isFirst);
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.emailOtpVerificationFailed)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.emailOtpVerificationFailed))),
         );
       }
     } finally {
@@ -97,10 +98,10 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
           SnackBar(content: Text(strings.emailOtpResent)),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.emailOtpResendFailed)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.emailOtpResendFailed))),
         );
       }
     } finally {

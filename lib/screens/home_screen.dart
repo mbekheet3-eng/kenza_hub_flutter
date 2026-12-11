@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 
 import '../models/category.dart';
 import '../models/product.dart';
@@ -114,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
-        setState(() => _error = error.toString());
+        setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
       }
     } finally {
       if (mounted && generation == _loadGeneration) {
@@ -174,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
-        setState(() => _loadMoreError = error.toString());
+        setState(() => _loadMoreError = friendlyError(error, Localizations.localeOf(context).languageCode));
       }
     } finally {
       if (mounted && generation == _loadGeneration) {
@@ -220,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${AppStrings.of(context)!.favoriteUpdateFailed}: $error')),
+        SnackBar(content: Text('${AppStrings.of(context)!.favoriteUpdateFailed}')),
       );
     }
   }

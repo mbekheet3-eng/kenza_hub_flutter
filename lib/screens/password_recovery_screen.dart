@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 import '../l10n/app_strings.dart';
 
 import '../services/auth_service.dart';
@@ -52,7 +53,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppStrings.of(context)!.passwordUpdateFailed)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: AppStrings.of(context)!.passwordUpdateFailed))),
         );
       }
     } finally {

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 
 import '../config/feature_flags.dart';
 import '../services/admin_dashboard_service.dart';
@@ -69,7 +70,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _deletions = results[6] as List<Map<String, dynamic>>;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = 'تعذر تحميل لوحة الإدارة: $error');
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -119,7 +120,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('تعذر تنفيذ الإجراء: $error')));
+          .showSnackBar(SnackBar(content: Text('تعذر تنفيذ الإجراء')));
     }
   }
 

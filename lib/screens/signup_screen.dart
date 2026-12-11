@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/app_environment.dart';
 import '../data/privacy_policy_ar.dart';
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../services/auth_service.dart';
 import '../utils/password_strength.dart';
 import '../widgets/password_requirements_checklist.dart';
@@ -124,7 +125,7 @@ class _SignupScreenState extends State<SignupScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.signupFailed}: $error')),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: AppStrings.of(context)!.signupFailed))),
         );
       }
     } finally {

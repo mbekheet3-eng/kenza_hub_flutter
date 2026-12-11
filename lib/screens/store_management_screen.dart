@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/image_processing_service.dart';
 import '../services/marketplace_service.dart';
@@ -67,7 +68,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         _products = products;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -95,7 +96,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         content: Text(_t('تم حفظ بيانات المتجر', 'Store details saved', 'Informations de la boutique enregistrées')),
       ));
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -147,7 +148,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       }
       await _load();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

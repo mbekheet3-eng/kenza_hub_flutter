@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/price_format.dart';
@@ -115,7 +116,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
       setState(() => _order = _loadOrder());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
     }
   }
 
@@ -129,7 +130,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
       setState(() => _order = _loadOrder());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
     }
   }
 
@@ -175,7 +176,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
       setState(() => _order = _loadOrder());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
     }
   }
 
@@ -194,7 +195,7 @@ class _BundleOrderDetailsScreenState extends State<BundleOrderDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(error.toString().replaceFirst('Exception: ', '')),
+        content: Text(friendlyError(error, Localizations.localeOf(context).languageCode)),
       ));
     }
   }

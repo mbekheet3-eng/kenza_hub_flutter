@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
@@ -274,7 +275,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إرسال البلاغ: $error')),
+          SnackBar(content: Text('تعذر إرسال البلاغ')),
         );
       }
     } finally {
@@ -419,7 +420,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_l10n.deleteProductFailed}: $error')),
+          SnackBar(content: Text('${_l10n.deleteProductFailed}')),
         );
       }
     }
@@ -555,7 +556,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 } catch (error) {
                   if (dialogContext.mounted) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(content: Text(error.toString())),
+                      SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))),
                     );
                   }
                 }
@@ -604,7 +605,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))),
       );
     }
   }
@@ -744,7 +745,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${_l10n.offerSendFailed}: $error')),
+            SnackBar(content: Text('${_l10n.offerSendFailed}')),
           );
         }
         }
@@ -770,7 +771,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_l10n.conversationOpenFailed}: $error')),
+          SnackBar(content: Text('${_l10n.conversationOpenFailed}')),
         );
       }
     }
@@ -1698,7 +1699,7 @@ class _BundleProductPickerDialogState extends State<_BundleProductPickerDialog> 
                         setState(() => _selected[id] = v == true);
                       },
                       title: Text(p['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${_ar ? 'المتاح' : 'Available'}: $available'),
+                      subtitle: Text(_ar ? 'المتاح' : 'Available'),
                     ),
                     if (selected && p['has_variants'] == true && variants.isNotEmpty)
                       DropdownButtonFormField<String>(

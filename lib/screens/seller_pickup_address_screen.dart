@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/friendly_error.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -77,7 +78,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
     } catch (e) {
       if (mounted) setState(() {
         _loading = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _error = friendlyError(e, Localizations.localeOf(context).languageCode).replaceFirst('Exception: ', '');
       });
     }
   }
@@ -116,7 +117,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
         _mapController.move(LatLng(position.latitude, position.longitude), 16);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = friendlyError(e, Localizations.localeOf(context).languageCode).replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -157,7 +158,7 @@ class _SellerPickupAddressScreenState extends State<SellerPickupAddressScreen> {
         'Adresse de collecte enregistrée. Elle n’est pas visible publiquement.',
       ));
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = friendlyError(e, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

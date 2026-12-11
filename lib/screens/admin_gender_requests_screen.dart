@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 
 class AdminGenderRequestsScreen extends StatefulWidget {
   const AdminGenderRequestsScreen({super.key});
@@ -41,7 +42,7 @@ class _AdminGenderRequestsScreenState extends State<AdminGenderRequestsScreen> {
       }
       if (mounted) setState(() => _requests = rows);
     } catch (error) {
-      if (mounted) setState(() => _error = '${AppStrings.of(context)!.adminRequestsLoadFailed}: $error');
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -89,7 +90,7 @@ class _AdminGenderRequestsScreenState extends State<AdminGenderRequestsScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.saveDecisionFailed}: $error')),
+          SnackBar(content: Text('${AppStrings.of(context)!.saveDecisionFailed}')),
         );
       }
     }

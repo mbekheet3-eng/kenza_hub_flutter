@@ -74,7 +74,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.sendMessageFailed}: $error')),
+          SnackBar(content: Text('${AppStrings.of(context)!.sendMessageFailed}')),
         );
       }
     } finally {

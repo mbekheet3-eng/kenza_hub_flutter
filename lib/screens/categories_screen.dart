@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../models/category.dart';
 import '../services/marketplace_service.dart';
 import 'search_screen.dart';
@@ -112,7 +113,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
