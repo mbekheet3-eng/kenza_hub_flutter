@@ -395,6 +395,84 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Empty feed: instead of plain text, offer a way forward — clear the
+  /// active category/search, or jump into a suggested category.
+  Widget _emptyState(String languageCode) {
+    final strings = AppStrings.of(context)!;
+    final filtered =
+        _categoryId != null || _search.text.trim().isNotEmpty;
+    final suggestions = _rootCategories
+        .where((category) => category.id != _categoryId)
+        .take(8)
+        .toList();
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.storefront_outlined,
+              size: 56,
+              color: Theme.of(context).hintColor,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              strings.noPublishedProducts,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings.homeEmptySuggestions,
+              style: TextStyle(color: Theme.of(context).hintColor),
+              textAlign: TextAlign.center,
+            ),
+            if (filtered) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _categoryId = null;
+                    _search.clear();
+                  });
+                  _load();
+                },
+                child: Text(strings.clearFilters),
+              ),
+            ],
+            if (suggestions.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                strings.homeEmptyTryCategory,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final category in suggestions)
+                    ActionChip(
+                      label: Text(category.nameFor(languageCode)),
+                      onPressed: () {
+                        setState(() {
+                          _categoryId = category.id;
+                          _search.clear();
+                        });
+                        _load();
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -671,7 +749,7 @@ class _HomeScreenState extends State<HomeScreen> {
               else if (_products.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: Text(AppStrings.of(context)!.noPublishedProducts)),
+                  child: _emptyState(languageCode),
                 )
               else
                 SliverPadding(

@@ -712,6 +712,8 @@
   "publishProductChanges": "Save changes",
   "publishNewProduct": "Publish product",
   "noPublishedProducts": "There are no published products yet",
+  "homeEmptySuggestions": "Try another category, or search with different words.",
+  "homeEmptyTryCategory": "Categories you might like",
   "categoriesLoadScreenError": "Could not load categories",
   "favoriteAdded": "Product added to favorites",
   "favoriteUpdateFailed": "Could not update favorites",

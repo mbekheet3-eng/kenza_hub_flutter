@@ -712,6 +712,8 @@
   "publishProductChanges": "حفظ التعديلات",
   "publishNewProduct": "نشر المنتج",
   "noPublishedProducts": "لا توجد منتجات منشورة حتى الآن",
+  "homeEmptySuggestions": "جرّب تصنيف تاني أو ابحث بكلمة مختلفة.",
+  "homeEmptyTryCategory": "تصنيفات ممكن تعجبك",
   "categoriesLoadScreenError": "تعذر تحميل الأقسام",
   "favoriteAdded": "تمت إضافة المنتج للمفضلة",
   "favoriteUpdateFailed": "تعذر تحديث المفضلة",

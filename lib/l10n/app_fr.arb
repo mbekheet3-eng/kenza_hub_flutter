@@ -712,6 +712,8 @@
   "publishProductChanges": "Enregistrer les modifications",
   "publishNewProduct": "Publier le produit",
   "noPublishedProducts": "Aucun produit n’est publié pour le moment",
+  "homeEmptySuggestions": "Essayez une autre catégorie ou cherchez avec d’autres mots.",
+  "homeEmptyTryCategory": "Catégories qui pourraient vous plaire",
   "categoriesLoadScreenError": "Impossible de charger les catégories",
   "favoriteAdded": "Produit ajouté aux favoris",
   "favoriteUpdateFailed": "Impossible de mettre à jour les favoris",
