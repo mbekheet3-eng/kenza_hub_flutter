@@ -1,9 +1,11 @@
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
+import '../models/category.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
@@ -25,7 +27,17 @@ class _SearchScreenState extends State<SearchScreen> {
   final _service = MarketplaceService();
   late final TextEditingController _query;
   final ScrollController _scrollController = ScrollController();
-  List<Product> _products = [];
+  // Raw pages exactly as fetched (backend order); the grid shows
+  // [_visibleProducts], which applies the client-side filters below.
+  List<Product> _rawProducts = [];
+  List<Category> _categories = [];
+  String? _categoryFilterId;
+  String? _condition;
+  String? _size;
+  String? _brand;
+  String? _colour;
+  bool _nearbyOnly = false;
+  List<String> _nearbyIds = [];
   Set<String> _favoriteIds = {};
   bool _loading = true;
   bool _loadingMore = false;
@@ -40,6 +52,8 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _query = TextEditingController(text: widget.query);
+    _categoryFilterId = widget.categoryId;
+    _loadCategories();
     _scrollController.addListener(_onScroll);
     _loadSavedSearches();
     _load();
@@ -62,6 +76,142 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  Future<void> _loadCategories() async {
+    try {
+      final categories = await _service.getCategories();
+      if (mounted) setState(() => _categories = categories);
+    } catch (_) {
+      // Category filter simply stays unavailable; search still works.
+    }
+  }
+
+  int get _activeFilterCount =>
+      (_filterPrice ? 1 : 0) +
+      (_condition != null ? 1 : 0) +
+      (_size != null ? 1 : 0) +
+      (_brand != null ? 1 : 0) +
+      (_colour != null ? 1 : 0) +
+      (_categoryFilterId != null ? 1 : 0) +
+      (_nearbyOnly ? 1 : 0);
+
+  List<String> get _sizeOptions {
+    final values = <String>{};
+    for (final product in _rawProducts) {
+      final size = product.size?.trim();
+      if (size != null && size.isNotEmpty) values.add(size);
+      for (final variant in product.variants) {
+        final vSize = variant.size?.trim();
+        if (vSize != null && vSize.isNotEmpty) values.add(vSize);
+      }
+    }
+    return values.toList()..sort();
+  }
+
+  List<String> get _brandOptions {
+    final values = <String>{};
+    for (final product in _rawProducts) {
+      final brand = product.brand?.trim();
+      if (brand != null && brand.isNotEmpty) values.add(brand);
+    }
+    return values.toList()..sort();
+  }
+
+  List<String> get _colourOptions {
+    final values = <String>{};
+    for (final product in _rawProducts) {
+      for (final variant in product.variants) {
+        final colour = variant.color?.trim().toLowerCase();
+        if (colour != null && colour.isNotEmpty) values.add(colour);
+      }
+    }
+    return values.toList()..sort();
+  }
+
+  /// Client-side filters over the fetched pages: the search RPC only
+  /// knows query/category/price/sort, so condition, size, brand, colour
+  /// and nearby narrow what is already loaded (more pages keep loading
+  /// on scroll and are filtered the same way).
+  List<Product> get _visibleProducts {
+    var result = _rawProducts.where((product) {
+      if (_condition != null && product.condition != _condition) return false;
+      if (_size != null &&
+          product.size?.trim() != _size &&
+          !product.variants.any((v) => v.size?.trim() == _size)) {
+        return false;
+      }
+      if (_brand != null &&
+          product.brand?.trim().toLowerCase() != _brand!.toLowerCase()) {
+        return false;
+      }
+      if (_colour != null &&
+          !product.variants
+              .any((v) => v.color?.trim().toLowerCase() == _colour)) {
+        return false;
+      }
+      return true;
+    }).toList();
+    if (_nearbyOnly) {
+      final rank = {
+        for (var i = 0; i < _nearbyIds.length; i++) _nearbyIds[i]: i,
+      };
+      result = result.where((product) => rank.containsKey(product.id)).toList()
+        ..sort((a, b) => rank[a.id]!.compareTo(rank[b.id]!));
+    }
+    return result;
+  }
+
+  /// Explicit nearby opt-in: ask for location, then order/filter by the
+  /// server-side nearest ids. Returns false (and explains) when location
+  /// is unavailable, so the toggle never silently does nothing.
+  Future<bool> _enableNearby() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    void explain(String ar, String fr, String en) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(lang == 'ar' ? ar : lang == 'fr' ? fr : en),
+      ));
+    }
+
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        explain('شغّل الموقع عشان نرتب القريب منك',
+            'Activez la localisation pour trier par proximité',
+            'Turn on location to sort by nearby');
+        return false;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        explain('محتاجين إذن الموقع عشان نعرض القريب منك',
+            'Autorisation de localisation requise',
+            'Location permission is needed to show nearby items');
+        return false;
+      }
+      final position = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.low,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+      final ids = await _service.getNearestProductIds(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (!mounted) return false;
+      setState(() => _nearbyIds = ids);
+      return true;
+    } catch (_) {
+      explain('مقدرناش نحدد موقعك، جرّب تاني',
+          'Position introuvable, réessayez',
+          'Could not determine your location, try again');
+      return false;
+    }
+  }
+
   Future<void> _load({bool append = false}) async {
     if (append && (_loadingMore || !_hasMore)) return;
     if (append) {
@@ -76,13 +226,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
     try {
       final page = await _service.searchProducts(
-        categoryId: widget.categoryId,
+        categoryId: _categoryFilterId,
         query: _query.text.trim(),
         minPrice: _filterPrice ? _priceRange.start : null,
         maxPrice: _filterPrice ? _priceRange.end : null,
         sort: _sort,
-        limit: 20,
-        offset: append ? _products.length : 0,
+        // A wider first page when nearby is on, so the intersection
+        // with the nearest ids is not limited to 20 results.
+        limit: _nearbyOnly ? 60 : 20,
+        offset: append ? _rawProducts.length : 0,
       );
 
       var favoriteIds = _favoriteIds;
@@ -97,13 +249,13 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) return;
       setState(() {
         if (append) {
-          final existingIds = _products.map((product) => product.id).toSet();
-          _products = [
-            ..._products,
+          final existingIds = _rawProducts.map((product) => product.id).toSet();
+          _rawProducts = [
+            ..._rawProducts,
             ...page.products.where((product) => !existingIds.contains(product.id)),
           ];
         } else {
-          _products = page.products;
+          _rawProducts = page.products;
         }
         _favoriteIds = favoriteIds;
         _hasMore = page.hasMore;
@@ -186,12 +338,38 @@ class _SearchScreenState extends State<SearchScreen> {
     var draft = _priceRange;
     var enabled = _filterPrice;
     var sort = _sort;
-    final result = await showModalBottomSheet<(RangeValues, bool, String)>(
+    var condition = _condition;
+    var size = _size;
+    var brand = _brand;
+    var colour = _colour;
+    var categoryId = _categoryFilterId;
+    var nearby = _nearbyOnly;
+    final lang = Localizations.localeOf(context).languageCode;
+    String t(String ar, String fr, String en) =>
+        lang == 'ar' ? ar : lang == 'fr' ? fr : en;
+    // Options come from the fetched results (plus the current selection,
+    // so a chosen value never disappears from its own dropdown).
+    final sizes = {..._sizeOptions, if (size != null) size}.toList()..sort();
+    final brands = {..._brandOptions, if (brand != null) brand}.toList()
+      ..sort();
+    final colours = {..._colourOptions, if (colour != null) colour}.toList()
+      ..sort();
+    final categories = [..._categories]
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    String colourLabel(String value) => ProductVariant(
+          color: value,
+          quantity: 0,
+        ).colorLabel(lang);
+
+    final result = await showModalBottomSheet<
+        (RangeValues, bool, String, String?, String?, String?, String?,
+            String?, bool)>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -209,6 +387,126 @@ class _SearchScreenState extends State<SearchScreen> {
                   onChanged: (v) => setSheetState(() => sort = v ?? 'relevance'),
                 ),
                 const SizedBox(height: 16),
+                DropdownButtonFormField<String?>(
+                  initialValue: categoryId,
+                  decoration: InputDecoration(
+                    labelText: t('التصنيف', 'Catégorie', 'Category'),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(t('كل التصنيفات', 'Toutes', 'All categories')),
+                    ),
+                    // Keep a preselected category selectable even before
+                    // the category list arrives (or if it is hidden).
+                    if (categoryId != null &&
+                        !categories.any((c) => c.id == categoryId))
+                      DropdownMenuItem<String?>(
+                        value: categoryId,
+                        child: Text(t('التصنيف الحالي', 'Catégorie actuelle',
+                            'Current category')),
+                      ),
+                    for (final category in categories)
+                      DropdownMenuItem<String?>(
+                        value: category.id,
+                        child: Text(category.nameFor(lang)),
+                      ),
+                  ],
+                  onChanged: (v) => setSheetState(() => categoryId = v),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String?>(
+                  initialValue: condition,
+                  decoration: InputDecoration(
+                    labelText: t('الحالة', 'État', 'Condition'),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(t('الكل', 'Tous', 'Any')),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'new',
+                      child: Text(t('جديد', 'Neuf', 'New')),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'used',
+                      child: Text(t('مستعمل', 'Occasion', 'Used')),
+                    ),
+                  ],
+                  onChanged: (v) => setSheetState(() => condition = v),
+                ),
+                if (sizes.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    initialValue: size,
+                    decoration: InputDecoration(
+                      labelText: t('المقاس', 'Taille', 'Size'),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t('الكل', 'Toutes', 'Any')),
+                      ),
+                      for (final value in sizes)
+                        DropdownMenuItem<String?>(
+                          value: value,
+                          child: Text(value),
+                        ),
+                    ],
+                    onChanged: (v) => setSheetState(() => size = v),
+                  ),
+                ],
+                if (brands.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    initialValue: brand,
+                    decoration: InputDecoration(
+                      labelText: t('الماركة', 'Marque', 'Brand'),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t('الكل', 'Toutes', 'Any')),
+                      ),
+                      for (final value in brands)
+                        DropdownMenuItem<String?>(
+                          value: value,
+                          child: Text(value),
+                        ),
+                    ],
+                    onChanged: (v) => setSheetState(() => brand = v),
+                  ),
+                ],
+                if (colours.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    initialValue: colour,
+                    decoration: InputDecoration(
+                      labelText: t('اللون', 'Couleur', 'Colour'),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t('الكل', 'Toutes', 'Any')),
+                      ),
+                      for (final value in colours)
+                        DropdownMenuItem<String?>(
+                          value: value,
+                          child: Text(colourLabel(value)),
+                        ),
+                    ],
+                    onChanged: (v) => setSheetState(() => colour = v),
+                  ),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: nearby,
+                  onChanged: (value) => setSheetState(() => nearby = value),
+                  title: Text(t('القريب مني أولاً', 'Près de moi d’abord',
+                      'Nearby first')),
+                ),
+                const SizedBox(height: 8),
                 Text(
                   AppStrings.of(context)!.priceRangeTitle,
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
@@ -230,12 +528,43 @@ class _SearchScreenState extends State<SearchScreen> {
                   onChanged: (value) => setSheetState(() => enabled = value),
                   title: Text(AppStrings.of(context)!.enablePriceFilter),
                 ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext, (draft, enabled, sort)),
-                    child: Text(AppStrings.of(context)!.applyPriceFilter),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setSheetState(() {
+                          draft = const RangeValues(0, 100000);
+                          enabled = false;
+                          sort = 'relevance';
+                          condition = null;
+                          size = null;
+                          brand = null;
+                          colour = null;
+                          categoryId = null;
+                          nearby = false;
+                        }),
+                        child: Text(t('مسح الكل', 'Tout effacer', 'Clear all')),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(sheetContext, (
+                          draft,
+                          enabled,
+                          sort,
+                          condition,
+                          size,
+                          brand,
+                          colour,
+                          categoryId,
+                          nearby,
+                        )),
+                        child: Text(AppStrings.of(context)!.applyPriceFilter),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -243,12 +572,34 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
     );
-    if (result != null && mounted) {
-      setState(() {
-        _priceRange = result.$1;
-        _filterPrice = result.$2;
-        _sort = result.$3;
-      });
+    if (result == null || !mounted) return;
+    final nearbyWanted = result.$9;
+    var nearbyOn = false;
+    if (nearbyWanted) {
+      nearbyOn = _nearbyOnly && _nearbyIds.isNotEmpty
+          ? true
+          : await _enableNearby();
+      if (!mounted) return;
+    }
+    final categoryChanged = result.$8 != _categoryFilterId;
+    final sortOrPriceChanged = result.$3 != _sort ||
+        result.$2 != _filterPrice ||
+        result.$1 != _priceRange;
+    setState(() {
+      _priceRange = result.$1;
+      _filterPrice = result.$2;
+      _sort = result.$3;
+      _condition = result.$4;
+      _size = result.$5;
+      _brand = result.$6;
+      _colour = result.$7;
+      _categoryFilterId = result.$8;
+      _nearbyOnly = nearbyOn;
+      if (!nearbyOn) _nearbyIds = [];
+    });
+    // Backend-backed inputs refetch; the rest filter what is loaded.
+    if (categoryChanged || sortOrPriceChanged || nearbyOn != nearbyWanted ||
+        (nearbyOn && _rawProducts.length < 60)) {
       _load();
     }
   }
@@ -286,11 +637,13 @@ class _SearchScreenState extends State<SearchScreen> {
                 OutlinedButton.icon(
                   onPressed: _showFilters,
                   icon: const Icon(Icons.tune),
-                  label: Text(switch (Localizations.localeOf(context).languageCode) {
-                    'ar' => 'الفلاتر',
-                    'fr' => 'Filtres',
-                    _ => 'Filters',
-                  }),
+                  label: Text(
+                    '${switch (Localizations.localeOf(context).languageCode) {
+                      'ar' => 'الفلاتر',
+                      'fr' => 'Filtres',
+                      _ => 'Filters',
+                    }}${_activeFilterCount > 0 ? ' ($_activeFilterCount)' : ''}',
+                  ),
                 ),
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
@@ -346,7 +699,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ),
                       )
-                    : _products.isEmpty
+                    : _visibleProducts.isEmpty
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
@@ -382,6 +735,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                         _priceRange =
                                             const RangeValues(0, 100000);
                                         _sort = 'relevance';
+                                        _condition = null;
+                                        _size = null;
+                                        _brand = null;
+                                        _colour = null;
+                                        _categoryFilterId = null;
+                                        _nearbyOnly = false;
+                                        _nearbyIds = [];
                                       });
                                       _load();
                                     },
@@ -400,7 +760,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         : GridView.builder(
                             controller: _scrollController,
                             padding: const EdgeInsets.all(12),
-                            itemCount: _products.length + (_loadingMore ? 1 : 0),
+                            itemCount:
+                                _visibleProducts.length + (_loadingMore ? 1 : 0),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
                               crossAxisSpacing: 10,
@@ -408,10 +769,10 @@ class _SearchScreenState extends State<SearchScreen> {
                               childAspectRatio: 0.50,
                             ),
                             itemBuilder: (context, index) {
-                              if (index >= _products.length) {
+                              if (index >= _visibleProducts.length) {
                                 return const Center(child: CircularProgressIndicator());
                               }
-                              final product = _products[index];
+                              final product = _visibleProducts[index];
                               return ProductCard(
                                 product: product,
                                 isFavorite: _favoriteIds.contains(product.id),

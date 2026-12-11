@@ -380,6 +380,28 @@ class MarketplaceService {
     return _mapProducts(rows);
   }
 
+  /// Product ids ordered nearest-first for a known position. Only ids
+  /// return; coordinates stay server-side (same RPC as the home feed).
+  Future<List<String>> getNearestProductIds({
+    required double latitude,
+    required double longitude,
+    int limit = 200,
+  }) async {
+    final rows = await _client.rpc(
+      'nearest_product_ids',
+      params: {
+        'p_latitude': latitude,
+        'p_longitude': longitude,
+        'p_limit': limit,
+        'p_offset': 0,
+      },
+    );
+    return (rows as List<dynamic>)
+        .map((row) => (row as Map)['product_id']?.toString())
+        .whereType<String>()
+        .toList();
+  }
+
   Future<MarketplaceSearchPage> searchProducts({
     String query = '',
     String? categoryId,
