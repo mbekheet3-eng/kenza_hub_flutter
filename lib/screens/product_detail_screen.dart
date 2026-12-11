@@ -15,6 +15,7 @@ import '../models/category.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
 import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 import '../utils/relative_time.dart';
 import 'product_form_screen.dart';
 import 'conversation_screen.dart';
@@ -957,13 +958,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        if (product.condition != null)
+                        // Declared condition, exactly as the seller
+                        // picked it; this is the state the buyer sees
+                        // before paying and the protection-claim basis.
+                        if (ProductCondition.label(product.condition,
+                                Localizations.localeOf(context).languageCode) !=
+                            null)
                           Chip(
                             visualDensity: VisualDensity.compact,
                             label: Text(
-                              product.condition == 'new'
-                                  ? (Localizations.localeOf(context).languageCode == 'ar' ? 'جديد' : Localizations.localeOf(context).languageCode == 'fr' ? 'Neuf' : 'New')
-                                  : (Localizations.localeOf(context).languageCode == 'ar' ? 'مستعمل' : Localizations.localeOf(context).languageCode == 'fr' ? 'Occasion' : 'Used'),
+                              ProductCondition.label(
+                                  product.condition,
+                                  Localizations.localeOf(context)
+                                      .languageCode)!,
                             ),
                           ),
                         if (!product.hasVariants)

@@ -74,6 +74,19 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'This cannot be completed because related data exists, such as previous orders.',
         'Impossible de terminer car des données liées existent, comme des commandes précédentes.');
   }
+  if (raw.contains('products_condition_check')) {
+    // The four declared conditions are not enabled on this server yet
+    // (migration pending). The listing was NOT saved with a downgraded
+    // legacy condition; say so precisely instead of a generic error.
+    return t('حالة المنتج المختارة لسه مش مفعّلة على الخادم، فالإعلان ما اتحفظش بيها وما بدّلناهاش بـ«مستعمل». اختر «جديد» لو ينطبق على منتجك، أو استنى تفعيل الحالات الجديدة.',
+        'The selected product condition is not enabled on the server yet, so the listing was not saved with it and was not downgraded to "Used". Choose "New" if it applies, or wait until the new conditions are enabled.',
+        'L’état choisi n’est pas encore activé sur le serveur ; l’annonce n’a pas été enregistrée avec cet état et n’a pas été rétrogradée en « Occasion ». Choisissez « Neuf » si cela s’applique, ou attendez l’activation des nouveaux états.');
+  }
+  if (raw.contains('products_defect_details_required')) {
+    return t('اخترت «مستعمل فيه عيب»، فلازم تكتب العيب بوضوح في خانة العيوب قبل الحفظ.',
+        'You chose "Used, with a defect", so the defect must be described clearly in the defects field before saving.',
+        'Vous avez choisi « Occasion, avec un défaut » ; décrivez clairement le défaut avant d’enregistrer.');
+  }
   if (raw.contains('check constraint') || raw.contains('23514') || raw.contains('invalid input')) {
     return t('بعض البيانات المدخلة غير صحيحة. راجع الخانات وحاول مرة أخرى.',
         'Some entered data is invalid. Review the fields and try again.',

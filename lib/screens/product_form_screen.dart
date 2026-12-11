@@ -19,6 +19,7 @@ import '../models/service_area.dart';
 import '../services/marketplace_service.dart';
 import '../services/product_ai_suggestion_service.dart';
 import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 import '../widgets/egypt_location_selector.dart';
 import 'pro_seller_request_screen.dart';
 
@@ -54,6 +55,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _locationTouched = false;
   final _quantity = TextEditingController(text: '1');
   String? _condition;
+  // Seller confirmation that one of the product photos clearly shows
+  // the declared defect (required for used_with_defect).
+  bool _defectPhotoConfirmed = false;
   final _size = TextEditingController();
   // Measurements suffix preserved from an edited listing (the text inside
   // the "(...)" of a stored size), so re-saving never drops it. See
@@ -123,7 +127,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _legacyLocation = product.location!.trim();
       }
       _quantity.text = product.quantity.toString();
-      _condition = product.condition;
+      // Legacy 'used' is readable everywhere but no longer selectable:
+      // editing asks the seller to declare the precise condition.
+      _condition = ProductCondition.isSelectable(product.condition)
+          ? product.condition
+          : null;
+      _defectPhotoConfirmed =
+          product.condition == ProductCondition.usedWithDefect;
       // The stored size may carry a "(measurements)" suffix; it is split
       // into base + measurements once the category path is known (see
       // _splitStoredSizeForSystem in _loadCategories).
@@ -1409,8 +1419,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     try {
       final price = double.parse(_price.text.trim());
       final condition = _condition;
-      if (condition == null || !['new', 'used'].contains(condition)) {
-        throw Exception(_formText('اختر حالة المنتج: جديد أو مستعمل', 'Choose whether the item is new or used', 'Choisissez si l’article est neuf ou d’occasion'));
+      if (condition == null || !ProductCondition.isSelectable(condition)) {
+        throw Exception(_formText('اختر حالة المنتج: جديد، زي الجديد، مستعمل بحالة كويسة، أو مستعمل فيه عيب', 'Choose the product condition: new, like new, used in good condition, or used with a defect', 'Choisissez l’état du produit : neuf, comme neuf, occasion en bon état, ou occasion avec un défaut'));
+      }
+      if (ProductCondition.requiresDefectDetails(condition)) {
+        if (!ProductCondition.hasMeaningfulDefectText(_defects.text)) {
+          throw Exception(_formText('اخترت «مستعمل فيه عيب»، فلازم تكتب العيب بوضوح في خانة العيوب — «لا يوجد» مش كفاية.', 'You chose "Used, with a defect", so describe the defect clearly in the defects field — "None" is not enough.', 'Vous avez choisi « Occasion, avec un défaut » ; décrivez clairement le défaut — « Aucun » ne suffit pas.'));
+        }
+        if (!ProductCondition.defectPhotoRequirementMet(
+            imageCount: _currentImageCount,
+            defectPhotoConfirmed: _defectPhotoConfirmed)) {
+          throw Exception(_formText('لازم تصوّر العيب بوضوح: ضيف صورتين على الأقل للمنتج، واحدة منهم للعيب، وأكّد ده تحت خانة العيوب.', 'Photograph the defect clearly: add at least two product photos, one of them showing the defect, and confirm that below the defects field.', 'Photographiez clairement le défaut : ajoutez au moins deux photos, dont une du défaut, et confirmez-le sous le champ des défauts.'));
+        }
       }
       final quantity = _hasVariants ? 1 : int.parse(_quantity.text.trim());
       if (_hasVariants &&
@@ -1649,26 +1669,32 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: _condition,
-                    decoration: InputDecoration(
-                      labelText: _formText('حالة المنتج', 'Product condition', 'État du produit'),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      _formText('حالة المنتج', 'Product condition', 'État du produit'),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'new',
-                        child: Text(_formText('جديد', 'New', 'Neuf')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'used',
-                        child: Text(_formText('مستعمل', 'Used', 'Occasion')),
-                      ),
-                    ],
-                    validator: (value) => value == null
-                        ? _formText('اختر حالة المنتج', 'Select the product condition', 'Sélectionnez l’état du produit')
-                        : null,
-                    onChanged: _saving ? null : (value) => setState(() => _condition = value),
                   ),
+                  Text(
+                    _formText('الحالة اللي هتختارها هي اللي هيشوفها المشتري قبل الدفع، وهي مرجع أي مطالبة حماية.', 'The condition you pick is what the buyer sees before paying, and the reference for any protection claim.', 'L’état choisi est celui que l’acheteur voit avant de payer, et la référence de toute réclamation de protection.'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  for (final value in ProductCondition.selectable)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: value,
+                      groupValue: _condition,
+                      onChanged: _saving
+                          ? null
+                          : (selected) =>
+                              setState(() => _condition = selected),
+                      title: Text(ProductCondition.label(value,
+                          Localizations.localeOf(context).languageCode)!),
+                      subtitle: Text(ProductCondition.definition(value,
+                          Localizations.localeOf(context).languageCode)),
+                    ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _defects,
@@ -1678,13 +1704,37 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       labelText: _formText('العيوب', 'Defects', 'Défauts'),
                       hintText: _formText('اذكر أي عيوب بوضوح', 'Describe any defects clearly', 'Décrivez clairement tout défaut'),
                     ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? _formText(
-                            'اذكر العيوب، أو اكتب "لا يوجد" إن لم يكن هناك عيوب',
-                            'Describe the defects, or write "None" if there are none',
-                            'Décrivez les défauts, ou écrivez « Aucun » s’il n’y en a pas')
-                        : null,
+                    validator: (value) {
+                      if (ProductCondition.requiresDefectDetails(_condition)) {
+                        return ProductCondition.hasMeaningfulDefectText(value)
+                            ? null
+                            : _formText(
+                                'اكتب العيب بوضوح — «لا يوجد» مش كفاية مع حالة «مستعمل فيه عيب»',
+                                'Describe the defect clearly — "None" is not enough for "Used, with a defect"',
+                                'Décrivez clairement le défaut — « Aucun » ne suffit pas');
+                      }
+                      return value == null || value.trim().isEmpty
+                          ? _formText(
+                              'اذكر العيوب، أو اكتب "لا يوجد" إن لم يكن هناك عيوب',
+                              'Describe the defects, or write "None" if there are none',
+                              'Décrivez les défauts, ou écrivez « Aucun » s’il n’y en a pas')
+                          : null;
+                    },
                   ),
+                  if (ProductCondition.requiresDefectDetails(_condition))
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _defectPhotoConfirmed,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _defectPhotoConfirmed = value ?? false),
+                      title: Text(_formText(
+                        'صوّرت العيب بوضوح ضمن صور المنتج (صورتين على الأقل: واحدة للمنتج وواحدة للعيب)',
+                        'I photographed the defect clearly among the product photos (at least two photos: one of the item, one of the defect)',
+                        'J’ai photographié clairement le défaut parmi les photos du produit (au moins deux photos : une de l’article, une du défaut)')),
+                    ),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: Text(_formText('تفاصيل إضافية (اختياري)', 'Additional details (optional)', 'Détails supplémentaires (facultatif)')),

@@ -12,6 +12,7 @@ import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../services/buyer_state_service.dart';
 import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 import '../config/app_colors.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
@@ -143,7 +144,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,price,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,price,condition,defects,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -276,6 +277,25 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // The seller-declared condition is the claim reference:
+              // show it (and any declared defects) before the buyer
+              // describes how the received item differs from it.
+              Builder(builder: (context) {
+                final product = row['products'] is Map
+                    ? Map<String, dynamic>.from(row['products'] as Map)
+                    : const <String, dynamic>{};
+                final conditionLabel = ProductCondition.label(
+                    product['condition']?.toString(), language);
+                final defects = product['defects']?.toString().trim();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    language == 'ar'
+                        ? 'الحالة المعلنة من البائع: ${conditionLabel ?? 'غير محددة'}${defects != null && defects.isNotEmpty ? ' — العيوب المعلنة: $defects' : ''}. الحالة دي هي مرجع مراجعة المطالبة؛ اكتب أي اختلاف بينها وبين المنتج اللي استلمته.'
+                        : 'Seller-declared condition: ${conditionLabel ?? 'not specified'}${defects != null && defects.isNotEmpty ? ' — declared defects: $defects' : ''}. This condition is the reference for reviewing your claim; describe any difference from the item you received.',
+                  ),
+                );
+              }),
               DropdownButtonFormField<String>(
                 value: reason,
                 decoration: InputDecoration(labelText: language == 'ar' ? 'سبب الاعتراض' : 'Reason'),

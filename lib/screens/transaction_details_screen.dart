@@ -7,6 +7,7 @@ import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 import '../services/marketplace_transaction_service.dart';
 import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 
 class TransactionDetailsScreen extends StatefulWidget {
   const TransactionDetailsScreen({
@@ -184,6 +185,24 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
           title: Text(_t('الإبلاغ عن مشكلة في المنتج', 'Report an item issue',
               'Signaler un problème')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
+            // The seller-declared condition is the claim reference.
+            Builder(builder: (context) {
+              final language = Localizations.localeOf(context).languageCode;
+              final product = transaction['products'] is Map
+                  ? Map<String, dynamic>.from(transaction['products'] as Map)
+                  : const <String, dynamic>{};
+              final conditionLabel = ProductCondition.label(
+                  product['condition']?.toString(), language);
+              final defects = product['defects']?.toString().trim();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_t(
+                  'الحالة المعلنة من البائع: ${conditionLabel ?? 'غير محددة'}${defects != null && defects.isNotEmpty ? ' — العيوب المعلنة: $defects' : ''}. الحالة دي هي مرجع مراجعة المطالبة؛ اكتب أي اختلاف بينها وبين المنتج اللي استلمته.',
+                  'Seller-declared condition: ${conditionLabel ?? 'not specified'}${defects != null && defects.isNotEmpty ? ' — declared defects: $defects' : ''}. This condition is the reference for reviewing your claim; describe any difference from the item you received.',
+                  'État déclaré par le vendeur : ${conditionLabel ?? 'non précisé'}${defects != null && defects.isNotEmpty ? ' — défauts déclarés : $defects' : ''}. Cet état est la référence pour examiner votre réclamation ; décrivez toute différence avec l’article reçu.',
+                )),
+              );
+            }),
             DropdownButtonFormField<String>(
               value: reason,
               items: [
