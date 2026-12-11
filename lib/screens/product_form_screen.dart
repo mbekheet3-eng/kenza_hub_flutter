@@ -18,6 +18,7 @@ import '../services/marketplace_service.dart';
 import '../services/product_ai_suggestion_service.dart';
 import '../utils/price_format.dart';
 import '../widgets/egypt_location_selector.dart';
+import 'pro_seller_request_screen.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({super.key, this.product});
@@ -1048,7 +1049,38 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   Widget _buildVariantEditor() {
-    if (!_isProSeller) return const SizedBox.shrink();
+    if (!_isProSeller) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _variantText('طوّر حسابك إلى Kenza Pro', 'Upgrade to Kenza Pro', 'Passez à Kenza Pro'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(_variantText(
+                'لإدارة مخزون الألوان والمقاسات وإضافة منتجات متعددة بسهولة، يمكنك طلب الانضمام إلى Kenza Pro.',
+                'Request Kenza Pro to manage color and size stock and publish products more efficiently.',
+                'Demandez Kenza Pro pour gérer les stocks par couleur et taille et publier plus facilement.',
+              )),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const ProSellerRequestScreen()),
+                        ),
+                icon: const Icon(Icons.storefront_outlined),
+                label: Text(_variantText('اعرف مزايا Kenza Pro', 'Explore Kenza Pro', 'Découvrir Kenza Pro')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
