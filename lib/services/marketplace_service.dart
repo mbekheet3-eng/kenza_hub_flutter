@@ -657,18 +657,10 @@ class MarketplaceService {
           urlsByPath[result.path] = result.signedUrl;
           _signedImageUrlCache['$userScope::${result.path}'] =
               _CachedSignedImageUrl(result.signedUrl, expiresAt);
-        } else if (result is SignedUrlFailure) {
-          throw StateError(
-            'Unable to create a signed URL for product image: ${result.path}',
-          );
         }
+        // Missing thumbnail/original: skip, fallback handles it.
       }
 
-      for (final path in pathsToSign) {
-        if (!urlsByPath.containsKey(path)) {
-          throw StateError('No signed URL returned for product image: $path');
-        }
-      }
     }
 
     _pruneSignedImageUrlCache(DateTime.now());
@@ -759,7 +751,7 @@ class MarketplaceService {
       final paths = pathsByProduct[index];
       return Product.fromMap(
         rows[index],
-        signedImageUrls: paths.map((path) => urlsByPath[path]!).toList(),
+        signedImageUrls: paths.map((path) => urlsByPath[path]).whereType<String>().toList(),
         paths: paths,
       );
     });
