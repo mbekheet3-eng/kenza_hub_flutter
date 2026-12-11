@@ -335,18 +335,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         final row = rows[index];
         final messages = _messagesOf(row);
         messages.sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
-        // Image-only messages have an empty body; show the generic
-        // preview instead of a blank line (the image column is not
-        // selected here so the inbox keeps working before the
-        // conversation-images migration reaches PROD).
-        final lastBody = messages.isEmpty
-            ? null
-            : messages.first['body']?.toString().trim();
-        final preview = messages.isEmpty
-            ? AppStrings.of(context)!.startConversationShort
-            : (lastBody == null || lastBody.isEmpty
-                ? AppStrings.of(context)!.messagePreviewFallback
-                : lastBody);
+        final preview = messages.isEmpty ? AppStrings.of(context)!.startConversationShort : (messages.first['body']?.toString() ?? AppStrings.of(context)!.messagePreviewFallback);
         final unread = _unreadIn(row);
         return ListTile(
           tileColor: unread > 0
@@ -459,8 +448,12 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
             builder: (context, notifSnapshot) {
               var unreadNotifications = 0;
               try {
+                // New-message notifications are already counted in the
+                // messages tab badge as unread messages; counting them
+                // here too would count one message twice.
                 unreadNotifications = (notifSnapshot.data ?? const [])
-                    .where((n) => n['is_read'] != true)
+                    .where((n) =>
+                        n['is_read'] != true && n['type'] != 'new_message')
                     .length;
               } catch (_) {
                 unreadNotifications = 0;
