@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +19,31 @@ import 'services/auth_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
 
-Future<void> main() async {
+/// True only after Firebase initialized successfully in PROD. Crash
+/// reporting must never touch Crashlytics before that (TEST builds never
+/// initialize the production Firebase project at all).
+bool _crashlyticsReady = false;
+
+void main() {
+  // Zone guard: uncaught async errors anywhere in startup/app are logged
+  // and, in PROD, reported as fatal Crashlytics errors instead of dying
+  // silently. The app itself is unchanged (_bootstrap is the old main).
+  runZonedGuarded(
+    () async {
+      await _bootstrap();
+    },
+    (error, stackTrace) {
+      debugPrint('Uncaught zone error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (_crashlyticsReady) {
+        FirebaseCrashlytics.instance
+            .recordError(error, stackTrace, fatal: true);
+      }
+    },
+  );
+}
+
+Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // White status/navigation bars with dark icons, matching the app
@@ -59,6 +86,19 @@ Future<void> main() async {
       defaultTargetPlatform == TargetPlatform.android) {
     try {
       await Firebase.initializeApp();
+      // Crash monitoring (PROD Android only, same gate as Analytics/FCM):
+      // framework errors and platform-dispatcher errors go to Crashlytics;
+      // the zone guard in main() covers uncaught async errors.
+      await FirebaseCrashlytics.instance
+          .setCrashlyticsCollectionEnabled(true);
+      FlutterError.onError =
+          FirebaseCrashlytics.instance.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stackTrace) {
+        FirebaseCrashlytics.instance
+            .recordError(error, stackTrace, fatal: true);
+        return true;
+      };
+      _crashlyticsReady = true;
       analyticsObservers.add(
         FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
       );
