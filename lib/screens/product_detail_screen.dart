@@ -292,6 +292,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _categories = _service.getCategories();
     _myRequestState = _transactionService.getMyProductRequestState(widget.productId);
     _loadFavoriteStatus();
+    // Best-effort view counting for the seller's stats; no-ops until
+    // the view_count migration reaches this environment.
+    _service.recordProductView(widget.productId);
   }
 
   @override

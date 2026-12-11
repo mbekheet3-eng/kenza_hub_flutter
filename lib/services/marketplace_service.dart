@@ -34,6 +34,26 @@ class MarketplaceSearchPage {
   final bool hasMore;
 }
 
+class ProductEngagement {
+  const ProductEngagement({this.views, this.favorites = 0, this.offers = 0});
+  final int? views;
+  final int favorites;
+  final int offers;
+}
+
+class SellerStatsSummary {
+  const SellerStatsSummary({
+    this.soldCount = 0,
+    this.revenue = 0,
+    this.pendingOrders = 0,
+    this.pendingOffers = 0,
+  });
+  final int soldCount;
+  final double revenue;
+  final int pendingOrders;
+  final int pendingOffers;
+}
+
 class _ProductImageReviewException implements Exception {
   const _ProductImageReviewException(this.message, {required this.retryable});
 
@@ -1282,6 +1302,254 @@ class MarketplaceService {
 
     if (needsImageReview) {
       await _reviewProductImages(productId);
+    }
+  }
+
+
+  /// Views/favourites/offers per owned product. Views come from the
+  /// view_count column added by the seller-recommendations migration;
+  /// until it is approved for PROD that query fails soft and views stay
+  /// null (hidden) instead of breaking the screen.
+  Future<Map<String, ProductEngagement>> getMyProductEngagement(
+    List<String> productIds,
+  ) async {
+    final user = _client.auth.currentUser;
+    if (user == null || productIds.isEmpty) return {};
+    final favorites = <String, int>{};
+    final offers = <String, int>{};
+    final views = <String, int>{};
+    await Future.wait([
+      () async {
+        final counts = await Future.wait(
+          productIds.map(getFavoriteCount),
+        );
+        for (var i = 0; i < productIds.length; i++) {
+          favorites[productIds[i]] = counts[i];
+        }
+      }(),
+      () async {
+        try {
+          final rows = await _client
+              .from('product_offers')
+              .select('product_id')
+              .eq('seller_id', user.id)
+              .inFilter('product_id', productIds);
+          for (final row in rows) {
+            final id = row['product_id'] as String;
+            offers[id] = (offers[id] ?? 0) + 1;
+          }
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final rows = await _client
+              .from('products')
+              .select('id,view_count')
+              .eq('owner_id', user.id)
+              .inFilter('id', productIds);
+          for (final row in rows) {
+            views[row['id'] as String] =
+                (row['view_count'] as num?)?.toInt() ?? 0;
+          }
+        } catch (_) {}
+      }(),
+    ]);
+    return {
+      for (final id in productIds)
+        id: ProductEngagement(
+          views: views[id],
+          favorites: favorites[id] ?? 0,
+          offers: offers[id] ?? 0,
+        ),
+    };
+  }
+
+  /// Moderation rejection reasons per owned product, when the column
+  /// exists (seller-recommendations migration, TEST first). Empty map
+  /// before that, so the UI simply shows the generic draft explanation.
+  Future<Map<String, String>> getMyProductReviewReasons() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return {};
+    try {
+      final rows = await _client
+          .from('products')
+          .select('id,review_rejection_reason')
+          .eq('owner_id', user.id)
+          .not('review_rejection_reason', 'is', null);
+      return {
+        for (final row in rows)
+          if ((row['review_rejection_reason'] as String?)?.trim().isNotEmpty ==
+              true)
+            row['id'] as String:
+                (row['review_rejection_reason'] as String).trim(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Sales/revenue/pending summary from the seller's real orders and
+  /// offers. Revenue counts delivered/completed orders only.
+  Future<SellerStatsSummary> getSellerStats() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return const SellerStatsSummary();
+    var sold = 0;
+    var revenue = 0.0;
+    var pendingOrders = 0;
+    var pendingOffers = 0;
+    try {
+      final orders = await _client
+          .from('product_orders')
+          .select('status,agreed_price,quantity')
+          .eq('seller_id', user.id);
+      for (final row in orders) {
+        final status = row['status'] as String?;
+        if (status == 'delivered' || status == 'completed') {
+          sold++;
+          revenue += ((row['agreed_price'] as num?)?.toDouble() ?? 0) *
+              ((row['quantity'] as num?)?.toInt() ?? 1);
+        } else if (status == 'pending') {
+          pendingOrders++;
+        }
+      }
+    } catch (_) {}
+    try {
+      final offers = await _client
+          .from('product_offers')
+          .select('id')
+          .eq('seller_id', user.id)
+          .eq('status', 'pending');
+      pendingOffers = offers.length;
+    } catch (_) {}
+    return SellerStatsSummary(
+      soldCount: sold,
+      revenue: revenue,
+      pendingOrders: pendingOrders,
+      pendingOffers: pendingOffers,
+    );
+  }
+
+  /// Best-effort view counting; silently no-ops until the migration
+  /// reaches the environment (RPC absent on PROD before approval).
+  Future<void> recordProductView(String productId) async {
+    try {
+      await _client.rpc(
+        'increment_product_view',
+        params: {'p_product_id': productId},
+      );
+    } catch (_) {}
+  }
+
+  Future<void> setMyProductStatus(String productId, String status) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw Exception('Authentication required');
+    final updated = await _client
+        .from('products')
+        .update({'status': status})
+        .eq('id', productId)
+        .eq('owner_id', user.id)
+        .select('id');
+    if (updated.isEmpty) throw Exception('Product not found');
+  }
+
+  /// Renew: bump the listing back to the top of newest-first ordering
+  /// (created_at is the ordering field; there is no updated_at) and
+  /// republish it if it was hidden/archived. Drafts still need review,
+  /// so they cannot be renewed into published from here.
+  Future<void> renewProduct(Product product) async {
+    if (product.status == 'draft') {
+      throw Exception('Draft listings must pass review before publishing');
+    }
+    final user = _client.auth.currentUser;
+    if (user == null) throw Exception('Authentication required');
+    final updated = await _client
+        .from('products')
+        .update({
+          'status': 'published',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', product.id)
+        .eq('owner_id', user.id)
+        .select('id');
+    if (updated.isEmpty) throw Exception('Product not found');
+  }
+
+  /// Copy a listing as a new draft. Image objects are duplicated in
+  /// storage (not shared), so deleting either listing can never strip
+  /// the other's photos.
+  Future<String> copyProductAsDraft(Product product) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw Exception('Authentication required');
+    final created = await _client
+        .from('products')
+        .insert({
+          'owner_id': user.id,
+          'category_id': product.categoryId,
+          'title': product.title,
+          'description': product.description,
+          'custom_category_name': product.customCategoryName,
+          'price': product.price,
+          'currency': product.currency,
+          'status': 'draft',
+          'audience': product.audience,
+          'condition': product.condition,
+          'location': product.location,
+          'service_area_id': product.serviceAreaId,
+          'size': product.size,
+          'brand': product.brand,
+          'material': product.material,
+          'defects': product.defects,
+          'quantity': product.hasVariants ? 1 : product.quantity,
+          'has_variants': product.hasVariants,
+        })
+        .select('id')
+        .single();
+    final newId = created['id'] as String;
+    final uploaded = <String>[];
+    try {
+      if (product.hasVariants && product.variants.isNotEmpty) {
+        await _client.from('product_variants').insert([
+          for (final v in product.variants)
+            ProductVariant(color: v.color, size: v.size, quantity: v.quantity)
+                .toInsertMap(newId),
+        ]);
+      }
+      final imageRows = <Map<String, dynamic>>[];
+      for (var i = 0; i < product.imagePaths.length; i++) {
+        final bytes =
+            await _client.storage.from(bucket).download(product.imagePaths[i]);
+        final path =
+            '${user.id}/$newId/copy_${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
+        await _client.storage.from(bucket).uploadBinary(
+              path,
+              bytes,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
+                upsert: false,
+              ),
+            );
+        uploaded.add(path);
+        await _uploadThumbnail(path, bytes);
+        imageRows.add({
+          'product_id': newId,
+          'storage_path': path,
+          'sort_order': i,
+        });
+      }
+      if (imageRows.isNotEmpty) {
+        await _client.from('product_images').insert(imageRows);
+      }
+      return newId;
+    } catch (_) {
+      try {
+        await _client.from('products').delete().eq('id', newId);
+      } catch (_) {}
+      if (uploaded.isNotEmpty) {
+        try {
+          await _client.storage.from(bucket).remove(uploaded);
+        } catch (_) {}
+      }
+      rethrow;
     }
   }
 
