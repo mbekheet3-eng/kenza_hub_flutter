@@ -102,6 +102,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Map<String, dynamic>? _aiSuggestion;
   String? _aiError;
   String? _error;
+  // Persistent pickup-point warning: stays on screen (with retry)
+  // instead of a transient snackbar after the form closes.
+  String? _pickupWarning;
+  String? _savedProductId;
   bool _categoryTouched = false;
   String? _autoCategoryName;
 
@@ -150,12 +154,24 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _existingImageUrls.addAll(product.imageUrls);
     }
     _title.addListener(_applyAutoCategory);
+    for (final controller in [
+      _title, _description, _price, _quantity, _defects,
+      _customCategoryName,
+    ]) {
+      controller.addListener(_refreshMissing);
+    }
     _loadCategories();
   }
 
   @override
   void dispose() {
     _title.removeListener(_applyAutoCategory);
+    for (final controller in [
+      _title, _description, _price, _quantity, _defects,
+      _customCategoryName,
+    ]) {
+      controller.removeListener(_refreshMissing);
+    }
     _serviceStatusSub?.cancel();
     _title.dispose();
     _description.dispose();
@@ -1400,6 +1416,118 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return base.isEmpty ? legacy : '$base ($legacy)';
   }
 
+
+  void _refreshMissing() {
+    if (mounted) setState(() {});
+  }
+
+  /// Essentials that must be complete before publishing. The publish
+  /// button stays disabled and this list is shown until it is empty.
+  List<String> get _missingEssentials {
+    final missing = <String>[];
+    if (_currentImageCount == 0) {
+      missing.add(_formText('صورة واحدة على الأقل للمنتج',
+          'At least one product photo', 'Au moins une photo du produit'));
+    }
+    if (_title.text.trim().isEmpty) {
+      missing.add(_formText('عنوان المنتج', 'Product title',
+          'Titre du produit'));
+    }
+    if (_description.text.trim().length < 20) {
+      missing.add(_formText('وصف المنتج (20 حرفًا على الأقل)',
+          'Product description (at least 20 characters)',
+          'Description (20 caractères minimum)'));
+    }
+    final price = double.tryParse(_price.text.trim());
+    if (price == null || price <= 0) {
+      missing.add(_formText('سعر صحيح أكبر من صفر',
+          'A valid price above zero', 'Un prix valide supérieur à zéro'));
+    }
+    if (_selectedLeafCategoryId == null) {
+      missing.add(_formText('اختيار التصنيف حتى آخر مستوى',
+          'Choose the category down to its last level',
+          'Choisir la catégorie jusqu’au dernier niveau'));
+    }
+    if (_isOtherCategory && _customCategoryName.text.trim().isEmpty) {
+      missing.add(_formText('اسم التصنيف المخصص',
+          'Custom category name', 'Nom de catégorie personnalisé'));
+    }
+    if (_condition == null ||
+        !ProductCondition.isSelectable(_condition)) {
+      missing.add(_formText('حالة المنتج', 'Product condition',
+          'État du produit'));
+    }
+    if (ProductCondition.requiresDefectDetails(_condition)) {
+      if (!ProductCondition.hasMeaningfulDefectText(_defects.text)) {
+        missing.add(_formText('كتابة العيب بوضوح',
+            'Describe the defect clearly',
+            'Décrire clairement le défaut'));
+      }
+      if (!ProductCondition.defectPhotoRequirementMet(
+          imageCount: _currentImageCount,
+          defectPhotoConfirmed: _defectPhotoConfirmed)) {
+        missing.add(_formText(
+            'صورتان على الأقل، واحدة للعيب، مع التأكيد',
+            'At least two photos, one of the defect, confirmed',
+            'Au moins deux photos, dont une du défaut, confirmées'));
+      }
+    }
+    if (_hasVariants) {
+      final variants = _variantDrafts
+          .expand((row) => row.toVariants(_currentSizeSystem))
+          .toList();
+      if (variants.isEmpty ||
+          _variantDrafts
+              .any((row) => !row.hasValidRange(_currentSizeSystem))) {
+        missing.add(_formText('تركيبة لون/مقاس واحدة صحيحة على الأقل',
+            'At least one valid color/size combination',
+            'Au moins une combinaison couleur/taille valide'));
+      }
+    } else {
+      final quantity = int.tryParse(_quantity.text.trim());
+      if (quantity == null || quantity < 1) {
+        missing.add(_formText('كمية صحيحة لا تقل عن 1',
+            'A quantity of at least 1', 'Une quantité d’au moins 1'));
+      }
+    }
+    if (_gender == null && !_loading) {
+      missing.add(_formText('استكمال بيانات الحساب (النوع)',
+          'Complete your account details (gender)',
+          'Compléter les informations du compte'));
+    }
+    return missing;
+  }
+
+  Future<void> _retryPickupPointSave() async {
+    final productId = _savedProductId;
+    if (productId == null ||
+        _pickupLatitude == null ||
+        _pickupLongitude == null) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _service.saveProductPickupPoint(
+        productId: productId,
+        latitude: _pickupLatitude!,
+        longitude: _pickupLongitude!,
+      );
+      if (!mounted) return;
+      setState(() => _pickupWarning = null);
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _pickupWarning = _formText(
+              'لسه تعذر حفظ نقطة الاستلام. الإعلان نفسه محفوظ؛ جرّب تاني أو اقفل وعدّل الإعلان بعدين.',
+              'The pickup point still could not be saved. The listing itself is saved; retry, or close and edit the listing later.',
+              'Le point de retrait n’a toujours pas pu être enregistré. L’annonce est enregistrée ; réessayez ou fermez.',
+            ));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final categoryId = _selectedLeafCategoryId;
@@ -1522,11 +1650,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       }
       if (mounted) {
         if (pickupPointWarning != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(pickupPointWarning)),
-          );
+          // Keep the form open with a persistent, visible warning and
+          // a retry button instead of a transient snackbar.
+          setState(() {
+            _pickupWarning = pickupPointWarning;
+            _savedProductId = productId;
+          });
+        } else {
+          Navigator.of(context).pop(true);
         }
-        Navigator.of(context).pop(true);
       }
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -1974,9 +2106,121 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ],
+                  if (_isEditing && widget.product!.status == 'draft') ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(_formText(
+                        'الإعلان ده لسه لم يُنشر: بيتراجع (الصور والبيانات) قبل النشر للتأكد من مطابقته لسياسات كنزا. عدّل أي حاجة ناقصة وابعتُه تاني، وهيوصلك إشعار داخل التطبيق عند النشر أو الرفض مع سبب الرفض لو حصل.',
+                        'This listing is not published yet: it is reviewed (photos and details) before publishing to check it follows Kanza policies. Fix anything missing and resubmit; you will get an in-app notification when it is published or rejected, with the rejection reason if any.',
+                        'Cette annonce n’est pas encore publiée : elle est révisée avant publication. Corrigez ce qui manque et resoumettez ; vous serez notifié dans l’application, avec le motif en cas de refus.',
+                      )),
+                    ),
+                  ],
+                  if (_pickupWarning != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.warning_amber_outlined,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onErrorContainer),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _pickupWarning!,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              FilledButton.icon(
+                                onPressed:
+                                    _saving ? null : _retryPickupPointSave,
+                                icon: const Icon(Icons.refresh, size: 18),
+                                label: Text(_formText(
+                                    'إعادة حفظ نقطة الاستلام',
+                                    'Retry saving pickup point',
+                                    'Réessayer le point de retrait')),
+                              ),
+                              OutlinedButton(
+                                onPressed: _saving
+                                    ? null
+                                    : () =>
+                                        Navigator.of(context).pop(true),
+                                child: Text(_formText(
+                                    'إغلاق (الإعلان محفوظ)',
+                                    'Close (listing is saved)',
+                                    'Fermer (annonce enregistrée)')),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (_missingEssentials.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _formText(
+                                'قبل النشر، لسه ناقص:',
+                                'Before publishing, still missing:',
+                                'Avant de publier, il manque :'),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          for (final item in _missingEssentials)
+                            Text('• $item'),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: _saving || _loading || _gender == null ? null : _save,
+                    onPressed: _saving ||
+                            _loading ||
+                            _missingEssentials.isNotEmpty
+                        ? null
+                        : _save,
                     child: _saving
                         ? const SizedBox(
                             height: 20,
