@@ -907,6 +907,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     final isSeller = row['seller_id'] == _userId;
     final status = row['status'];
     if (_protectionClaimable(row)) return true;
+    if (row['_kind'] == 'offer' && status == 'accepted') return false;
     if (isSeller) {
       if (status == 'pending') return true;
       if (status == 'accepted') {
@@ -1002,6 +1003,57 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     }
     if (status == 'delivered') return (strings.nextConfirmReceipt, true);
     return null;
+  }
+
+
+  String _t(String ar, String en, String fr) {
+    final l = Localizations.localeOf(context).languageCode;
+    return l == 'ar' ? ar : l == 'fr' ? fr : en;
+  }
+
+  /// Explicit "what you must do" sentence for needs-action cards.
+  String? _requiredAction(Map<String, dynamic> row) {
+    if (!_needsMyAction(row)) return null;
+    final isSeller = row['seller_id'] == _userId;
+    final status = row['status'];
+    final isOffer = row['_kind'] == 'offer';
+    String sentence;
+    if (_protectionClaimable(row)) {
+      sentence = _t('الإبلاغ عن أي مشكلة في المنتج قبل انتهاء مدة الحماية',
+          'Report any problem with the item before protection ends',
+          'Signalez tout problème avant la fin de la protection');
+    } else if (isSeller && status == 'pending') {
+      sentence = isOffer
+          ? _t('قبول أو رفض عرض السعر، أو إرسال عرض مضاد',
+              'Accept or reject the price offer, or send a counteroffer',
+              "Accepter ou refuser l'offre, ou faire une contre-offre")
+          : _t('قبول أو رفض الطلب', 'Accept or reject the order',
+              'Accepter ou refuser la commande');
+    } else if (isSeller && status == 'accepted' &&
+        row['postponement_requested_at'] != null) {
+      sentence = _t('الرد على طلب التأجيل بالموافقة أو الرفض',
+          'Approve or decline the postponement request',
+          'Approuver ou refuser la demande de délai');
+    } else if (isSeller && status == 'accepted') {
+      sentence = _t('تسليم الطلب للمشتري، ثم الضغط على «تأكيد التسليم»',
+          'Deliver the order to the buyer, then tap "Mark as delivered"',
+          'Livrez la commande, puis touchez « Marquer comme livré »');
+    } else if (isOffer && status == 'pending' && row['counter_price'] != null) {
+      sentence = _t('قبول أو رفض العرض المضاد من البائع',
+          "Accept or decline the seller's counteroffer",
+          'Accepter ou refuser la contre-offre du vendeur');
+    } else if (!isSeller && status == 'accepted') {
+      sentence = _t('دفع قيمة الطلب حتى لا يُلغى ويُفك الحجز',
+          'Pay for the order so it is not cancelled',
+          'Payer la commande pour éviter son annulation');
+    } else if (!isSeller && status == 'delivered') {
+      sentence = _t('تأكيد استلام المنتج بعد معاينته',
+          'Confirm receipt after checking the item',
+          "Confirmer la réception après vérification de l'article");
+    } else {
+      return null;
+    }
+    return '${_t('المطلوب منك', 'Action needed from you', 'Action requise de votre part')}: $sentence';
   }
 
   String? _paymentFulfillmentLabel(Map<String, dynamic> row) {
@@ -1122,7 +1174,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       }
       menu.add(PopupMenuItem(value: 'cancel_accepted', child: Text(strings.cancelOrderLabel)));
     } else if (_protectionClaimable(row)) {
-      secondary.add(OutlinedButton(
+      primary.add(FilledButton(
         style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         onPressed: () => _openProtectionClaim(row),
         child: Text(strings.reportIssueLabel),
@@ -1249,7 +1301,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (next != null && status != 'pending') ...[
+              if (next != null && status != 'pending' && _requiredAction(row) == null) ...[
                 Row(
                   children: [
                     Icon(
@@ -1369,6 +1421,35 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                     chip(strings.buyerProtectionBadge, theme.colorScheme.tertiary),
                 ],
               ),
+              if (_requiredAction(row) != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.bolt, size: 20, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _requiredAction(row)!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               _actionButtons(row),
             ],
           ),
