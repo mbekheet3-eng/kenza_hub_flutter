@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import '../utils/friendly_error.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,10 +27,32 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
   final _focusNode = FocusNode();
   bool _busy = false;
 
+  // Supabase refuses a new email code within 60 seconds of the last one
+  // (smtp_max_frequency). Count down instead of letting the user tap
+  // resend and get a rate-limit error. The first code was just sent
+  // before this screen opened, so the countdown starts on entry.
+  static const _resendCooldownSeconds = 60;
+  int _resendIn = _resendCooldownSeconds;
+  Timer? _resendTimer;
+
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_handleFocusChange);
+    _startResendCooldown();
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendIn = _resendCooldownSeconds);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _resendIn <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _resendIn = 0);
+        return;
+      }
+      setState(() => _resendIn--);
+    });
   }
 
   void _handleFocusChange() {
@@ -37,6 +61,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _focusNode.removeListener(_handleFocusChange);
     _focusNode.dispose();
     _code.dispose();
@@ -92,6 +117,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
         await _auth.resendSignupEmailOtp(widget.email);
       }
       _code.clear();
+      if (mounted) _startResendCooldown();
       if (mounted) {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
@@ -99,6 +125,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
         );
       }
     } catch (error) {
+      if (mounted) _startResendCooldown();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.emailOtpResendFailed))),
@@ -258,9 +285,28 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
                   : Text(strings.verifyEmailCode),
             ),
             const SizedBox(height: 8),
+            Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'الكود صالح ١٥ دقيقة. لو طلبت كودًا جديدًا، استخدم أحدث كود يوصلك بس.'
+                  : Localizations.localeOf(context).languageCode == 'fr'
+                      ? 'Le code est valable 15 minutes. Si vous en demandez un nouveau, utilisez uniquement le plus récent.'
+                      : 'The code is valid for 15 minutes. If you request a new one, use only the newest code.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
             TextButton(
-              onPressed: _busy ? null : _resend,
-              child: Text(strings.resendEmailCode),
+              onPressed: _busy || _resendIn > 0 ? null : _resend,
+              child: Text(
+                _resendIn > 0
+                    ? (Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'إعادة الإرسال بعد $_resendIn ثانية'
+                        : Localizations.localeOf(context).languageCode == 'fr'
+                            ? 'Renvoyer dans $_resendIn s'
+                            : 'Resend in $_resendIn s')
+                    : strings.resendEmailCode,
+              ),
             ),
           ],
         ),
