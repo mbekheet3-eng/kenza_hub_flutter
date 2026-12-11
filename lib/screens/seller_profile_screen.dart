@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
@@ -7,6 +6,7 @@ import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
+import '../services/seller_follow_service.dart';
 import '../utils/relative_time.dart';
 import '../widgets/egypt_location_selector.dart';
 import '../widgets/member_avatar.dart';
@@ -30,6 +30,8 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   bool _loading = true;
   bool _savingLocation = false;
   bool _following = false;
+  int? _followerCount;
+  final _followService = SellerFollowService();
   String? _error;
   bool get _isOwnProfile => Supabase.instance.client.auth.currentUser?.id == widget.sellerId;
 
@@ -37,19 +39,28 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   void initState() { super.initState(); _load(); _loadFollow(); }
 
   Future<void> _loadFollow() async {
-    final prefs = await SharedPreferences.getInstance();
+    // Server follows with on-device fallback (see SellerFollowService).
+    final results = await Future.wait<dynamic>([
+      _followService.isFollowing(widget.sellerId),
+      _followService.followerCount(widget.sellerId),
+    ]);
     if (!mounted) return;
-    setState(() => _following =
-        (prefs.getStringList('followed_sellers') ?? []).contains(widget.sellerId));
+    setState(() {
+      _following = results[0] as bool;
+      _followerCount = results[1] as int?;
+    });
   }
 
   Future<void> _toggleFollow() async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList('followed_sellers') ?? [];
-    if (_following) { list.remove(widget.sellerId); } else { list.add(widget.sellerId); }
-    await prefs.setStringList('followed_sellers', list);
+    final following = await _followService.toggleFollow(widget.sellerId);
     if (!mounted) return;
-    setState(() => _following = !_following);
+    setState(() {
+      _following = following;
+      if (_followerCount != null) {
+        _followerCount = (_followerCount! + (following ? 1 : -1))
+            .clamp(0, 1 << 31);
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -348,6 +359,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 5), Text(strings.sellerOnKenza),
                             const SizedBox(height: 5), Text('$_productCount ${strings.productsCount}'),
+                            if (_followerCount != null) ...[
+                              const SizedBox(height: 5),
+                              Text('$_followerCount ${Localizations.localeOf(context).languageCode == 'ar' ? 'متابِع' : Localizations.localeOf(context).languageCode == 'fr' ? 'abonnés' : 'followers'}'),
+                            ],
                             Builder(builder: (context) {
                               final summary = _details?['summary'] as Map<String, dynamic>?;
                               final average = (summary?['average_rating'] as num?)?.toDouble();
