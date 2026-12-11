@@ -519,7 +519,10 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         SnackBar(content: Text(message)),
       );
       await _refresh();
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint(
+          'Order/offer status update failed (table=$table status=$status): $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       final language = Localizations.localeOf(context).languageCode;
       final errorText = error.toString().replaceFirst('Exception: ', '');
@@ -602,7 +605,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         SnackBar(content: Text(language == 'ar' ? 'تم إرسال العرض المضاد' : language == 'fr' ? 'Contre-offre envoyée' : 'Counteroffer sent')),
       );
       await _refresh();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Counteroffer failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppStrings.of(context)!.statusUpdateFailed)),
@@ -674,7 +679,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(language == 'ar' ? 'تم إرسال طلب التأجيل للبائع' : language == 'fr' ? 'Demande envoyée au vendeur' : 'Postponement request sent to seller')));
       await _refresh();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Order postponement request failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.of(context)!.statusUpdateFailed)));
     }
@@ -689,7 +696,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         ? (language == 'ar' ? 'وافقت على التأجيل' : language == 'fr' ? 'Prolongation acceptée' : 'Postponement approved')
         : (language == 'ar' ? 'رفضت التأجيل' : language == 'fr' ? 'Prolongation refusée' : 'Postponement declined'))));
       await _refresh();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Order postponement response failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.of(context)!.statusUpdateFailed)));
     }
@@ -755,7 +764,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(language == 'ar' ? 'تم إلغاء الطلب وإعادة المخزون' : language == 'fr' ? 'Commande annulée et stock restauré' : 'Order cancelled and stock restored')));
       await _refresh();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Cancel accepted order failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(strings.statusUpdateFailed)));
     }
@@ -790,7 +801,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         ),
       );
       if (mounted) await _refresh();
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('Contact seller for accepted order failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppStrings.of(context)!.conversationOpenFailed)),

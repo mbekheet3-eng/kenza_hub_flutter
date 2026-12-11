@@ -1515,7 +1515,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (!mounted) return;
       setState(() => _pickupWarning = null);
       Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Retry pickup point save failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         setState(() => _pickupWarning = _formText(
               'لسه تعذر حفظ نقطة الاستلام. الإعلان نفسه محفوظ؛ جرّب تاني أو اقفل وعدّل الإعلان بعدين.',
@@ -1641,7 +1643,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         } else if (_isEditing && !_pickupPointExists) {
           await _service.removeProductPickupPoint(productId);
         }
-      } catch (_) {
+      } catch (error, stackTrace) {
+        debugPrint(
+            'Listing saved but pickup point save failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
         pickupPointWarning = _formText(
           'تم حفظ الإعلان، لكن تعذر حفظ نقطة الاستلام. يمكنك تعديل الإعلان والمحاولة مرة أخرى.',
           'Your listing was saved, but its pickup point could not be saved. Edit the listing to retry.',
@@ -1660,7 +1665,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           Navigator.of(context).pop(true);
         }
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('Product save failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _saving = false);
