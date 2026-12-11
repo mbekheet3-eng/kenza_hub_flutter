@@ -257,23 +257,23 @@ class _SearchScreenState extends State<SearchScreen> {
                         labelText: strings.sortByLabel,
                       ),
                       items: [
-                      DropdownMenuItem(
-                        value: 'relevance',
-                        child: Text(strings.relevanceLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: 'newest',
-                        child: Text(strings.newestLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: 'price_low',
-                        child: Text(strings.priceLowLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: 'price_high',
-                        child: Text(strings.priceHighLabel),
-                      ),
-                    ],
+                        DropdownMenuItem(
+                          value: 'relevance',
+                          child: Text(strings.relevanceLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'newest',
+                          child: Text(strings.newestLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_low',
+                          child: Text(strings.priceLowLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_high',
+                          child: Text(strings.priceHighLabel),
+                        ),
+                      ],
                       onChanged: (value) {
                         setState(() => _sort = value ?? 'relevance');
                         _load();
