@@ -1205,7 +1205,6 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     final next = _nextAction(row);
     // For pending transactions, the single status chip reflects whose action is due.
     // Keep action buttons separate, but avoid showing a second competing status line.
-    final showNextAction = next != null && status != 'pending';
     final statusLabel = status == 'pending' && next != null ? next.$1 : _status(status);
     final payFulfill = _paymentFulfillmentLabel(row);
     final pickupSnapshot = row['pickup_address_snapshot'];
@@ -1250,7 +1249,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (showNextAction) ...[
+              if (next != null && status != 'pending') ...[
                 Row(
                   children: [
                     Icon(
