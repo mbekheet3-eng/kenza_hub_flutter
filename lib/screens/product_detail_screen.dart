@@ -95,7 +95,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   /// One-line meta under the title: size • condition • brand • uploaded time.
-  String _metaLine(Product product, String language) {
+  String _metaLine(Product product) {
     final parts = <String>[];
     final size = product.size?.trim();
     if (size != null && size.isNotEmpty) parts.add(size);
@@ -857,7 +857,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     Text(product.title, style: Theme.of(context).textTheme.headlineSmall),
                     const SizedBox(height: 6),
                     Text(
-                      _metaLine(product, Localizations.localeOf(context).languageCode),
+                      _metaLine(product),
                       style: TextStyle(
                         fontSize: 13,
                         color: Theme.of(context).colorScheme.secondary,
