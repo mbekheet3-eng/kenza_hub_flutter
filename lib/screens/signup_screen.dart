@@ -17,6 +17,8 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
+  static _SignupDraft? _savedDraft;
+  bool _clearDraftOnDispose = false;
   final _auth = AuthService();
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -31,7 +33,39 @@ class _SignupScreenState extends State<SignupScreen> {
   String? _gender;
 
   @override
+  void initState() {
+    super.initState();
+    final draft = _savedDraft;
+    if (draft != null) {
+      _name.text = draft.name;
+      _email.text = draft.email;
+      _password.text = draft.password;
+      _confirm.text = draft.confirm;
+      _acceptedTerms = draft.acceptedTerms;
+      _privacyConsent = draft.privacyConsent;
+      _marketingConsent = draft.marketingConsent;
+      _adultConfirmed = draft.adultConfirmed;
+      _gender = draft.gender;
+    }
+  }
+
+  @override
   void dispose() {
+    if (_clearDraftOnDispose) {
+      _savedDraft = null;
+    } else {
+      _savedDraft = _SignupDraft(
+        name: _name.text,
+        email: _email.text,
+        password: _password.text,
+        confirm: _confirm.text,
+        acceptedTerms: _acceptedTerms,
+        privacyConsent: _privacyConsent,
+        marketingConsent: _marketingConsent,
+        adultConfirmed: _adultConfirmed,
+        gender: _gender,
+      );
+    }
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -78,6 +112,8 @@ class _SignupScreenState extends State<SignupScreen> {
         appVersion: AppEnvironment.appVersion,
         privacyPolicyVersion: PrivacyPolicyAr.version,
       );
+      _clearDraftOnDispose = true;
+      _savedDraft = null;
       if (mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -239,3 +275,28 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 }
+
+class _SignupDraft {
+  const _SignupDraft({
+    required this.name,
+    required this.email,
+    required this.password,
+    required this.confirm,
+    required this.acceptedTerms,
+    required this.privacyConsent,
+    required this.marketingConsent,
+    required this.adultConfirmed,
+    required this.gender,
+  });
+
+  final String name;
+  final String email;
+  final String password;
+  final String confirm;
+  final bool acceptedTerms;
+  final bool privacyConsent;
+  final bool marketingConsent;
+  final bool adultConfirmed;
+  final String? gender;
+}
+
