@@ -35,12 +35,21 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'The email format is invalid. Check the email and try again.',
         'Le format de l’e-mail est invalide. Vérifiez-le et réessayez.');
   }
-  if (raw.contains('otp') || raw.contains('token has expired') || raw.contains('invalid token') || raw.contains('code')) {
-    if (raw.contains('expired')) {
-      return t('انتهت صلاحية الرمز. اطلب رمزًا جديدًا وحاول مرة أخرى.',
-          'The code has expired. Request a new code and try again.',
-          'Le code a expiré. Demandez un nouveau code et réessayez.');
-    }
+  if (raw.contains('only request this after') ||
+      raw.contains('for security purposes')) {
+    return t('لسه بدري على إعادة الإرسال. استنى لحد ما العدّاد يخلص وبعدين اطلب رمزًا جديدًا، واستخدم أحدث رمز يوصلك بس.',
+        'It is too soon to resend. Wait for the countdown to finish, then request a new code, and use only the newest code you receive.',
+        'Trop tôt pour renvoyer. Attendez la fin du compte à rebours, demandez un nouveau code et utilisez uniquement le plus récent.');
+  }
+  if (raw.contains('otp_expired') ||
+      raw.contains('token has expired') ||
+      raw.contains('invalid token')) {
+    // Supabase returns this same error for a wrong, replaced, already-used
+    // or truly expired code; it does not say which. Say exactly that
+    // instead of claiming the code merely expired.
+    return t('الرمز ده مش شغال: يا إما غلط، أو انتهت صلاحيته (١٥ دقيقة)، أو فيه رمز أحدث اتبعت بعده. استخدم أحدث رمز وصلك، أو اطلب رمزًا جديدًا.',
+        'This code does not work: it is either wrong, expired (15 minutes), or a newer code was sent after it. Use the newest code you received, or request a new one.',
+        'Ce code ne fonctionne pas : il est faux, expiré (15 minutes), ou un code plus récent a été envoyé après. Utilisez le plus récent ou demandez-en un nouveau.');
   }
   if (raw.contains('rate limit') || raw.contains('too many') || raw.contains('429')) {
     return t('حاولت مرات كثيرة في وقت قصير. انتظر قليلًا ثم حاول مرة أخرى.',
