@@ -110,8 +110,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   /// Messages tab icon badge = unread messages + unread notifications,
-  /// matching the two tab counts inside the inbox. Order/offer events
-  /// arrive as notifications, so there is no badge on the account tab.
+  /// matching the two tab counts inside the inbox. New-message
+  /// notifications are excluded: the unread message itself is already
+  /// counted, so one message counts once. Order/offer events arrive as
+  /// notifications, so there is no badge on the account tab.
   Widget _messagesIcon(double iconSize) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     return StreamBuilder<List<Map<String, dynamic>>>(
@@ -125,7 +127,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           builder: (context, snapshot) {
             final unreadCount = unreadMessages +
                 (snapshot.data ?? const [])
-                    .where((notification) => notification['is_read'] != true)
+                    .where((notification) =>
+                        notification['is_read'] != true &&
+                        notification['type'] != 'new_message')
                     .length;
         return Stack(
           clipBehavior: Clip.none,
