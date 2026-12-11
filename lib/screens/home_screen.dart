@@ -451,6 +451,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            Builder(
+              builder: (context) {
+                final selected = _categories.where((c) => c.id == _categoryId).firstOrNull;
+                if (selected == null) return const SizedBox.shrink();
+                var children = _categories.where((c) => c.parentId == selected.id).toList();
+                if (children.isEmpty && selected.parentId != null) {
+                  children = _categories.where((c) => c.parentId == selected.parentId).toList();
+                }
+                if (children.isEmpty) return const SizedBox.shrink();
+                children.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+                return SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    children: [
+                      for (final child in children)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            label: Text(child.nameFor(languageCode)),
+                            selected: _categoryId == child.id,
+                            onSelected: (_) {
+                              setState(() => _categoryId = child.id);
+                              _load();
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _load,
