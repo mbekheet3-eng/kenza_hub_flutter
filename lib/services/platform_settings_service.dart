@@ -43,10 +43,9 @@ class PlatformSettings {
 }
 
 class PlatformSettingsService {
-  PlatformSettingsService({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  PlatformSettingsService({SupabaseClient? client}) : _client = client;
 
-  final SupabaseClient _client;
+  final SupabaseClient? _client;
 
   static PlatformSettings? _cached;
 
@@ -58,7 +57,10 @@ class PlatformSettingsService {
     final cached = _cached;
     if (cached != null && !forceRefresh) return cached;
     try {
-      final row = await _client
+      // Resolved lazily inside the try: Supabase may not be
+      // initialised yet (widget tests, early startup).
+      final client = _client ?? Supabase.instance.client;
+      final row = await client
           .from('platform_settings')
           .select('shipping_fee_cents, protection_fee_percent')
           .eq('id', true)
