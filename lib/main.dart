@@ -13,6 +13,7 @@ import 'config/feature_flags.dart';
 import 'l10n/app_strings.dart';
 import 'l10n/kenza_localizations.dart';
 import 'services/auth_service.dart';
+import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
 
 Future<void> main() async {
@@ -84,6 +85,7 @@ Future<void> main() async {
   // are not missed while the splash screen is visible.
   AuthService.initializeRecoveryListener();
 
+  await DeepLinkService.initialize();
   await PushNotificationService.instance.initialize();
   await AppLocale.initialize();
 

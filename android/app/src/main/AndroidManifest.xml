@@ -32,6 +32,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Product deep link: com.kenza.hub://product/<id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${authRedirectScheme}" android:host="product" />
+            </intent-filter>
             <!-- Supabase OAuth callback -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

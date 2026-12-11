@@ -23,6 +23,7 @@ import 'login_screen.dart';
 import 'cart_screen.dart';
 import '../services/cart_service.dart';
 import '../services/buyer_state_service.dart';
+import '../services/deep_link_service.dart';
 import 'checkout_screen.dart';
 import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
@@ -364,7 +365,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareProduct(Product product) async {
-    final text = '${product.title}\n${formatPrice(product.price)}\nKenza';
+    final text = '${product.title}\n${formatPrice(product.price)}\n'
+        'Kenza\n${DeepLinkService.productLink(product.id)}';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
