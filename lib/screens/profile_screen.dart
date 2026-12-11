@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_locale.dart';
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../services/auth_service.dart';
 import '../services/account_access_service.dart';
 import '../services/image_processing_service.dart';
@@ -83,7 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _store = accountAccess['store'] as Map<String, dynamic>?;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -143,7 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.updateNameFailed}: $error')),
+          SnackBar(content: Text('${AppStrings.of(context)!.updateNameFailed}')),
         );
       }
     }
@@ -250,7 +251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.updateAvatarFailed}: $error')),
+          SnackBar(content: Text('${AppStrings.of(context)!.updateAvatarFailed}')),
         );
       }
     } finally {

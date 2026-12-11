@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
@@ -108,7 +109,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _hasMore = page.hasMore;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) {
         setState(() {

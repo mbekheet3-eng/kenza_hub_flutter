@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_environment.dart';
@@ -55,7 +56,7 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
         _marketingAccepted = marketing;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = friendlyError(e, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -78,7 +79,7 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
       }
       if (mounted) setState(() => _marketingAccepted = accepted);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = friendlyError(e, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -120,7 +121,7 @@ class _DataProtectionSettingsScreenState extends State<DataProtectionSettingsScr
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = friendlyError(e, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

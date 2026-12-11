@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/egypt_locations.dart';
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../utils/relative_time.dart';
@@ -71,7 +72,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         _soldCount = values[4] as int;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -287,7 +288,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
           final date = DateTime.tryParse(review['created_at']?.toString() ?? '')?.toLocal();
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(radius: 18, child: Text(rating.toString())),
+            leading: CircleAvatar(radius: 18, child: Text(friendlyError(rating, Localizations.localeOf(context).languageCode))),
             title: Row(children: List.generate(5, (i) => Icon(i < rating ? Icons.star : Icons.star_border, size: 16, color: Colors.amber))),
             subtitle: comment.isEmpty ? null : Text(comment, maxLines: 4, overflow: TextOverflow.ellipsis),
             trailing: date == null ? null : Text(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/friendly_error.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -98,7 +99,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.toString();
+          _error = friendlyError(error, Localizations.localeOf(context).languageCode);
         });
       }
     }
@@ -258,7 +259,7 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
     } catch (error) {
       if (mounted) {
         setState(() => _error =
-            error.toString().replaceFirst('Exception: ', ''));
+            friendlyError(error, Localizations.localeOf(context).languageCode));
       }
     } finally {
       if (mounted) setState(() => _locating = false);

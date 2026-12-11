@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
@@ -31,7 +32,7 @@ class _GenderOnboardingScreenState extends State<GenderOnboardingScreen> {
           .upsert({'id': user.id, 'gender': _gender}, onConflict: 'id');
       widget.onCompleted();
     } catch (error) {
-      if (mounted) setState(() => _error = '${AppStrings.of(context)!.saveSelectionFailed}: $error');
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

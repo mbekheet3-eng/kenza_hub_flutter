@@ -42,7 +42,7 @@ class _ProSellerRequestScreenState extends State<ProSellerRequestScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${AppStrings.of(context)!.proSellerRequestFailed}: $error')),
+        SnackBar(content: Text('${AppStrings.of(context)!.proSellerRequestFailed}')),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);

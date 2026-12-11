@@ -74,7 +74,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppStrings.of(context)!.sendMessageFailed}: $error')),
+          SnackBar(content: Text('${AppStrings.of(context)!.sendMessageFailed}')),
         );
       }
     } finally {
@@ -105,9 +105,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${strings.dateLabel}: $dateText'),
+            Text('${strings.dateLabel}'),
             const SizedBox(height: 8),
-            Text('${strings.timeLabel}: $timeText'),
+            Text('${strings.timeLabel}'),
             if (relativeText.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(

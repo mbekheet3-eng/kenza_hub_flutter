@@ -108,7 +108,7 @@ class _AdminProSellerRequestsScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${strings.saveDecisionFailed}: $error'),
+            content: Text('${strings.saveDecisionFailed}'),
           ),
         );
       }

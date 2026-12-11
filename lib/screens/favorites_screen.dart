@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../widgets/kenza_asset_icon.dart';
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/favorites_service.dart';
 import '../services/marketplace_service.dart';
@@ -40,7 +41,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       if (!mounted) return;
       setState(() => _products = products);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

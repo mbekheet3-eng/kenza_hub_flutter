@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import '../utils/friendly_error.dart';
 import 'email_otp_screen.dart';
 import 'signup_screen.dart';
 
@@ -39,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         final strings = AppStrings.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.loginFailedPrefix)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.loginFailedPrefix))),
         );
       }
     } finally {
@@ -58,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         final strings = AppStrings.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.loginFailedPrefix)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.loginFailedPrefix))),
         );
       }
     } finally {
@@ -91,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.resetLinkFailedPrefix)),
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.resetLinkFailedPrefix))),
         );
       }
     } finally {

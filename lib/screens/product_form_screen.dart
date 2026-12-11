@@ -8,6 +8,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../l10n/app_strings.dart';
+import '../utils/friendly_error.dart';
 
 import '../data/category_labels.dart';
 import '../data/egypt_locations.dart';
@@ -233,7 +234,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         }
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -748,7 +749,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (mounted) setState(() => _aiSuggestion = suggestion);
     } catch (error) {
       if (mounted) {
-        setState(() => _aiError = error.toString().replaceFirst('Exception: ', ''));
+        setState(() => _aiError = friendlyError(error, Localizations.localeOf(context).languageCode).replaceFirst('Exception: ', ''));
       }
     } finally {
       for (final file in temporaryFiles) {
@@ -843,15 +844,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             if (categoryName != null && categoryName.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text('${label("التصنيف المقترح", "Suggested category", "Catégorie suggérée")}: $categoryName'),
+              Text('${label("التصنيف المقترح", "Suggested category", "Catégorie suggérée")}'),
             ],
             if (title.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('${label("العنوان", "Title", "Titre")}: $title'),
+              Text('${label("العنوان", "Title", "Titre")}'),
             ],
             if (description.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('${label("الوصف", "Description", "Description")}: $description'),
+              Text('${label("الوصف", "Description", "Description")}'),
             ],
             if (minPrice is num && maxPrice is num) ...[
               const SizedBox(height: 8),
@@ -1274,7 +1275,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode).replaceFirst('Exception: ', ''));
       }
     } finally {
       if (mounted) setState(() => _pickupPointLoading = false);
@@ -1508,7 +1509,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         Navigator.of(context).pop(true);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

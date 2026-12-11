@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../utils/friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
@@ -57,7 +58,7 @@ class _GenderChangeRequestScreenState extends State<GenderChangeRequestScreen> {
         _requestedGender = _currentGender == 'female' ? 'male' : 'female';
       });
     } catch (error) {
-      if (mounted) setState(() => _error = '${AppStrings.of(context)!.adminRequestsLoadFailed}: $error');
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -89,7 +90,7 @@ class _GenderChangeRequestScreenState extends State<GenderChangeRequestScreen> {
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '${AppStrings.of(context)!.genderRequestSendFailed}: $error');
+      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
