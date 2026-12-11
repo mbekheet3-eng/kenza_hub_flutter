@@ -153,7 +153,7 @@ Deno.serve(async (request: Request) => {
 
   const notificationId = String(record.id);
   const userId = String(record.user_id);
-  const title = String(record.title ?? "كنزة هب");
+  const title = String(record.title ?? "كنزا هب");
   const body = String(record.body ?? "لديك إشعار جديد");
   const data = {
     ...toFcmData(record.data),

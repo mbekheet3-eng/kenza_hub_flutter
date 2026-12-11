@@ -250,7 +250,7 @@ class _SignupScreenState extends State<SignupScreen> {
               value: _marketingConsent,
               onChanged: _busy ? null : (value) => setState(() => _marketingConsent = value ?? false),
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('أرغب في تلقي الرسائل والعروض التسويقية من كنزة (اختياري).'),
+              title: const Text('أرغب في تلقي الرسائل والعروض التسويقية من كنزا (اختياري).'),
             ),
             const SizedBox(height: 8),
             Align(
