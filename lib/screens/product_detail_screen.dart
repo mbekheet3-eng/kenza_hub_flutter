@@ -712,6 +712,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _detailRow(String label, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
