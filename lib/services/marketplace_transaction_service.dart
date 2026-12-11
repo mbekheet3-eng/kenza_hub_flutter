@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
