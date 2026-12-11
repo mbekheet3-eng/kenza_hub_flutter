@@ -16,7 +16,10 @@ import '../data/size_systems.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
+import '../config/feature_flags.dart';
+import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
+import '../utils/auction_logic.dart';
 import '../services/product_ai_suggestion_service.dart';
 import '../utils/price_format.dart';
 import '../utils/product_condition.dart';
@@ -107,6 +110,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   String? _pickupWarning;
   String? _savedProductId;
   bool _categoryTouched = false;
+  // Auction listing (flag-gated): the price field is the starting
+  // price; reserve / buy-now / increment are optional.
+  bool _sellByAuction = false;
+  final _auctionReserve = TextEditingController();
+  final _auctionBuyNow = TextEditingController();
+  final _auctionIncrement = TextEditingController();
+  int _auctionDurationDays = 3;
   String? _autoCategoryName;
 
   bool get _isEditing => widget.product != null;
@@ -188,6 +198,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _material.dispose();
     _defects.dispose();
     _customCategoryName.dispose();
+    _auctionReserve.dispose();
+    _auctionBuyNow.dispose();
+    _auctionIncrement.dispose();
     for (final row in _variantDrafts) { row.dispose(); }
     super.dispose();
   }
@@ -1490,6 +1503,35 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             'A quantity of at least 1', 'Une quantité d’au moins 1'));
       }
     }
+    if (_sellByAuction && FeatureFlags.auctionsEnabled && !_isEditing) {
+      final startPrice = double.tryParse(_price.text.trim());
+      final reserve = double.tryParse(_auctionReserve.text.trim());
+      if (_auctionReserve.text.trim().isNotEmpty &&
+          (reserve == null ||
+              (startPrice != null && reserve < startPrice))) {
+        missing.add(_formText(
+            'الحد الأدنى السري أكبر من سعر البداية أو يساويه',
+            'Secret reserve at least the starting price',
+            'Réserve secrète au moins égale au prix de départ'));
+      }
+      final buyNow = double.tryParse(_auctionBuyNow.text.trim());
+      if (_auctionBuyNow.text.trim().isNotEmpty &&
+          (buyNow == null ||
+              (startPrice != null && buyNow <= startPrice) ||
+              (reserve != null && buyNow < reserve))) {
+        missing.add(_formText(
+            'سعر شراء فوري أكبر من سعر البداية',
+            'Buy-now price above the starting price',
+            'Prix d’achat immédiat supérieur au prix de départ'));
+      }
+      if (_hasVariants ||
+          (int.tryParse(_quantity.text.trim()) ?? 1) != 1) {
+        missing.add(_formText(
+            'المزاد لمنتج واحد بكمية واحدة ومن غير متغيرات',
+            'Auction: single item, quantity one, no variants',
+            'Enchère : article unique, quantité un, sans variantes'));
+      }
+    }
     if (_gender == null && !_loading) {
       missing.add(_formText('استكمال بيانات الحساب (النوع)',
           'Complete your account details (gender)',
@@ -1653,6 +1695,32 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           'Votre annonce est enregistrée, mais le point de retrait n’a pas été enregistré. Modifiez l’annonce pour réessayer.',
         );
       }
+      if (_sellByAuction && FeatureFlags.auctionsEnabled && !_isEditing) {
+        try {
+          double? optionalPrice(TextEditingController controller) =>
+              controller.text.trim().isEmpty
+                  ? null
+                  : double.tryParse(controller.text.trim());
+          await AuctionService().createAuction(
+            productId: productId,
+            startingPrice: price,
+            reservePrice: optionalPrice(_auctionReserve),
+            buyNowPrice: optionalPrice(_auctionBuyNow),
+            durationDays: _auctionDurationDays,
+            bidIncrement: optionalPrice(_auctionIncrement),
+          );
+        } catch (error, stackTrace) {
+          debugPrint('Listing saved but auction creation failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+          if (mounted) {
+            setState(() => _error = _formText(
+                  'الإعلان اتحفظ، لكن المزاد ما بدأش: ${friendlyError(error, 'ar')} تقدر تبدأ المزاد من صفحة المنتج.',
+                  'Your listing was saved, but the auction did not start: ${friendlyError(error, 'en')} You can start it from the product page.',
+                  'Annonce enregistrée, mais l’enchère n’a pas démarré : ${friendlyError(error, 'fr')} Vous pouvez la lancer depuis la page du produit.'));
+          }
+          return;
+        }
+      }
       if (mounted) {
         if (pickupPointWarning != null) {
           // Keep the form open with a persistent, visible warning and
@@ -1807,6 +1875,87 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       return price == null || price <= 0 ? AppStrings.of(context)!.priceMustBePositive : null;
                     },
                   ),
+                  if (FeatureFlags.auctionsEnabled && !_isEditing) ...[
+                    const SizedBox(height: 14),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _sellByAuction,
+                      onChanged: _saving
+                          ? null
+                          : (value) =>
+                              setState(() => _sellByAuction = value),
+                      title: Text(AppStrings.of(context)!.auctionSellByAuction),
+                      subtitle: Text(
+                          AppStrings.of(context)!.auctionSellByAuctionHint),
+                    ),
+                    if (_sellByAuction) ...[
+                      TextFormField(
+                        controller: _auctionReserve,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              AppStrings.of(context)!.auctionReservePrice,
+                          helperText:
+                              AppStrings.of(context)!.auctionReserveHint,
+                          helperMaxLines: 3,
+                          suffixText: 'ج.م',
+                        ),
+                        onChanged: (_) => _refreshMissing(),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _auctionBuyNow,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              AppStrings.of(context)!.auctionBuyNowPrice,
+                          helperText:
+                              AppStrings.of(context)!.auctionBuyNowHint,
+                          helperMaxLines: 2,
+                          suffixText: 'ج.م',
+                        ),
+                        onChanged: (_) => _refreshMissing(),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<int>(
+                        initialValue: _auctionDurationDays,
+                        decoration: InputDecoration(
+                            labelText:
+                                AppStrings.of(context)!.auctionDuration),
+                        items: [
+                          for (final days in AuctionLogic.durationsDays)
+                            DropdownMenuItem(
+                              value: days,
+                              child: Text(days == 1
+                                  ? AppStrings.of(context)!
+                                      .auctionDurationOneDay
+                                  : AppStrings.of(context)!
+                                      .auctionDurationDays(days)),
+                            ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(
+                                () => _auctionDurationDays = value ?? 3),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _auctionIncrement,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              AppStrings.of(context)!.auctionIncrement,
+                          helperText:
+                              AppStrings.of(context)!.auctionIncrementHint,
+                          helperMaxLines: 3,
+                          suffixText: 'ج.م',
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 14),
                   Align(
                     alignment: AlignmentDirectional.centerStart,

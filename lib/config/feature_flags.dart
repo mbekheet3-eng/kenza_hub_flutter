@@ -42,6 +42,13 @@ abstract final class FeatureFlags {
   static bool _cartEnabled =
       AppEnvironment.name == 'test' && _cartTestOverride;
 
+  static const bool _auctionsTestOverride = bool.fromEnvironment(
+    'KENZA_ENABLE_AUCTIONS',
+    defaultValue: false,
+  );
+  static bool _auctionsEnabled =
+      AppEnvironment.name == 'test' && _auctionsTestOverride;
+
   static bool get appleSignInEnabled => _appleSignInEnabled;
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
   static bool get buyerFeeEnabled => _buyerFeeEnabled;
@@ -60,6 +67,13 @@ abstract final class FeatureFlags {
   /// environment; TEST builds opt in with KENZA_ENABLE_CART=true,
   /// production only via Remote Config 'cartEnabled' (default false).
   static bool get cartEnabled => _cartEnabled;
+
+  /// eBay-style auctions. Off by default in every environment;
+  /// TEST builds opt in with KENZA_ENABLE_AUCTIONS=true (the auction
+  /// migration is applied on TEST only), production only via Remote
+  /// Config 'auctionsEnabled' (default false) after the migration
+  /// is approved and applied there.
+  static bool get auctionsEnabled => _auctionsEnabled;
 
   /// Test-mode flags may only take effect in a TEST build. A PROD build
   /// that somehow receives the defines stays fail-closed.
@@ -87,6 +101,7 @@ abstract final class FeatureFlags {
         _bundlesEnabled = _bundlesTestOverride;
         debugPrint('Kenza checkout TEST mode enabled; Supabase TEST only.');
       }
+      _auctionsEnabled = _auctionsTestOverride;
       return;
     }
 
@@ -113,6 +128,7 @@ abstract final class FeatureFlags {
         'bundlesEnabled': false,
         'cartEnabled': false,
         'appleSignInEnabled': false,
+        'auctionsEnabled': false,
       });
       await remoteConfig.fetchAndActivate();
       _buyerProtectionEnabled =
@@ -121,6 +137,7 @@ abstract final class FeatureFlags {
       _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
       _cartEnabled = remoteConfig.getBool('cartEnabled');
       _appleSignInEnabled = remoteConfig.getBool('appleSignInEnabled');
+      _auctionsEnabled = remoteConfig.getBool('auctionsEnabled');
     } catch (error) {
       debugPrint('Remote Config fetch failed, flags stay off: $error');
     }

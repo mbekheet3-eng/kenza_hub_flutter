@@ -7,6 +7,7 @@ import '../utils/message_date.dart';
 import 'conversation_screen.dart';
 import 'bundle_order_details_screen.dart';
 import 'orders_offers_screen.dart';
+import 'product_detail_screen.dart';
 
 /// The notifications list, shared by the standalone [NotificationsScreen]
 /// route and the الإشعارات tab of the Messages screen.
@@ -65,7 +66,9 @@ class _NotificationsListState extends State<NotificationsList>
     }
     final asset = switch (type) {
       'new_message' => 'assets/message.png',
-      'new_offer' || 'offer_accepted' || 'offer_rejected' =>
+      'new_offer' || 'offer_accepted' || 'offer_rejected' ||
+      'auction_outbid' || 'auction_won' || 'auction_sold' ||
+      'auction_lost' || 'auction_no_sale' || 'auction_ended' =>
         'assets/icons/1795220047615-removebg-preview.png',
       'order_updated' || 'order_reminder' || 'order_expired' => 'assets/delivery.png',
       'new_order' || 'order_accepted' || 'order_rejected' || 'order_delivered' || 'order_completed' => 'assets/orders.png',
@@ -105,6 +108,18 @@ class _NotificationsListState extends State<NotificationsList>
         return strings.notificationOrderReminderTitle;
       case 'order_expired':
         return strings.notificationOrderExpiredTitle;
+      case 'auction_outbid':
+        return strings.notificationAuctionOutbidTitle;
+      case 'auction_won':
+        return strings.notificationAuctionWonTitle;
+      case 'auction_sold':
+        return strings.notificationAuctionSoldTitle;
+      case 'auction_lost':
+        return strings.notificationAuctionLostTitle;
+      case 'auction_no_sale':
+        return strings.notificationAuctionNoSaleTitle;
+      case 'auction_ended':
+        return strings.notificationAuctionEndedTitle;
       default:
         return row['title']?.toString() ?? strings.newNotification;
     }
@@ -409,6 +424,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               targetTransactionId: targetId,
               targetIsOffer: isOffer,
             ),
+          ),
+        );
+        return;
+      }
+      // Auction notes without an order (outbid / lost / no sale /
+      // watched ending) open the product page and its auction panel.
+      final auctionProductId = data['auction_id'] != null
+          ? data['product_id']?.toString()
+          : null;
+      if (auctionProductId != null && auctionProductId.isNotEmpty) {
+        await navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ProductDetailScreen(productId: auctionProductId),
           ),
         );
         return;
