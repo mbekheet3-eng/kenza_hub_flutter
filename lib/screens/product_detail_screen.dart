@@ -947,11 +947,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     // calculated in one place (order_totals.dart), so
                     // this page never shows a different number.
                     Text(
-                      Localizations.localeOf(context).languageCode == 'ar'
-                          ? 'السعر لا يشمل الشحن. يظهر الشحن وحماية المشتري الاختيارية ٨٪ مفصّلين في إتمام الطلب قبل التأكيد.'
-                          : Localizations.localeOf(context).languageCode == 'fr'
-                              ? 'Le prix ne comprend pas la livraison. La livraison et la protection acheteur facultative de 8 % sont détaillées à la commande avant confirmation.'
-                              : 'Price excludes shipping. Shipping and optional 8% buyer protection are itemised at checkout before you confirm.',
+                      _l10n.finalPriceNote,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.secondary,
                           ),

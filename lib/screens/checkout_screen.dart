@@ -350,7 +350,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _protection = false;
             }) : null,
             title: Text(_t('شحن كنزة', 'Kenza shipping', 'Livraison Kenza')),
-            subtitle: Text(_t('توصيل للعنوان مع متابعة الطلب', 'Delivery to your address with order tracking', 'Livraison à votre adresse avec suivi')),
+            subtitle: Text(_t('الشحن يُحسب حسب المسافة', 'Shipping is calculated by distance', 'Livraison calculée selon la distance')),
           ),
           RadioListTile<String>(
             contentPadding: EdgeInsets.zero,
@@ -446,13 +446,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const Divider(height: 24),
           Text(_t('ملخص المبلغ', 'Price summary', 'Récapitulatif'),
               style: Theme.of(context).textTheme.titleMedium),
-          _priceLine(_t('قيمة المنتجات', 'Items subtotal', 'Sous-total'), _itemsTotal),
+          _priceLine(_t('سعر المنتجات (نهائي)', 'Product price (final)', 'Prix des produits (final)'), _itemsTotal),
           if (_protectionFee > 0)
             _priceLine(_t('حماية المشتري (٨٪)', 'Buyer protection (8%)', 'Protection (8 %)'), _protectionFee),
           if (_shipping > 0)
-            _priceLine(_t('الشحن', 'Shipping', 'Livraison'), _shipping),
+            _priceLine(_t('الشحن (يُحسب حسب المسافة)', 'Shipping (by distance)', 'Livraison (selon la distance)'), _shipping),
           const Divider(height: 18),
-          _priceLine(_t('الإجمالي', 'Total', 'Total'), _total, bold: true),
+          _priceLine(_t('الإجمالي النهائي', 'Final total', 'Total final'), _total, bold: true),
+          if (_fulfillment == 'kenza_shipping')
+            Text(
+              _t('الشحن متغير حسب المحافظة وشركة الشحن والمسافة.', 'Shipping varies by governorate, carrier and distance.', 'La livraison varie selon le gouvernorat, le transporteur et la distance.'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.secondary),
+            ),
           const SizedBox(height: 10),
           Text(
             _fulfillment == 'personal_pickup'

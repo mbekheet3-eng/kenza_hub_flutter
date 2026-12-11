@@ -40,5 +40,7 @@ void main() {
     expect(find.text('Test blazer'), findsOneWidget);
     expect(find.text('Checkout'), findsOneWidget);
     expect(find.text('Price summary'), findsOneWidget);
+    expect(find.text('Product price (final)'), findsOneWidget);
+    expect(find.text('Final total'), findsOneWidget);
   });
 }
