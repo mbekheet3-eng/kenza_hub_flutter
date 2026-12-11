@@ -1,6 +1,7 @@
 import '../widgets/kenza_asset_icon.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -55,6 +56,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<Position?> _knownPosition() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return null;
+      }
+      return await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.low,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _load() async {
     final generation = ++_loadGeneration;
     setState(() {
@@ -67,11 +87,14 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     try {
       final categories = await _service.getCategories();
+      final position = await _knownPosition();
       final products = await _service.getPublishedProducts(
         categoryId: _categoryId,
         query: _search.text,
         limit: _pageSize,
         offset: 0,
+        latitude: position?.latitude,
+        longitude: position?.longitude,
       );
       var favoriteIds = <String>{};
       if (Supabase.instance.client.auth.currentUser != null) {

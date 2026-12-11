@@ -300,7 +300,41 @@ class MarketplaceService {
     String? query,
     int limit = 40,
     int offset = 0,
+    double? latitude,
+    double? longitude,
   }) async {
+    // Nearest-first on the plain home feed when we know where the
+    // member is. Coordinates stay server-side; only ordered ids return.
+    if (latitude != null &&
+        longitude != null &&
+        (categoryId == null || categoryId.isEmpty) &&
+        (query == null || query.trim().isEmpty)) {
+      try {
+        final rows = await _client.rpc(
+          'nearest_product_ids',
+          params: {
+            'p_latitude': latitude,
+            'p_longitude': longitude,
+            'p_limit': limit,
+            'p_offset': offset,
+          },
+        );
+        final ids = (rows as List<dynamic>)
+            .map((row) => (row as Map)['product_id']?.toString())
+            .whereType<String>()
+            .toList();
+        if (ids.isNotEmpty) {
+          final products = await getProductsByIds(ids);
+          final byId = {for (final product in products) product.id: product};
+          return ids
+              .map((id) => byId[id])
+              .whereType<Product>()
+              .toList();
+        }
+      } catch (_) {
+        // Fall through to the normal newest-first feed.
+      }
+    }
     var request = _client
         .from('products')
         .select(
