@@ -14,6 +14,7 @@ import '../utils/price_format.dart';
 import '../config/app_colors.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
@@ -53,6 +54,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   int _filterIncoming = 0;
   int _filterOutgoing = 0;
   Timer? _clockTimer;
+  Set<String> _hiddenFinished = {};
 
   String get _userId => _client.auth.currentUser!.id;
 
@@ -156,6 +158,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
+    final prefs = await SharedPreferences.getInstance();
+    _hiddenFinished =
+        (prefs.getStringList('hidden_finished_transactions') ?? []).toSet();
     final results = await Future.wait([_loadOffers(), _loadOrders()]);
     final offers = results[0];
     final orders = results[1];
@@ -1228,6 +1233,40 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     );
   }
 
+
+  Future<void> _hideFinished(Map<String, dynamic> row) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('إخفاء من قائمتك؟', 'Hide from your list?',
+            'Masquer de votre liste ?')),
+        content: Text(_t(
+            'هيختفي الطلب/العرض المنتهي من قائمتك بس، ومش هيتمسح أي سجل مالي أو تاريخ للطلب.',
+            'This finished order/offer will only be hidden from your list. No financial record or order history will be deleted.',
+            "Cette commande/offre terminée sera seulement masquée de votre liste. Aucun enregistrement financier ne sera supprimé.")),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_t('رجوع', 'Back', 'Retour'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_t('إخفاء', 'Hide', 'Masquer'))),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final key = '${row['_kind']}:${row['id']}';
+    final prefs = await SharedPreferences.getInstance();
+    _hiddenFinished = {..._hiddenFinished, key};
+    await prefs.setStringList(
+        'hidden_finished_transactions', _hiddenFinished.toList());
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t('تم إخفاؤه من قائمتك', 'Hidden from your list',
+            'Masqué de votre liste'))));
+  }
+
   Widget _card(Map<String, dynamic> row) {
     final strings = AppStrings.of(context)!;
     final isBundle = row['_kind'] == 'bundle';
@@ -1451,6 +1490,16 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
                 ),
               ],
               _actionButtons(row),
+              if (_isFinished(row))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => _hideFinished(row),
+                    icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                    label: Text(_t('إخفاء من قائمتي', 'Hide from my list',
+                        'Masquer de ma liste')),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1464,6 +1513,8 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }) {
     final strings = AppStrings.of(context)!;
     final tabRows = rows
+        .where((row) =>
+            !_hiddenFinished.contains('${row['_kind']}:${row['id']}'))
         .where((row) => (row['seller_id'] == _userId) == incoming)
         .toList()
       ..sort(_compareRows);

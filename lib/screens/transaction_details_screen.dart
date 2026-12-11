@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -235,6 +236,44 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     });
   }
 
+
+  bool get _isFinished =>
+      ['rejected', 'cancelled', 'expired', 'withdrawn', 'completed']
+          .contains(_statusValue);
+
+  Future<void> _hideFromList() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('إخفاء من قائمتك؟', 'Hide from your list?',
+            'Masquer de votre liste ?')),
+        content: Text(_t(
+            'هيختفي من قائمتك بس، ومش هيتمسح أي سجل مالي أو تاريخ للطلب.',
+            'It will only be hidden from your list. No financial record or history will be deleted.',
+            'Il sera seulement masqué de votre liste. Aucun enregistrement financier ne sera supprimé.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_t('رجوع', 'Back', 'Retour'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_t('إخفاء', 'Hide', 'Masquer'))),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final prefs = await SharedPreferences.getInstance();
+    final hidden =
+        (prefs.getStringList('hidden_finished_transactions') ?? []).toSet()
+          ..add('${isOffer ? 'offer' : 'order'}:${transaction['id']}');
+    await prefs.setStringList('hidden_finished_transactions', hidden.toList());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_t('تم إخفاؤه من قائمتك', 'Hidden from your list',
+            'Masqué de votre liste'))));
+    Navigator.of(context).pop();
+  }
+
   List<Widget> _actionButtons() {
     final strings = AppStrings.of(context)!;
     final buttons = <Widget>[];
@@ -444,6 +483,15 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                 padding: const EdgeInsets.all(14),
                 child: Text(transaction['message'].toString()),
               ),
+            ),
+          ],
+          if (_isFinished) ...[
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: _hideFromList,
+              icon: const Icon(Icons.visibility_off_outlined),
+              label: Text(_t('إخفاء من قائمتي', 'Hide from my list',
+                  'Masquer de ma liste')),
             ),
           ],
         ],
