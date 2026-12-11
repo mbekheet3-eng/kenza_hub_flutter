@@ -74,9 +74,11 @@ class ProductCard extends StatelessWidget {
                       bottom: 8,
                       child: IconButton(
                           style: IconButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            foregroundColor: isFavorite ? Colors.red : Colors.white,
+                            backgroundColor: Colors.white.withValues(alpha: 0.92),
+                            foregroundColor: isFavorite ? Colors.red : Colors.black54,
                             side: BorderSide.none,
+                            shadowColor: Colors.black26,
+                            elevation: 2,
                           ),
                           tooltip: isFavorite
                               ? strings.removeFavoriteTooltip
@@ -87,7 +89,7 @@ class ProductCard extends StatelessWidget {
                             isFavorite
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            color: isFavorite ? Colors.red : Colors.white,
+                            color: isFavorite ? Colors.red : Colors.black54,
                           ),
                       ),
                     ),
