@@ -23,7 +23,13 @@ void main() {
       expect(find.text(letter), findsNothing);
     }
     // Word painter plus the loading arc once writing is done.
-    expect(find.byType(CustomPaint), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(KenzaSplashAnimation),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNWidgets(2),
+    );
     expect(
       KenzaSplashScreen.animationDuration,
       const Duration(milliseconds: 4000),
@@ -46,7 +52,13 @@ void main() {
     await tester.pump();
 
     // Only the word painter is present; the arc appears near the end.
-    expect(find.byType(CustomPaint), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(KenzaSplashAnimation),
+        matching: find.byType(CustomPaint),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
