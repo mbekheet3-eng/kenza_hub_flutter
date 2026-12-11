@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
@@ -7,6 +6,7 @@ import '../utils/friendly_error.dart';
 import '../models/product.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
+import '../services/buyer_state_service.dart';
 import '../utils/price_format.dart';
 import 'login_screen.dart';
 import '../widgets/product_card.dart';
@@ -163,17 +163,15 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _loadSavedSearches() async {
-    final prefs = await SharedPreferences.getInstance();
+    final saved = await BuyerStateService().loadSavedSearches();
     if (!mounted) return;
-    setState(() => _savedSearches = prefs.getStringList('saved_searches') ?? []);
+    setState(() => _savedSearches = saved);
   }
 
   Future<void> _saveSearch() async {
     final q = _query.text.trim();
     if (q.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    final list = [q, ..._savedSearches.where((e) => e != q)].take(10).toList();
-    await prefs.setStringList('saved_searches', list);
+    final list = await BuyerStateService().saveSearch(q);
     if (!mounted) return;
     setState(() => _savedSearches = list);
     final lang = Localizations.localeOf(context).languageCode;

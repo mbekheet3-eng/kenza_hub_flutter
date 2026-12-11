@@ -10,11 +10,11 @@ import 'bundle_order_details_screen.dart';
 import 'transaction_details_screen.dart';
 import '../services/marketplace_service.dart';
 import '../services/marketplace_transaction_service.dart';
+import '../services/buyer_state_service.dart';
 import '../utils/price_format.dart';
 import '../config/app_colors.dart';
 import '../config/feature_flags.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Incoming and outgoing orders and offers, split out of the messages inbox.
@@ -158,9 +158,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
   }
 
   Future<List<Map<String, dynamic>>> _loadTransactions() async {
-    final prefs = await SharedPreferences.getInstance();
-    _hiddenFinished =
-        (prefs.getStringList('hidden_finished_transactions') ?? []).toSet();
+    _hiddenFinished = await BuyerStateService().loadHiddenFinished();
     final results = await Future.wait([_loadOffers(), _loadOrders()]);
     final offers = results[0];
     final orders = results[1];
@@ -1256,10 +1254,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     );
     if (confirmed != true) return;
     final key = '${row['_kind']}:${row['id']}';
-    final prefs = await SharedPreferences.getInstance();
-    _hiddenFinished = {..._hiddenFinished, key};
-    await prefs.setStringList(
-        'hidden_finished_transactions', _hiddenFinished.toList());
+    _hiddenFinished = await BuyerStateService().hideFinished(key);
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
