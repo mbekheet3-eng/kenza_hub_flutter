@@ -197,6 +197,12 @@ class CategoryLabels {
     'clothes-other-workwear': {'ar': 'ملابس عمل ومهن', 'en': 'Workwear', 'fr': 'Vêtements de travail'},
     'clothes-other-costumes': {'ar': 'ملابس تنكرية', 'en': 'Costumes', 'fr': 'Déguisements'},
     'clothes-other-special-occasion': {'ar': 'ملابس مناسبات خاصة', 'en': 'Special Occasion Wear', 'fr': 'Tenues pour occasions spéciales'},
+    'miscellaneous': {'ar': 'متفرقات', 'en': 'Miscellaneous', 'fr': 'Divers'},
+    'miscellaneous-electronics': {'ar': 'إلكترونيات', 'en': 'Electronics', 'fr': 'Électronique'},
+    'miscellaneous-books': {'ar': 'كتب ومطبوعات', 'en': 'Books & Print', 'fr': 'Livres et imprimés'},
+    'miscellaneous-office-equipment': {'ar': 'أجهزة مكتبية', 'en': 'Office Equipment', 'fr': 'Équipement de bureau'},
+    'miscellaneous-tools-equipment': {'ar': 'أدوات ومعدات', 'en': 'Tools & Equipment', 'fr': 'Outils et équipements'},
+    'miscellaneous-other': {'ar': 'أخرى', 'en': 'Other', 'fr': 'Autres'},
     'bags-accessories': {'ar': 'شنط وإكسسوارات', 'en': "Bags & Accessories", 'fr': 'Sacs et accessoires'},
     'bags-accessories-bags': {'ar': 'الشنط', 'en': "Bags", 'fr': 'Sacs'},
     'bags-accessories-jewelry': {'ar': 'المجوهرات والحُلي', 'en': "Jewelry", 'fr': 'Bijoux'},
@@ -285,6 +291,54 @@ class CategoryLabels {
     'jupe': ['clothes-women-skirts'],
     'jupes': ['clothes-women-skirts'],
   };
+
+  /// Keyword -> candidate category slugs (first existing wins).
+  /// miscellaneous-electronics is not in DB yet; falls back to
+  /// miscellaneous-other until that migration is approved/applied.
+  static const Map<String, List<String>> _keywordSlugs = {
+    'سماعة': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'سماعات': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'بلوتوث': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'هاتف': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'موبايل': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'لابتوب': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'كمبيوتر': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'تابلت': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'شاحن': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'كاميرا': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'تلفزيون': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'ريموت': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'earphone': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'headphone': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'bluetooth': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'phone': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'laptop': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'tablet': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'camera': ['miscellaneous-electronics', 'miscellaneous-other'],
+    'كتاب': ['miscellaneous-books'],
+    'رواية': ['miscellaneous-books'],
+    'book': ['miscellaneous-books'],
+    'شنيور': ['miscellaneous-tools-equipment'],
+    'مفك': ['miscellaneous-tools-equipment'],
+    'طابعة': ['miscellaneous-office-equipment'],
+    'فستان': ['clothes-women-dresses'],
+    'dress': ['clothes-women-dresses'],
+    'قميص': ['clothes-men-shirts'],
+    'شنطة': ['bags-accessories-bags-women'],
+    'حقيبة': ['bags-accessories-bags-women'],
+    'كنبة': ['home-furniture-sofas'],
+    'ثلاجة': ['home-appliances-fridges'],
+    'غسالة': ['home-appliances-washers'],
+  };
+
+  static List<String> suggestSlugsForTitle(String title) {
+    final normalized = title.trim().toLowerCase();
+    if (normalized.length < 3) return const [];
+    for (final entry in _keywordSlugs.entries) {
+      if (normalized.contains(entry.key)) return entry.value;
+    }
+    return const ['miscellaneous-other'];
+  }
 
   static List<String> searchSlugs(String? query) {
     final normalized = query?.trim().toLowerCase();

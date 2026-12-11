@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../l10n/app_strings.dart';
 
+import '../data/category_labels.dart';
 import '../data/egypt_locations.dart';
 import '../data/size_systems.dart';
 import '../models/category.dart';
@@ -96,6 +97,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Map<String, dynamic>? _aiSuggestion;
   String? _aiError;
   String? _error;
+  bool _categoryTouched = false;
+  String? _autoCategoryName;
 
   bool get _isEditing => widget.product != null;
 
@@ -135,11 +138,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _existingImagePaths.addAll(product.imagePaths);
       _existingImageUrls.addAll(product.imageUrls);
     }
+    _title.addListener(_applyAutoCategory);
     _loadCategories();
   }
 
   @override
   void dispose() {
+    _title.removeListener(_applyAutoCategory);
     _serviceStatusSub?.cancel();
     _title.dispose();
     _description.dispose();
@@ -248,7 +253,43 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return _childrenOf(selected.id).isEmpty ? selected.id : null;
   }
 
+  void _applyAutoCategory() {
+    if (_isEditing || _categoryTouched || _categories.isEmpty) return;
+    final candidates = CategoryLabels.suggestSlugsForTitle(_title.text);
+    if (candidates.isEmpty) return;
+    Category? target;
+    for (final slug in candidates) {
+      for (final category in _categories) {
+        if (category.slug == slug) { target = category; break; }
+      }
+      if (target != null) break;
+    }
+    if (target == null) return;
+    final byId = {for (final c in _categories) c.id: c};
+    final path = <Category>[];
+    Category? current = target;
+    while (current != null) {
+      path.add(current);
+      current = current.parentId == null ? null : byId[current.parentId];
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectionPath
+        ..clear()
+        ..addAll(path.reversed);
+      _autoCategoryName = target!.nameAr;
+      if (_isOtherCategory && _customCategoryName.text.trim().isEmpty) {
+        _customCategoryName.text =
+            candidates.first == 'miscellaneous-electronics'
+                ? 'إلكترونيات'
+                : _title.text.trim();
+      }
+    });
+  }
+
   void _selectCategory(int depth, String? categoryId) {
+    _categoryTouched = true;
+    _autoCategoryName = null;
     setState(() {
       final nextPath = _selectionPath.take(depth).toList();
       if (categoryId != null) {
@@ -1540,6 +1581,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     if (_aiSuggestion != null) _buildAiSuggestionCard(),
                   ],
                   ..._buildCategoryFields(context),
+                  if (_autoCategoryName != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _formText('تم اختيار الفئة تلقائيًا: $_autoCategoryName — يمكنك تغييرها', 'Category auto-selected: $_autoCategoryName — you can change it', 'Catégorie choisie automatiquement : $_autoCategoryName — modifiable'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   if (_gender != null) ...[
                     DropdownButtonFormField<String>(
