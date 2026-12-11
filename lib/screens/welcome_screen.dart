@@ -334,6 +334,20 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             height: 1.5,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          languageCode == 'ar'
+                              ? 'كنزا سوق يجمع الملابس والأحذية ومنتجات الأطفال والمنزل؛ جديد واستوك ومستعمل. خيارات الدفع والتوصيل تظهر لك حسب المتاح قبل تأكيد الطلب.'
+                              : languageCode == 'fr'
+                                  ? 'Kenza réunit vêtements, chaussures, articles pour enfants et maison : neuf, stock et seconde main. Les options de paiement et de livraison sont affichées avant la confirmation.'
+                                  : 'Kenza brings together clothing, shoes, children’s and home goods — new, stock and pre-owned. Available payment and delivery options are shown before you confirm.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: isSmallScreen ? 12 : 13,
+                            color: const Color(0xFF475569),
+                            height: 1.45,
+                          ),
+                        ),
                         SizedBox(height: isSmallScreen ? 16 : 22),
                         SizedBox(
                           width: double.infinity,
@@ -379,24 +393,28 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pushReplacement(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const MainNavigationScreen(),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 46,
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.of(context).pushReplacement(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const MainNavigationScreen(),
+                              ),
                             ),
-                          ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF64748B),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF0F172A),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            strings.continueAsGuest,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                            child: Text(
+                              strings.continueAsGuest,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
