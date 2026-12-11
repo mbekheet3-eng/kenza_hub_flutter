@@ -373,19 +373,25 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
             ],
           ),
           trailing: SizedBox(
-            width: 72,
+            width: 108,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
-                    color: unread > 0 ? Theme.of(context).colorScheme.error : null,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      _date(messages.isEmpty ? row['created_at'] : messages.first['created_at']),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w400,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
                 if (unread > 0) ...[const SizedBox(height: 4), _countBadge(unread)],
