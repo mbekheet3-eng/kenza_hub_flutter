@@ -12,6 +12,17 @@ abstract final class FeatureFlags {
     defaultValue: false,
   );
 
+  /// Apple sign-in is not configured yet (no Apple Developer account,
+  /// Services ID/key, or Supabase Apple provider), so its button stays
+  /// hidden until this flag is turned on. Default off everywhere;
+  /// production flips it via Remote Config 'appleSignInEnabled' only
+  /// after Apple is actually configured, TEST via the define below.
+  static const bool _appleSignInTestOverride = bool.fromEnvironment(
+    'KENZA_ENABLE_APPLE_SIGN_IN',
+    defaultValue: false,
+  );
+  static bool _appleSignInEnabled = false;
+
   static bool _buyerProtectionEnabled = false;
   static bool _buyerFeeEnabled = false;
   static bool _shippingPricingEnabled = false;
@@ -31,6 +42,7 @@ abstract final class FeatureFlags {
   static bool _cartEnabled =
       AppEnvironment.name == 'test' && _cartTestOverride;
 
+  static bool get appleSignInEnabled => _appleSignInEnabled;
   static bool get buyerProtectionEnabled => _buyerProtectionEnabled;
   static bool get buyerFeeEnabled => _buyerFeeEnabled;
   static bool get shippingPricingEnabled => _shippingPricingEnabled;
@@ -61,6 +73,7 @@ abstract final class FeatureFlags {
   /// Firebase Remote Config value cannot accidentally disable or enable them.
   static Future<void> initialize() async {
     if (AppEnvironment.name == 'test') {
+      _appleSignInEnabled = _appleSignInTestOverride;
       // TEST never initializes production Firebase, so Remote Config is
       // unavailable by design; flags come only from the test defines.
       if (checkoutTestModeAllowed(
@@ -99,6 +112,7 @@ abstract final class FeatureFlags {
         'shippingPricingEnabled': false,
         'bundlesEnabled': false,
         'cartEnabled': false,
+        'appleSignInEnabled': false,
       });
       await remoteConfig.fetchAndActivate();
       _buyerProtectionEnabled =
@@ -106,6 +120,7 @@ abstract final class FeatureFlags {
       _buyerFeeEnabled = remoteConfig.getBool('buyerFeeEnabled');
       _bundlesEnabled = remoteConfig.getBool('bundlesEnabled');
       _cartEnabled = remoteConfig.getBool('cartEnabled');
+      _appleSignInEnabled = remoteConfig.getBool('appleSignInEnabled');
     } catch (error) {
       debugPrint('Remote Config fetch failed, flags stay off: $error');
     }
