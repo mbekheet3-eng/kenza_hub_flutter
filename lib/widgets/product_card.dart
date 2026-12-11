@@ -152,18 +152,8 @@ class ProductCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          // The card price is the final product price; optional
-          // protection/shipping are only added at checkout.
-          Text(
-            strings.finalPriceNote,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.2,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-          ),
+          // Price details (final price, optional protection, shipping)
+          // are shown inside the product page and checkout only.
         ],
       ),
     );

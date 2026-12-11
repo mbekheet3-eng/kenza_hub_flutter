@@ -45,9 +45,10 @@ void main() {
     await _pumpCard(tester, _product(location: 'الزمالك، القاهرة'));
 
     expect(find.text('القاهرة / الزمالك'), findsNothing);
+    // Price-note details live inside the product page, not on cards.
     expect(
       find.text('السعر نهائي • حماية اختيارية ٨٪ • الشحن يُحسب حسب المسافة'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.byIcon(Icons.location_on_outlined), findsNothing);
   });
