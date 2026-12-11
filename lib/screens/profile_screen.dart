@@ -537,7 +537,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ListTile(
-                        leading: KenzaAssetIcon('assets/message.png', size: 28, scale: 1.25),
+                        leading: KenzaAssetIcon('assets/orders.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
