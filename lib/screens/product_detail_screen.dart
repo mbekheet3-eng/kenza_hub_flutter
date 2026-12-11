@@ -94,22 +94,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     });
   }
 
-  /// Condition word for the meta line under the title (new/used only).
-  String _conditionWord(String condition, String language) {
-    if (condition == 'new') {
-      return language == 'ar' ? 'جديد' : language == 'fr' ? 'Neuf' : 'New';
-    }
-    return language == 'ar' ? 'مستعمل' : language == 'fr' ? 'Occasion' : 'Used';
-  }
-
   /// One-line meta under the title: size • condition • brand • uploaded time.
   String _metaLine(Product product, String language) {
     final parts = <String>[];
     final size = product.size?.trim();
     if (size != null && size.isNotEmpty) parts.add(size);
-    if (product.condition != null) {
-      parts.add(_conditionWord(product.condition!, language));
-    }
     final brand = product.brand?.trim();
     if (brand != null && brand.isNotEmpty) parts.add(brand);
     parts.add(formatRelativeTime(product.createdAt, _l10n));
@@ -940,13 +929,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     // Structured listing details. Rows with no value are
                     // hidden; defects always shows, as "لا يوجد" when empty.
                     const SizedBox(height: 14),
-                    if (product.condition != null)
-                      _detailRow(
-                        _l10n.productConditionLabel,
-                        product.condition == 'new'
-                            ? (Localizations.localeOf(context).languageCode == 'ar' ? 'جديد' : Localizations.localeOf(context).languageCode == 'fr' ? 'Neuf' : 'New')
-                            : (Localizations.localeOf(context).languageCode == 'ar' ? 'مستعمل' : Localizations.localeOf(context).languageCode == 'fr' ? 'Occasion' : 'Used'),
-                      ),
                     if (product.size?.trim().isNotEmpty == true)
                       _detailRow(_l10n.productSizeLabel, product.size!.trim()),
                     if (product.brand?.trim().isNotEmpty == true)
