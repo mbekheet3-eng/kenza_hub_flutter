@@ -20,7 +20,7 @@ class EmailOtpScreen extends StatefulWidget {
 }
 
 class _EmailOtpScreenState extends State<EmailOtpScreen> {
-  final _auth = AuthService();
+  late final _auth = AuthService();
   final _code = TextEditingController();
   final _focusNode = FocusNode();
   bool _busy = false;
@@ -131,6 +131,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
                     enabled: !_busy,
                     autofocus: true,
                     keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.oneTimeCode],
                     maxLength: 6,
@@ -150,15 +151,17 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
               ),
               IgnorePointer(
                 child: Row(
-                  textDirection: Directionality.of(context),
+                  // OTP digits are always entered left-to-right,
+                  // even when the app/phone language is Arabic (RTL).
+                  textDirection: TextDirection.ltr,
                   children: List.generate(6, (index) {
                     final hasDigit = index < code.length;
                     final isCurrent = index == code.length && _focusNode.hasFocus;
                     return Expanded(
                       child: Container(
                         height: 58,
-                        margin: EdgeInsetsDirectional.only(
-                          end: index == 5 ? 0 : 7,
+                        margin: EdgeInsets.only(
+                          right: index == 5 ? 0 : 7,
                         ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
@@ -173,6 +176,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
                         ),
                         child: Text(
                           hasDigit ? code[index] : '',
+                          textDirection: TextDirection.ltr,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
