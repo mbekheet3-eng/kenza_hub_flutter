@@ -395,8 +395,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (confirmed != true) return;
 
     try {
-      await _service.deleteProduct(widget.productId);
-      if (mounted) Navigator.of(context).pop(true);
+      final archived = await _service.deleteProduct(widget.productId);
+      if (!mounted) return;
+      final language = Localizations.localeOf(context).languageCode;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            archived
+                ? (language == 'ar'
+                    ? 'المنتج عليه طلبات سابقة، فتمت أرشفته وإخفاؤه بدل حذفه نهائيًا.'
+                    : language == 'fr'
+                        ? 'Ce produit a des commandes passées : il a été archivé et masqué au lieu d’être supprimé.'
+                        : 'This product has past orders, so it was archived and hidden instead of deleted.')
+                : (language == 'ar'
+                    ? 'تم حذف المنتج.'
+                    : language == 'fr'
+                        ? 'Produit supprimé.'
+                        : 'Product deleted.'),
+          ),
+        ),
+      );
+      Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
