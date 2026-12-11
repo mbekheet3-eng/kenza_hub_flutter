@@ -335,7 +335,18 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen>
         final row = rows[index];
         final messages = _messagesOf(row);
         messages.sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
-        final preview = messages.isEmpty ? AppStrings.of(context)!.startConversationShort : (messages.first['body']?.toString() ?? AppStrings.of(context)!.messagePreviewFallback);
+        // Image-only messages have an empty body; show the generic
+        // preview instead of a blank line (the image column is not
+        // selected here so the inbox keeps working before the
+        // conversation-images migration reaches PROD).
+        final lastBody = messages.isEmpty
+            ? null
+            : messages.first['body']?.toString().trim();
+        final preview = messages.isEmpty
+            ? AppStrings.of(context)!.startConversationShort
+            : (lastBody == null || lastBody.isEmpty
+                ? AppStrings.of(context)!.messagePreviewFallback
+                : lastBody);
         final unread = _unreadIn(row);
         return ListTile(
           tileColor: unread > 0
