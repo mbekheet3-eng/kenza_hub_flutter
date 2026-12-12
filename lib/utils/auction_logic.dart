@@ -114,3 +114,56 @@ ProxyResolution resolveProxyBid({
   if (price > leaderMaxBid) price = leaderMaxBid;
   return ProxyResolution(visiblePrice: price, challengerLeads: false);
 }
+
+/// Display helpers for the approved auction screens (list + product
+/// page). Pure so they are unit-tested directly.
+abstract final class AuctionDisplay {
+  /// "Ending soon" filter window on the auctions list.
+  static const Duration endingSoonWindow = Duration(hours: 24);
+
+  /// Time-left turns red inside the last hour (design: 25/48 minutes
+  /// red, 2h14 orange).
+  static const Duration urgentWindow = Duration(hours: 1);
+
+  static bool isEndingSoon(Duration left) =>
+      left > Duration.zero && left <= endingSoonWindow;
+
+  static bool isUrgent(Duration left) =>
+      left > Duration.zero && left <= urgentWindow;
+
+  /// Fraction of the auction window already elapsed, for the
+  /// progress bar on the product page. Clamped to 0..1.
+  static double elapsedFraction({
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required DateTime now,
+  }) {
+    final total = endsAt.difference(startsAt).inSeconds;
+    if (total <= 0) return 1;
+    final elapsed = now.difference(startsAt).inSeconds;
+    return (elapsed / total).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// Shortened bidder name for the summary/history: first name plus
+  /// the initial of the next name part ("أحمد م."). The server only
+  /// exposes first names today, so a single name passes through.
+  static String shortenedBidderName(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'))
+      ..removeWhere((part) => part.isEmpty);
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) return parts.first;
+    return '${parts.first} ${parts[1].substring(0, 1)}.';
+  }
+
+  /// Effective proxy maximum for the design's two boxes: the visible
+  /// bid, raised to the optional auto-bid maximum when one is set.
+  /// Returns null when the auto maximum is below the bid (invalid).
+  static double? effectiveMaxBid({
+    required double bid,
+    double? autoMax,
+  }) {
+    if (autoMax == null) return bid;
+    if (autoMax < bid) return null;
+    return autoMax;
+  }
+}

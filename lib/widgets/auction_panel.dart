@@ -8,13 +8,22 @@ import '../models/auction.dart';
 import '../screens/login_screen.dart';
 import '../services/auction_service.dart';
 import '../utils/auction_logic.dart';
+import '../utils/auction_time.dart';
 import '../utils/friendly_error.dart';
 import '../utils/price_format.dart';
+import '../utils/relative_time.dart';
 
-/// Live auction panel on the product page: current price, countdown,
-/// reserve state, proxy bidding, buy-now (before the first bid),
-/// watch, and visible bid history. Refreshes itself while active;
-/// viewing past the end settles the auction server-side.
+const _auctionRed = Color(0xFFC8102E);
+const _auctionOrange = Color(0xFFF59E0B);
+const _auctionBlue = Color(0xFF1565C0);
+
+/// Live auction section on the product page (approved design
+/// 2026-12-12): live badge, current price + bid count + last bidder
+/// summary, progress bar, time left, reserve state, bid box with an
+/// optional auto-bid maximum, buy-now (before the first bid), watch,
+/// and bid history with shortened names. Auctions are for rare /
+/// original pieces only. Refreshes itself while active; viewing past
+/// the end settles the auction server-side.
 class AuctionPanel extends StatefulWidget {
   const AuctionPanel({
     super.key,
@@ -26,7 +35,8 @@ class AuctionPanel extends StatefulWidget {
   final String productId;
   final bool isOwner;
 
-  /// Lets the product page hide/show the normal buy/offer bar.
+  /// Lets the product page hide/show the normal buy/offer bar and
+  /// draw the live badge / time-left pill over the product image.
   final ValueChanged<ProductAuction?>? onAuctionChanged;
 
   @override
@@ -35,12 +45,14 @@ class AuctionPanel extends StatefulWidget {
 
 class _AuctionPanelState extends State<AuctionPanel> {
   final _service = AuctionService();
-  final _maxBid = TextEditingController();
+  final _bid = TextEditingController();
+  final _autoMax = TextEditingController();
   ProductAuction? _auction;
   List<AuctionBid> _bids = const [];
   bool _loaded = false;
   bool _busy = false;
   Timer? _timer;
+  Timer? _tick;
 
   AppStrings get _l10n => AppStrings.of(context)!;
   String get _language => Localizations.localeOf(context).languageCode;
@@ -52,24 +64,35 @@ class _AuctionPanelState extends State<AuctionPanel> {
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted && (_auction?.isActive ?? false)) _load();
     });
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && (_auction?.isActive ?? false)) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _maxBid.dispose();
+    _tick?.cancel();
+    _bid.dispose();
+    _autoMax.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final auction = await _service.getProductAuction(widget.productId);
-    final bids =
-        auction == null ? const <AuctionBid>[] : await _service.getBids(auction.id);
+    final bids = auction == null
+        ? const <AuctionBid>[]
+        : await _service.getBids(auction.id);
     if (!mounted) return;
     setState(() {
       _auction = auction;
       _bids = bids;
       _loaded = true;
+      // Prefill the bid box with the minimum next bid (design), but
+      // never overwrite what the buyer is typing.
+      if (auction != null && auction.isActive && _bid.text.trim().isEmpty) {
+        _bid.text = auction.minNextBid.toStringAsFixed(0);
+      }
     });
     widget.onAuctionChanged?.call(auction);
   }
@@ -89,18 +112,32 @@ class _AuctionPanelState extends State<AuctionPanel> {
   }
 
   Future<void> _placeBid(ProductAuction auction) async {
-    final amount = double.tryParse(_maxBid.text.trim());
-    if (amount == null || amount < auction.minNextBid) {
+    final bid = double.tryParse(_bid.text.trim());
+    if (bid == null || bid < auction.minNextBid) {
       _showMessage(_l10n.auctionMinNextBid(formatPrice(auction.minNextBid)));
+      return;
+    }
+    final autoText = _autoMax.text.trim();
+    final autoMax = autoText.isEmpty ? null : double.tryParse(autoText);
+    if (autoText.isNotEmpty && autoMax == null) {
+      _showMessage(_l10n.auctionAutoBidTooLow);
+      return;
+    }
+    // The server bids by proxy up to the maximum: the visible bid,
+    // or the optional auto-bid maximum when the buyer set one.
+    final maxAmount = AuctionDisplay.effectiveMaxBid(bid: bid, autoMax: autoMax);
+    if (maxAmount == null) {
+      _showMessage(_l10n.auctionAutoBidTooLow);
       return;
     }
     if (!await _ensureLogin() || !mounted) return;
     setState(() => _busy = true);
     try {
       final updated =
-          await _service.placeBid(auctionId: auction.id, maxAmount: amount);
+          await _service.placeBid(auctionId: auction.id, maxAmount: maxAmount);
       if (!mounted) return;
-      _maxBid.clear();
+      _bid.clear();
+      _autoMax.clear();
       _showMessage(updated.outbidImmediately
           ? _l10n.auctionOutbidNow
           : _l10n.auctionBidPlaced);
@@ -171,21 +208,14 @@ class _AuctionPanelState extends State<AuctionPanel> {
     }
   }
 
-  String _timeLeftText(ProductAuction auction) {
-    final left = auction.timeLeft(DateTime.now());
-    if (left <= Duration.zero) return _l10n.auctionEndedLabel;
-    final days = left.inDays;
-    final hours = left.inHours % 24;
-    final minutes = left.inMinutes % 60;
-    final seconds = left.inSeconds % 60;
-    final parts = <String>[
-      if (days > 0) _l10n.auctionDurationDays(days),
-      if (hours > 0 || days > 0) '$hours ${_language == 'ar' ? 'ساعة' : _language == 'fr' ? 'h' : 'h'}',
-      '$minutes ${_language == 'ar' ? 'دقيقة' : 'min'}',
-      if (days == 0 && hours == 0) '$seconds ${_language == 'ar' ? 'ثانية' : 's'}',
-    ];
-    return parts.join(' ');
-  }
+  String _initialOf(String name) =>
+      name.trim().isEmpty ? '؟' : name.trim().substring(0, 1);
+
+  String _timeLeftText(ProductAuction auction) => formatAuctionTimeLeft(
+        auction.timeLeft(DateTime.now()),
+        strings: _l10n,
+        languageCode: _language,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -196,198 +226,374 @@ class _AuctionPanelState extends State<AuctionPanel> {
       if (!widget.isOwner) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(top: 20),
-        child: OutlinedButton.icon(
-          onPressed: _busy
-              ? null
-              : () async {
-                  final created = await showAuctionCreateDialog(
-                    context,
-                    productId: widget.productId,
-                  );
-                  if (created == true) await _load();
-                },
-          icon: const Icon(Icons.gavel_outlined),
-          label: Text(_l10n.auctionConvert),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final created = await showAuctionCreateDialog(
+                        context,
+                        productId: widget.productId,
+                      );
+                      if (created == true) await _load();
+                    },
+              icon: const Icon(Icons.gavel_outlined),
+              label: Text(_l10n.auctionConvert),
+            ),
+            const SizedBox(height: 6),
+            Text(_l10n.auctionsRareOnlyNote,
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
         ),
       );
     }
 
     final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(top: 20),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final left = auction.timeLeft(DateTime.now());
+    final lastBid = _bids.isEmpty ? null : _bids.first;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (auction.isActive)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _auctionRed,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _l10n.auctionLiveBadge,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                )
+              else
+                Text(_l10n.auctionTitle, style: theme.textTheme.titleMedium),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _l10n.auctionsRareOnlyNote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.secondary,
+                  ),
+                ),
+              ),
+              if (!widget.isOwner && auction.isActive)
+                TextButton.icon(
+                  onPressed: _busy ? null : () => _toggleWatch(auction),
+                  icon: Icon(auction.isWatching
+                      ? Icons.visibility
+                      : Icons.visibility_outlined),
+                  label: Text(auction.isWatching
+                      ? _l10n.auctionWatching
+                      : _l10n.auctionWatch),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Summary box: current price / bid count / last bidder.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        auction.bidCount == 0
+                            ? _l10n.auctionStartingPrice
+                            : _l10n.auctionCurrentBid,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                      Text(
+                        formatPrice(auction.displayPrice),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: _auctionRed,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      auction.bidCount == 0
+                          ? _l10n.auctionNoBidsYet
+                          : _l10n.auctionBidCount(auction.bidCount),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    if (lastBid != null)
+                      Text(
+                        _l10n.auctionLastBid(lastBid.isMine
+                            ? _l10n.auctionYou
+                            : AuctionDisplay.shortenedBidderName(
+                                lastBid.bidderFirstName)),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                    if (auction.isLeader && auction.isActive)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.emoji_events_outlined, size: 16),
+                          const SizedBox(width: 4),
+                          Text(_l10n.auctionYouAreLeader,
+                              style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (auction.isActive) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: AuctionDisplay.elapsedFraction(
+                  startsAt: auction.startsAt,
+                  endsAt: auction.endsAt,
+                  now: DateTime.now(),
+                ),
+                minHeight: 8,
+                color: _auctionOrange,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.gavel_outlined),
-                const SizedBox(width: 8),
-                Text(_l10n.auctionTitle, style: theme.textTheme.titleMedium),
-                const Spacer(),
-                if (!widget.isOwner && auction.isActive)
-                  TextButton.icon(
-                    onPressed: _busy ? null : () => _toggleWatch(auction),
-                    icon: Icon(auction.isWatching
-                        ? Icons.visibility
-                        : Icons.visibility_outlined),
-                    label: Text(auction.isWatching
-                        ? _l10n.auctionWatching
-                        : _l10n.auctionWatch),
+                Expanded(
+                  child: Text(
+                    '${_l10n.auctionTimeLeft}: ${_timeLeftText(auction)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AuctionDisplay.isUrgent(left) ? _auctionRed : null,
+                    ),
                   ),
+                ),
+                if (auction.hasReserve)
+                  Text(
+                    auction.reserveMet
+                        ? _l10n.auctionReserveMetShort
+                        : _l10n.auctionReserveNotMetShort,
+                    style: const TextStyle(
+                      color: _auctionOrange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            Text(_l10n.auctionAntiSnipingNote,
+                style: theme.textTheme.bodySmall),
+          ] else if (auction.endedWon) ...[
+            const SizedBox(height: 10),
+            Text(
+              _l10n.auctionWinnerPrice(
+                  formatPrice(auction.winningPrice ?? auction.displayPrice)),
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(_l10n.auctionPayWithin24, style: theme.textTheme.bodySmall),
+          ] else if (auction.endedNoSale) ...[
+            const SizedBox(height: 10),
+            Text(_l10n.auctionEndedNoSale,
+                style: theme.textTheme.titleMedium),
+          ] else if (auction.cancelled) ...[
+            const SizedBox(height: 10),
+            Text(_l10n.auctionCancelledLabel,
+                style: theme.textTheme.titleMedium),
+          ],
+          if (auction.myMaxBid != null && auction.isActive) ...[
+            const SizedBox(height: 4),
+            Text(_l10n.auctionYourMaxBid(formatPrice(auction.myMaxBid!)),
+                style: theme.textTheme.bodySmall),
+          ],
+          if (auction.isActive && widget.isOwner) ...[
+            const SizedBox(height: 10),
+            Text(_l10n.auctionOwnListingNote,
+                style: theme.textTheme.bodySmall),
+            if (auction.bidCount == 0)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _cancel(auction),
+                icon: const Icon(Icons.cancel_outlined),
+                label: Text(_l10n.auctionCancel),
+              ),
+          ],
+          if (auction.isActive && !widget.isOwner) ...[
+            const SizedBox(height: 14),
+            Text(_l10n.auctionYourBidLabel,
+                style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _bid,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      helperText: _l10n
+                          .auctionMinNextBid(formatPrice(auction.minNextBid)),
+                      suffixText: 'ج.م',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _busy ? null : () => _placeBid(auction),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _auctionRed,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 26),
+                    ),
+                    child: Text(_l10n.auctionBidNowAction),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              auction.bidCount == 0
-                  ? _l10n.auctionStartingPrice
-                  : _l10n.auctionCurrentBid,
-              style: theme.textTheme.bodySmall,
-            ),
-            Text(
-              formatPrice(auction.displayPrice),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(auction.bidCount == 0
-                      ? _l10n.auctionNoBidsYet
-                      : _l10n.auctionBidCount(auction.bidCount)),
-                ),
-                if (auction.hasReserve)
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(auction.reserveMet
-                        ? _l10n.auctionReserveMet
-                        : _l10n.auctionReserveNotMet),
-                  ),
-                if (auction.isLeader && auction.isActive)
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: const Icon(Icons.emoji_events_outlined, size: 16),
-                    label: Text(_l10n.auctionYouAreLeader),
-                  ),
-              ],
-            ),
+            Text(_l10n.auctionAutoBidMaxLabel,
+                style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
-            if (auction.isActive) ...[
-              Row(
-                children: [
-                  const Icon(Icons.timer_outlined, size: 18),
-                  const SizedBox(width: 6),
-                  Text('${_l10n.auctionTimeLeft}: ${_timeLeftText(auction)}'),
-                ],
-              ),
-              Text(_l10n.auctionAntiSnipingNote,
-                  style: theme.textTheme.bodySmall),
-            ] else if (auction.endedWon) ...[
-              Text(
-                _l10n.auctionWinnerPrice(
-                    formatPrice(auction.winningPrice ?? auction.displayPrice)),
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(_l10n.auctionPayWithin24,
-                  style: theme.textTheme.bodySmall),
-            ] else if (auction.endedNoSale)
-              Text(_l10n.auctionEndedNoSale,
-                  style: theme.textTheme.titleMedium)
-            else if (auction.cancelled)
-              Text(_l10n.auctionCancelledLabel,
-                  style: theme.textTheme.titleMedium),
-            if (auction.myMaxBid != null && auction.isActive) ...[
-              const SizedBox(height: 4),
-              Text(_l10n.auctionYourMaxBid(formatPrice(auction.myMaxBid!)),
-                  style: theme.textTheme.bodySmall),
-            ],
-            const SizedBox(height: 6),
-            Text(_l10n.finalPriceNote, style: theme.textTheme.bodySmall),
-            if (auction.isActive && widget.isOwner) ...[
-              const SizedBox(height: 10),
-              Text(_l10n.auctionOwnListingNote,
-                  style: theme.textTheme.bodySmall),
-              if (auction.bidCount == 0)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _cancel(auction),
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: Text(_l10n.auctionCancel),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _autoMax,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(
+                      suffixText: 'ج.م',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
                 ),
-            ],
-            if (auction.isActive && !widget.isOwner) ...[
-              const SizedBox(height: 12),
-              Text(_l10n.auctionProxyExplain,
-                  style: theme.textTheme.bodySmall),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _maxBid,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: _l10n.auctionMaxBidLabel,
-                        helperText: _l10n
-                            .auctionMinNextBid(formatPrice(auction.minNextBid)),
-                        suffixText: 'ج.م',
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      _l10n.auctionAutoBidHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.secondary,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : () => _placeBid(auction),
-                    icon: const Icon(Icons.gavel_outlined),
-                    label: Text(_l10n.auctionPlaceBid),
-                  ),
-                ],
-              ),
-              if (auction.buyNowAvailable) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _buyNow(auction),
-                    icon: const Icon(Icons.shopping_bag_outlined),
-                    label: Text(_l10n
-                        .auctionBuyNowAction(formatPrice(auction.buyNowPrice!))),
-                  ),
                 ),
-                Text(_l10n.auctionBuyNowHint,
-                    style: theme.textTheme.bodySmall),
               ],
-            ],
-            if (_bids.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(_l10n.auctionBidHistory,
-                  style: theme.textTheme.titleSmall),
-              for (final bid in _bids.take(10))
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    bid.isAuto
-                        ? Icons.smart_toy_outlined
-                        : Icons.person_outline,
-                    size: 20,
+            ),
+            if (auction.buyNowAvailable && auction.buyNowPrice != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: _busy ? null : () => _buyNow(auction),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _auctionBlue,
+                    side: const BorderSide(color: _auctionBlue),
                   ),
-                  title: Text(formatPrice(bid.amount)),
-                  subtitle: Text([
-                    bid.isMine ? _l10n.auctionYou : bid.bidderFirstName,
-                    if (bid.isAuto) _l10n.auctionAutoBid,
-                  ].join(' • ')),
+                  child: Text(
+                    _l10n.auctionBuyNowAction(
+                        formatPrice(auction.buyNowPrice!)),
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
                 ),
+              ),
+              Text(_l10n.auctionBuyNowHint, style: theme.textTheme.bodySmall),
             ],
           ],
-        ),
+          if (_bids.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(_l10n.auctionBidHistory, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            for (final bid in _bids.take(10))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                      child: Text(
+                        _initialOf(bid.isMine
+                            ? _l10n.auctionYou
+                            : AuctionDisplay.shortenedBidderName(
+                                bid.bidderFirstName)),
+                        style: const TextStyle(color: _auctionBlue),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        [
+                          bid.isMine
+                              ? _l10n.auctionYou
+                              : AuctionDisplay.shortenedBidderName(
+                                  bid.bidderFirstName),
+                          if (bid.isAuto) _l10n.auctionAutoBid,
+                        ].join(' • '),
+                      ),
+                    ),
+                    Text(
+                      formatPrice(bid.amount),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      formatRelativeTime(bid.createdAt, _l10n),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              _l10n.finalPriceNote,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.secondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -493,6 +699,8 @@ class _AuctionCreateDialogState extends State<_AuctionCreateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(strings.auctionsRareOnlyNote),
+            const SizedBox(height: 12),
             TextField(
               controller: _starting,
               keyboardType:

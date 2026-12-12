@@ -127,3 +127,46 @@ class AuctionBid {
         createdAt: DateTime.parse(map['created_at'] as String),
       );
 }
+
+/// One row of the auctions list: the public auction projection plus
+/// the product card fields from `list_active_auctions`.
+class AuctionListing {
+  const AuctionListing({
+    required this.auction,
+    required this.title,
+    required this.condition,
+    required this.audience,
+    required this.categoryId,
+    required this.imagePath,
+    this.imageUrl,
+  });
+
+  final ProductAuction auction;
+  final String title;
+  final String? condition;
+  final String audience;
+  final String? categoryId;
+  final String? imagePath;
+
+  /// Signed thumbnail URL, resolved by the service after the RPC.
+  final String? imageUrl;
+
+  AuctionListing withImageUrl(String? url) => AuctionListing(
+        auction: auction,
+        title: title,
+        condition: condition,
+        audience: audience,
+        categoryId: categoryId,
+        imagePath: imagePath,
+        imageUrl: url,
+      );
+
+  factory AuctionListing.fromMap(Map<String, dynamic> map) => AuctionListing(
+        auction: ProductAuction.fromMap(map),
+        title: map['product_title'] as String? ?? '',
+        condition: map['product_condition'] as String?,
+        audience: map['product_audience'] as String? ?? 'all',
+        categoryId: map['product_category_id'] as String?,
+        imagePath: map['product_image_path'] as String?,
+      );
+}

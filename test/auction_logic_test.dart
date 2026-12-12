@@ -198,4 +198,54 @@ void main() {
   test('auctions are off by default (no define, no Remote Config)', () {
     expect(FeatureFlags.auctionsEnabled, isFalse);
   });
+
+  group('auction display helpers (approved screens)', () {
+    test('ending soon is within 24 hours, urgent within 1 hour', () {
+      expect(AuctionDisplay.isEndingSoon(const Duration(hours: 23)), isTrue);
+      expect(AuctionDisplay.isEndingSoon(const Duration(hours: 25)), isFalse);
+      expect(AuctionDisplay.isEndingSoon(Duration.zero), isFalse);
+      expect(AuctionDisplay.isUrgent(const Duration(minutes: 48)), isTrue);
+      expect(
+          AuctionDisplay.isUrgent(const Duration(hours: 2, minutes: 14)),
+          isFalse);
+    });
+
+    test('elapsed fraction is clamped for the progress bar', () {
+      final start = DateTime.utc(2026, 12, 12, 12);
+      final end = start.add(const Duration(hours: 10));
+      expect(
+        AuctionDisplay.elapsedFraction(
+            startsAt: start,
+            endsAt: end,
+            now: start.add(const Duration(hours: 5))),
+        0.5,
+      );
+      expect(
+        AuctionDisplay.elapsedFraction(
+            startsAt: start,
+            endsAt: end,
+            now: start.subtract(const Duration(hours: 1))),
+        0,
+      );
+      expect(
+        AuctionDisplay.elapsedFraction(
+            startsAt: start,
+            endsAt: end,
+            now: end.add(const Duration(hours: 1))),
+        1,
+      );
+    });
+
+    test('bidder names are shortened to first name + initial', () {
+      expect(AuctionDisplay.shortenedBidderName('أحمد محمد'), 'أحمد م.');
+      expect(AuctionDisplay.shortenedBidderName('سارة'), 'سارة');
+      expect(AuctionDisplay.shortenedBidderName('  '), '');
+    });
+
+    test('effective max is the bid, or the optional auto maximum', () {
+      expect(AuctionDisplay.effectiveMaxBid(bid: 1300), 1300);
+      expect(AuctionDisplay.effectiveMaxBid(bid: 1300, autoMax: 1500), 1500);
+      expect(AuctionDisplay.effectiveMaxBid(bid: 1300, autoMax: 1200), isNull);
+    });
+  });
 }
