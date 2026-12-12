@@ -100,6 +100,24 @@ class SizeSystems {
     return null;
   }
 
+  /// Canonical form of a size value. Sellers, legacy data and AI
+  /// suggestions commonly write `2XL` where the system stores `XXL`
+  /// (likewise `XXXL`/`3XL`); without this, a complete-looking range
+  /// such as L -> 2XL was rejected as invalid and publishing stayed
+  /// disabled with a misleading message.
+  static String canonicalSize(String value) {
+    final compact = value.trim().toUpperCase().replaceAll(' ', '');
+    return _sizeAliases[compact] ?? value.trim();
+  }
+
+  static const Map<String, String> _sizeAliases = {
+    'XS': 'XS', 'S': 'S', 'M': 'M', 'L': 'L', 'XL': 'XL',
+    'XXL': 'XXL', '2XL': 'XXL', '2X': 'XXL',
+    'XXXL': '3XL', '3XL': '3XL', '3X': '3XL',
+    'XXXXL': '4XL', '4XL': '4XL', '4X': '4XL',
+    'XXXXXL': '5XL', '5XL': '5XL', '5X': '5XL',
+  };
+
   /// Every size from [from] to [to] inclusive, in system order.
   ///
   /// An empty [to] means a single size. When [system] is known both ends
@@ -108,8 +126,8 @@ class SizeSystems {
   /// end has a fraction). Returns an empty list for an invalid range so
   /// the form can reject it instead of silently saving one size.
   static List<String> rangeBetween(List<String>? system, String from, String to) {
-    final start = from.trim();
-    final end = to.trim();
+    final start = canonicalSize(from);
+    final end = canonicalSize(to);
     if (start.isEmpty) return const [];
     if (end.isEmpty || end == start) return [start];
     if (system != null && system.contains(start) && system.contains(end)) {
@@ -137,7 +155,8 @@ class SizeSystems {
   /// optional `" (measurements)"` suffix. `"M (الطول 70 سم)"` → `"M"`.
   static String baseOf(String stored) {
     final index = stored.indexOf(' (');
-    return (index == -1 ? stored : stored.substring(0, index)).trim();
+    return canonicalSize(
+        index == -1 ? stored : stored.substring(0, index));
   }
 
   /// The measurements text inside the first `"(...)"` of a stored size,
@@ -154,7 +173,8 @@ class SizeSystems {
   /// Display label for a size [value] in the given language code (`ar`,
   /// `en`, `fr`). Kids age codes get a localized label; every other value
   /// is shown as stored.
-  static String labelFor(String value, String languageCode) {
+  static String labelFor(String rawValue, String languageCode) {
+    final value = canonicalSize(rawValue);
     if (value == 'One size' || value == 'Free size') {
       return languageCode == 'ar'
           ? 'مقاس واحد'
