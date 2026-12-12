@@ -32,7 +32,16 @@ class _GenderOnboardingScreenState extends State<GenderOnboardingScreen> {
           .upsert({'id': user.id, 'gender': _gender}, onConflict: 'id');
       widget.onCompleted();
     } catch (error) {
-      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
+      if (!mounted) return;
+      final raw = error.toString().toLowerCase();
+      final lang = Localizations.localeOf(context).languageCode;
+      setState(() => _error = (raw.contains('42501') || raw.contains('permission denied'))
+          ? (lang == 'ar'
+              ? 'تعذر حفظ اختيارك حاليًا. حاول مرة أخرى بعد قليل، ولو استمرت المشكلة تواصل معنا.'
+              : lang == 'fr'
+                  ? 'Impossible d’enregistrer votre choix pour le moment. Réessayez dans un instant.'
+                  : 'We could not save your choice right now. Please try again in a moment.')
+          : friendlyError(error, lang));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
