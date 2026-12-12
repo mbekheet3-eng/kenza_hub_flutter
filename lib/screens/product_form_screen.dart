@@ -1097,7 +1097,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               child: Text(SizeSystems.labelFor(value, languageCode)),
             ))
         .toList();
-    final current = _size.text.trim();
+    final current = SizeSystems.canonicalSize(_size.text);
     if (current.isNotEmpty && !system.contains(current)) {
       items.add(DropdownMenuItem(
         value: current,
@@ -1115,7 +1115,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   /// of [_sizeDropdownItems] (canonical or legacy), or `null` when no size
   /// is picked yet.
   String? _sizeDropdownValue() {
-    final current = _size.text.trim();
+    final current = SizeSystems.canonicalSize(_size.text);
     return current.isEmpty ? null : current;
   }
 
@@ -1131,7 +1131,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               child: Text(SizeSystems.labelFor(value, languageCode)),
             ))
         .toList();
-    final current = controller.text.trim();
+    final current = SizeSystems.canonicalSize(controller.text);
     if (current.isNotEmpty && !system.contains(current)) {
       items.add(DropdownMenuItem(
         value: current,
@@ -1147,7 +1147,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   /// Variant-row equivalent of [_sizeDropdownValue].
   String? _variantSizeValue(TextEditingController controller) {
-    final current = controller.text.trim();
+    final current = SizeSystems.canonicalSize(controller.text);
     return current.isEmpty ? null : current;
   }
 
@@ -1160,7 +1160,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _variantDraftsGrouped = true;
     final system = _currentSizeSystem;
     int orderOf(String size) {
-      final index = system?.indexOf(size) ?? -1;
+      final index = system?.indexOf(SizeSystems.canonicalSize(size)) ?? -1;
       if (index >= 0) return index;
       return 10000 + ((double.tryParse(size) ?? 0) * 2).round();
     }
@@ -1538,6 +1538,50 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (mounted) setState(() {});
   }
 
+  /// One precise problem per incomplete Pro stock row, naming the row
+  /// (by color when written) instead of a generic "add one valid
+  /// combination" that hides which row blocks publishing while the
+  /// other rows are already complete.
+  List<String> _variantRowProblems() {
+    final problems = <String>[];
+    for (var i = 0; i < _variantDrafts.length; i++) {
+      final row = _variantDrafts[i];
+      final color = row.color.text.trim();
+      final label = color.isEmpty
+          ? _formText('سطر المخزون ${i + 1}', 'Stock row ${i + 1}',
+              'Ligne de stock ${i + 1}')
+          : _formText('سطر اللون $color', 'Color row $color',
+              'Ligne couleur $color');
+      if (color.isEmpty) {
+        problems.add(_formText(
+            '$label: اكتب اللون أو احذف السطر',
+            '$label: write the color or remove the row',
+            '$label : écrivez la couleur ou supprimez la ligne'));
+      }
+      final quantity = int.tryParse(row.quantity.text.trim());
+      if (quantity == null || quantity < 0) {
+        problems.add(_formText(
+            '$label: اكتب كمية صحيحة لكل مقاس',
+            '$label: enter a valid quantity per size',
+            '$label : quantité valide par taille'));
+      }
+      final from = row.sizeFrom.text.trim();
+      final to = row.sizeTo.text.trim();
+      if (_currentSizeSystem != null && from.isEmpty) {
+        problems.add(_formText(
+            '$label: اختر «من مقاس» أو احذف السطر',
+            '$label: choose a from-size or remove the row',
+            '$label : choisissez une taille de début ou supprimez la ligne'));
+      } else if (!row.hasValidRange(_currentSizeSystem)) {
+        problems.add(_formText(
+            '$label: نطاق المقاسات «$from» إلى «$to» غير صحيح، راجعه أو احذف السطر',
+            '$label: size range "$from" to "$to" is not valid; fix or remove the row',
+            '$label : plage de tailles « $from » à « $to » invalide'));
+      }
+    }
+    return problems;
+  }
+
   /// Essentials that must be complete before publishing. The publish
   /// button stays disabled and this list is shown until it is empty.
   List<String> get _missingEssentials {
@@ -1590,15 +1634,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       }
     }
     if (_hasVariants) {
-      final variants = _variantDrafts
-          .expand((row) => row.toVariants(_currentSizeSystem))
-          .toList();
-      if (variants.isEmpty ||
-          _variantDrafts
-              .any((row) => !row.hasValidRange(_currentSizeSystem))) {
+      if (_variantDrafts.isEmpty) {
         missing.add(_formText('تركيبة لون/مقاس واحدة صحيحة على الأقل',
             'At least one valid color/size combination',
             'Au moins une combinaison couleur/taille valide'));
+      } else {
+        // Complete rows already count; only the incomplete rows are
+        // named, so the seller fixes exactly those instead of being
+        // told no valid combination exists.
+        missing.addAll(_variantRowProblems());
       }
     } else {
       final quantity = int.tryParse(_quantity.text.trim());
@@ -1641,7 +1685,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           'Complete your account details (gender)',
           'Compléter les informations du compte'));
     }
-    return missing;
+    return missing.toSet().toList();
   }
 
   Future<void> _retryPickupPointSave() async {
@@ -1709,9 +1753,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         }
       }
       final quantity = _hasVariants ? 1 : int.parse(_quantity.text.trim());
-      if (_hasVariants &&
-          _variantDrafts.any((row) => !row.hasValidRange(_currentSizeSystem))) {
-        throw Exception(_formText('راجع نطاق المقاسات: «من مقاس» لازم يكون قبل «إلى مقاس» أو يساويه، واترك «إلى مقاس» فارغًا لمقاس واحد.', 'Check the size range: the from-size must come before or equal the to-size; leave the to-size blank for a single size.', 'Vérifiez la plage de tailles : la taille de début doit précéder ou égaler la taille finale ; laissez-la vide pour une seule taille.'));
+      if (_hasVariants) {
+        final problems = _variantRowProblems();
+        if (problems.isNotEmpty) throw Exception(problems.first);
       }
       final variants = _variantDrafts
           .expand((row) => row.toVariants(_currentSizeSystem))
@@ -2224,7 +2268,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       hintText: _formText('مثال: قطن 100%', 'e.g. 100% cotton', 'ex. 100% coton'),
                     ),
                   ),
-                  const SizedBox(height: 14),
                   const SizedBox(height: 14),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
