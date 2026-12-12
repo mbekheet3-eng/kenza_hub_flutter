@@ -1063,7 +1063,7 @@ class MarketplaceService {
       final response = await _client.functions.invoke(
         'review-product-images',
         body: {'product_id': productId},
-      );
+      ).timeout(const Duration(seconds: 60));
       final data = response.data;
       if (data is! Map) {
         throw _ProductImageReviewException(
