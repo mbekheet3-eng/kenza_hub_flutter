@@ -111,10 +111,10 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
 
   Widget _gateway(BuildContext context) {
     final lang = Localizations.localeOf(context).languageCode;
-    final entries = <(String, IconData, String, String)>[
+    final entries = <(String, String, String, String)>[
       (
         'wekala_markets',
-        Icons.store_mall_directory_outlined,
+        'assets/images/market_wekala.webp',
         lang == 'ar'
             ? 'سوق الوكالة'
             : lang == 'fr'
@@ -128,7 +128,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       ),
       (
         'social_stores',
-        Icons.language_outlined,
+        'assets/images/market_online.webp',
         lang == 'ar'
             ? 'متاجر أونلاين'
             : lang == 'fr'
@@ -142,7 +142,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       ),
       (
         'local_brands',
-        Icons.location_on_outlined,
+        'assets/images/market_local.webp',
         lang == 'ar'
             ? 'متاجر محلية'
             : lang == 'fr'
@@ -156,7 +156,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
       ),
       (
         'kenza_stock',
-        Icons.inventory_2_outlined,
+        'assets/images/market_stock.webp',
         lang == 'ar'
             ? 'متاجر استوك'
             : lang == 'fr'
@@ -172,7 +172,7 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        for (final (type, icon, label, subtitle) in entries) ...[
+        for (final (type, image, label, subtitle) in entries) ...[
           Card(
             clipBehavior: Clip.antiAlias,
             elevation: 2,
@@ -186,38 +186,48 @@ class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
                       StoreDirectoryScreen(storeType: type, title: label),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 28,
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest,
-                      child: Icon(icon, size: 30),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            label,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(subtitle),
-                        ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 2.2,
+                    child: Image.asset(
+                      image,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => ColoredBox(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        child: const Icon(Icons.storefront_outlined, size: 40),
                       ),
                     ),
-                    const Icon(Icons.chevron_left),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(subtitle),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_left),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
