@@ -76,7 +76,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   final _service = MarketplaceService();
   List<Category> _categories = [];
-  final Map<String, String> _categoryPhotoUrls = {};
   bool _loading = true;
   String? _error;
   // Null means counts are unavailable; in that case keep every store card visible.
@@ -97,20 +96,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       setState(() {
         _categories = categories;
       });
-      // Real product photo per root section (Vinted-style tiles);
-      // icon asset remains the fallback when a section is empty.
-      for (final root in categories.where((c) => c.parentId == null)) {
-        try {
-          final products = await _service.getPublishedProducts(
-            categoryId: root.id,
-            limit: 1,
-          );
-          final url = products.isEmpty ? null : products.first.primaryImage;
-          if (url != null && mounted) {
-            setState(() => _categoryPhotoUrls[root.id] = url);
-          }
-        } catch (_) {}
-      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -195,7 +180,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               category: category,
               languageCode: languageCode,
               imageAsset: _categoryImageForSlug(category.slug),
-              photoUrl: _categoryPhotoUrls[category.id],
               compact: compact,
               onTap: () => _openCategory(category),
             );
@@ -293,7 +277,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 child: AspectRatio(
                                   aspectRatio: 1.05,
                                   child: _DiscoverStoreCard(
-                                    imageAsset: 'assets/icons/1000206206.png',
+                                    imageAsset: 'assets/icons/discover_stores.webp',
+                                    fillImage: true,
                                     title: languageCode == 'ar'
                                         ? 'المتاجر'
                                         : languageCode == 'fr'
@@ -350,14 +335,12 @@ class _DiscoverCategoryCard extends StatelessWidget {
     required this.languageCode,
     required this.imageAsset,
     required this.onTap,
-    this.photoUrl,
     this.compact = false,
   });
 
   final Category category;
   final String languageCode;
   final String imageAsset;
-  final String? photoUrl;
   final VoidCallback onTap;
   final bool compact;
 
@@ -382,20 +365,9 @@ class _DiscoverCategoryCard extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 clipBehavior: Clip.antiAlias,
-                child: photoUrl != null
-                    ? Image.network(
-                        photoUrl!,
-                        width: compact ? 64 : _discoverIconBoxSize,
-                        height: compact ? 64 : _discoverIconBoxSize,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Image.asset(
-                          imageAsset,
-                          width: compact ? 58 : _discoverIconImageSize,
-                          height: compact ? 58 : _discoverIconImageSize,
-                          fit: BoxFit.contain,
-                        ),
-                      )
-                    : imageAsset.isEmpty
+                // Fixed 3D icon per section (محمد, 2026-12-12): no
+                // newest-product photos on Discover tiles.
+                child: imageAsset.isEmpty
                     ? const Icon(Icons.widgets_rounded, size: 64)
                     : Image.asset(
                         imageAsset,
@@ -429,12 +401,17 @@ class _DiscoverStoreCard extends StatelessWidget {
     required this.imageAsset,
     required this.title,
     required this.backgroundColor,
+    this.fillImage = false,
     this.onTap,
   });
 
   final String imageAsset;
   final String title;
   final Color backgroundColor;
+
+  /// True when the asset carries its own background (the stores 3D
+  /// plate): fill the icon box instead of floating inside it.
+  final bool fillImage;
   final VoidCallback? onTap;
 
   @override
@@ -457,11 +434,16 @@ class _DiscoverStoreCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 alignment: Alignment.center,
+                clipBehavior: Clip.antiAlias,
                 child: Image.asset(
                   imageAsset,
-                  width: _discoverIconImageSize,
-                  height: _discoverIconImageSize,
-                  fit: BoxFit.contain,
+                  width: fillImage
+                      ? _discoverIconBoxSize
+                      : _discoverIconImageSize,
+                  height: fillImage
+                      ? _discoverIconBoxSize
+                      : _discoverIconImageSize,
+                  fit: fillImage ? BoxFit.cover : BoxFit.contain,
                 ),
               ),
               const SizedBox(height: 8),
