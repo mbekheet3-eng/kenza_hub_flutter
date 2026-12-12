@@ -19,8 +19,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/integration/checkout-real-main-20261207" ]]; then
-            echo "::error::TEST APKs may only be built from integration/checkout-real-main-20261207."
+          if [[ "$GITHUB_REF" != "refs/heads/test/auction-trial-20261212" ]]; then
+            echo "::error::TEST APKs may only be built from test/auction-trial-20261212."
             exit 1
           fi
           TEST_SUPABASE_URL="https://zmsqdmctgmquxfnyzzvl.supabase.co"
@@ -171,6 +171,8 @@ jobs:
           --dart-define=AUTH_REDIRECT_URL=com.kenza.hub.test://login-callback/
           --dart-define=KENZA_CHECKOUT_TEST_MODE=true
           --dart-define=KENZA_ENABLE_BUNDLES=true
+          --dart-define=KENZA_ENABLE_AUCTIONS=true
+          --dart-define=KENZA_ENABLE_CART=true
           --dart-define=STADIA_API_KEY=$STADIA_API_KEY
 
       - name: Verify TEST APK application ID
