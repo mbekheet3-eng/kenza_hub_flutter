@@ -26,7 +26,7 @@ class ProductCard extends StatelessWidget {
   final int favoriteCount;
 
   /// Favourites at/above this mark the product «مطلوب» (in demand).
-  static const int inDemandFavoriteThreshold = 5;
+  static const int inDemandFavoriteThreshold = 10;
 
   @override
   Widget build(BuildContext context) {

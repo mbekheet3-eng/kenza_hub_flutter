@@ -109,8 +109,8 @@ void main() {
     expect(find.text('62'), findsOneWidget);
     expect(find.text('مطلوب'), findsOneWidget);
 
-    await _pumpCard(tester, _product(), favoriteCount: 2);
-    expect(find.text('2'), findsOneWidget);
+    await _pumpCard(tester, _product(), favoriteCount: 9);
+    expect(find.text('9'), findsOneWidget);
     expect(find.text('مطلوب'), findsNothing);
 
     await _pumpCard(tester, _product());
