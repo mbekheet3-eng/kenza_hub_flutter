@@ -10,6 +10,8 @@ import '../utils/friendly_error.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
 import '../widgets/auction_panel.dart';
+import '../models/auction.dart';
+import '../utils/auction_time.dart';
 
 import '../models/product.dart';
 import '../models/category.dart';
@@ -60,6 +62,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // While an auction is live, buying happens by bidding only:
   // the normal offer/buy/cart bar is hidden (server enforces too).
   bool _auctionActive = false;
+  ProductAuction? _auction;
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
 
   AppStrings get _l10n => AppStrings.of(context)!;
@@ -873,7 +876,53 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               if (product.imageUrls.isNotEmpty)
-                ProductImageCarousel(imageUrls: product.imageUrls)
+                Stack(
+                  children: [
+                    ProductImageCarousel(imageUrls: product.imageUrls),
+                    if (_auction != null && _auction!.isActive) ...[
+                      PositionedDirectional(
+                        top: 12,
+                        start: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFC8102E),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _l10n.auctionLiveBadge,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      PositionedDirectional(
+                        bottom: 12,
+                        start: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _l10n.auctionEndsIn(formatAuctionTimeLeft(
+                              _auction!.timeLeft(DateTime.now()),
+                              strings: _l10n,
+                              languageCode:
+                                  Localizations.localeOf(context).languageCode,
+                            )),
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                )
               else
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height * 0.58,
@@ -1160,8 +1209,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         isOwner: isOwner,
                         onAuctionChanged: (auction) {
                           final active = auction?.isActive ?? false;
-                          if (mounted && active != _auctionActive) {
-                            setState(() => _auctionActive = active);
+                          if (mounted &&
+                              (active != _auctionActive ||
+                                  auction?.id != _auction?.id ||
+                                  auction?.endsAt != _auction?.endsAt)) {
+                            setState(() {
+                              _auctionActive = active;
+                              _auction = auction;
+                            });
                           }
                         },
                       ),

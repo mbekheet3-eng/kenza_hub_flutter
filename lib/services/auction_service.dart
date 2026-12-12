@@ -5,6 +5,7 @@ import '../config/app_locale.dart';
 import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 import '../models/auction.dart';
+import 'marketplace_service.dart';
 
 /// Auctions (eBay-style) over the SECURITY DEFINER RPCs in
 /// supabase/migrations/20261211233000_product_auctions.sql.
@@ -151,5 +152,56 @@ class AuctionService {
       'p_watch': watch,
     });
     return result == true;
+  }
+
+  /// Active auctions for the auctions list screen, soonest-ending
+  /// first. [categoryIds] is the selected root category plus its
+  /// descendants (computed by the screen); [endingSoon] keeps only
+  /// auctions ending within 24 hours. Degrades to an empty list
+  /// where the list RPC has not reached the environment yet.
+  Future<List<AuctionListing>> listActiveAuctions({
+    String? search,
+    List<String>? categoryIds,
+    bool endingSoon = false,
+  }) async {
+    if (!FeatureFlags.auctionsEnabled) return const [];
+    try {
+      final result = await _client.rpc('list_active_auctions', params: {
+        'p_search': (search == null || search.trim().isEmpty)
+            ? null
+            : search.trim(),
+        'p_category_ids':
+            (categoryIds == null || categoryIds.isEmpty) ? null : categoryIds,
+        'p_ending_soon': endingSoon,
+        'p_limit': 50,
+      });
+      if (result is! List) return const [];
+      final listings = result
+          .whereType<Map>()
+          .map((row) =>
+              AuctionListing.fromMap(Map<String, dynamic>.from(row)))
+          .toList(growable: false);
+      // Card thumbnails: sign the primary image paths in one batch,
+      // same thumbnail convention as the normal product cards.
+      final thumbPaths = <String>[
+        for (final listing in listings)
+          if (listing.imagePath != null)
+            MarketplaceService.thumbnailPathFor(listing.imagePath!),
+      ];
+      if (thumbPaths.isEmpty) return listings;
+      final urls = await MarketplaceService(client: _client)
+          .signedImageUrls(thumbPaths);
+      return [
+        for (final listing in listings)
+          listing.withImageUrl(listing.imagePath == null
+              ? null
+              : urls[MarketplaceService.thumbnailPathFor(
+                  listing.imagePath!)]),
+      ];
+    } catch (error) {
+      if (_isMissingBackend(error)) return const [];
+      debugPrint('list_active_auctions failed: $error');
+      rethrow;
+    }
   }
 }

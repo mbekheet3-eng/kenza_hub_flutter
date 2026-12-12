@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
 import '../models/category.dart';
+import '../config/feature_flags.dart';
 import '../services/marketplace_service.dart';
+import 'auctions_screen.dart';
 import 'search_screen.dart';
 import 'store_directory_screen.dart';
 
@@ -267,6 +269,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           crossAxisCount: 2,
                         ),
                       ],
+                      if (FeatureFlags.auctionsEnabled)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: Card(
+                              margin: EdgeInsets.zero,
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                leading: const Icon(Icons.gavel_outlined,
+                                    color: Color(0xFFC8102E)),
+                                title: Text(strings.auctionsListTitle),
+                                subtitle: Text(strings.auctionsRareOnlyNote),
+                                trailing:
+                                    const Icon(Icons.arrow_forward_ios, size: 16),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const AuctionsScreen(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
