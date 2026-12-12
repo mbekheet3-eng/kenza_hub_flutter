@@ -394,7 +394,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareProduct(Product product) async {
-    final text = '${product.title}\n${formatPrice(product.price)}\n'
+    final auction = _auction;
+    final priceLine = auction != null &&
+            (auction.isActive || auction.pendingReview || auction.endedWon)
+        ? '${_l10n.auctionBadge}: ${formatPrice(auction.displayPrice)}'
+        : formatPrice(product.price);
+    final text = '${product.title}\n$priceLine\n'
         'Kenza\n${DeepLinkService.productLink(product.id)}';
     await SharePlus.instance.share(ShareParams(text: text));
   }
@@ -1020,23 +1025,67 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       Text('${_l10n.customCategoryLabel}: ${product.customCategoryName}'),
                     ],
                     const SizedBox(height: 10),
-                    Text(
-                      formatPrice(product.price),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    // No estimated total here: shipping and the optional
-                    // 8% protection are chosen and itemised at checkout,
-                    // calculated in one place (order_totals.dart), so
-                    // this page never shows a different number.
-                    Text(
-                      _l10n.finalPriceNote,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.secondary,
-                          ),
-                    ),
+                    // Auction products headline the auction price
+                    // (current bid / starting / winning), never the
+                    // normal listing price as if it were buyable.
+                    // While the auction state is still loading (or
+                    // failed, fail-closed) no price is shown at all
+                    // rather than a possibly-wrong normal price.
+                    if (_auction != null &&
+                        (_auction!.isActive ||
+                            _auction!.pendingReview ||
+                            _auction!.endedWon)) ...[
+                      Text(
+                        _auction!.endedWon
+                            ? _l10n.auctionWinnerPrice(
+                                formatPrice(_auction!.displayPrice))
+                            : _auction!.bidCount == 0
+                                ? _l10n.auctionStartingPriceValue(
+                                    formatPrice(_auction!.displayPrice))
+                                : _l10n.auctionCurrentPriceValue(
+                                    formatPrice(_auction!.displayPrice)),
+                        style:
+                            Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: const Color(0xFFC8102E),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                      ),
+                      Text(
+                        _l10n.auctionsCollectiblesNote,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                      ),
+                    ] else if (FeatureFlags.auctionsEnabled &&
+                        _auctionBlocked) ...[
+                      Text(
+                        '${_l10n.auctionBadge}: …',
+                        style:
+                            Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                      ),
+                    ] else ...[
+                      Text(
+                        formatPrice(product.price),
+                        style:
+                            Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                      ),
+                      // No estimated total here: shipping and the optional
+                      // 8% protection are chosen and itemised at checkout,
+                      // calculated in one place (order_totals.dart), so
+                      // this page never shows a different number.
+                      Text(
+                        _l10n.finalPriceNote,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -1241,7 +1290,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           if (mounted &&
                               (auction?.id != _auction?.id ||
                                   auction?.status != _auction?.status ||
-                                  auction?.endsAt != _auction?.endsAt)) {
+                                  auction?.endsAt != _auction?.endsAt ||
+                                  auction?.displayPrice !=
+                                      _auction?.displayPrice ||
+                                  auction?.bidCount != _auction?.bidCount)) {
                             setState(() => _auction = auction);
                           }
                         },

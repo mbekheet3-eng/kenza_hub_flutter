@@ -165,6 +165,7 @@ class AuctionService {
     String? search,
     List<String>? categoryIds,
     bool endingSoon = false,
+    int limit = 50,
   }) async {
     if (!FeatureFlags.auctionsEnabled) return const [];
     try {
@@ -175,7 +176,7 @@ class AuctionService {
         'p_category_ids':
             (categoryIds == null || categoryIds.isEmpty) ? null : categoryIds,
         'p_ending_soon': endingSoon,
-        'p_limit': 50,
+        'p_limit': limit.clamp(1, 100),
       });
       if (result is! List) return const [];
       final listings = result
@@ -205,5 +206,175 @@ class AuctionService {
       debugPrint('list_active_auctions failed: $error');
       rethrow;
     }
+  }
+
+  /// Live auctions keyed by product id, for the auction badge +
+  /// current price on home/search cards. Background decoration:
+  /// any failure returns an empty map so the feed never breaks,
+  /// and cards simply show no badge until this lands. Uses the
+  /// existing list RPC (soonest-ending first, max 100): a batch
+  /// `list_auctions_for_products` RPC would remove that ceiling.
+  Future<Map<String, ProductAuction>> activeAuctionsByProductId() async {
+    if (!FeatureFlags.auctionsEnabled) return const {};
+    try {
+      final listings = await listActiveAuctions(limit: 100);
+      return {
+        for (final listing in listings)
+          if (listing.auction.isActive)
+            listing.auction.productId: listing.auction,
+      };
+    } catch (error) {
+      debugPrint('activeAuctionsByProductId failed: $error');
+      return const {};
+    }
+  }
+
+  /// The caller's own auctions for the My Auctions page
+  /// (watching / bidding / won / ended / history).
+  ///
+  /// Backend contract: `get_my_auctions(p_section, p_limit)` with
+  /// sections watching | bidding | won | selling | ended | history
+  /// | all, returning the public auction projection (watchers_count,
+  /// unique_bidders_count, ending_soon, server_now,
+  /// seconds_remaining, seller-only review_note, seller/winner-only
+  /// payment_due_at + order_payment_status) plus product_title /
+  /// product_condition / product_audience / product_category_id /
+  /// product_image_path and the caller's relation (is_bidding,
+  /// watched_at, finalized_at, created_at).
+  ///
+  /// The page buckets rows client-side, so this fetches each tab's
+  /// section and merges by auction id — a busy `all` page can never
+  /// crowd a won/ended row out of its own tab. Where the RPC has
+  /// not reached the environment yet it degrades to the live list
+  /// filtered to the caller's watching/bidding rows and reports
+  /// `historyAvailable: false`, so the page says ended/won history
+  /// is not there yet instead of pretending it is empty.
+  Future<({List<AuctionListing> listings, bool historyAvailable})>
+      listMyAuctions() async {
+    if (!FeatureFlags.auctionsEnabled) {
+      return (listings: const <AuctionListing>[], historyAvailable: false);
+    }
+    await _requireLogin();
+    try {
+      final byId = <String, AuctionListing>{};
+      for (final section in const [
+        'watching',
+        'bidding',
+        'won',
+        'ended',
+        'history',
+      ]) {
+        final result = await _client.rpc('get_my_auctions', params: {
+          'p_section': section,
+          'p_limit': 100,
+        });
+        if (result is List) {
+          for (final row in result.whereType<Map>()) {
+            final listing =
+                AuctionListing.fromMap(Map<String, dynamic>.from(row));
+            byId[listing.auction.id] = listing;
+          }
+        }
+      }
+      return (
+        listings: await _withThumbnails(byId.values.toList(growable: false)),
+        historyAvailable: true,
+      );
+    } catch (error) {
+      if (!_isMissingBackend(error)) {
+        debugPrint('get_my_auctions failed: $error');
+        rethrow;
+      }
+      // Backend RPC pending: fall through to the live-list fallback.
+    }
+    final active = await listActiveAuctions(limit: 100);
+    return (
+      listings: active
+          .where((listing) =>
+              listing.auction.isWatching ||
+              listing.auction.myMaxBid != null ||
+              listing.auction.isLeader)
+          .toList(growable: false),
+      historyAvailable: false,
+    );
+  }
+
+  /// The caller's own seller auction stats (`get_seller_auction_stats`):
+  /// counts by status, bids, watchers, winning/paid value, awaiting
+  /// payment, sell-through rate. Null where the RPC is not deployed
+  /// yet, so seller surfaces can hide the block instead of erroring.
+  Future<Map<String, dynamic>?> sellerAuctionStats() async {
+    if (!FeatureFlags.auctionsEnabled) return null;
+    await _requireLogin();
+    try {
+      final result = await _client.rpc('get_seller_auction_stats');
+      return result is Map ? Map<String, dynamic>.from(result) : null;
+    } catch (error) {
+      if (_isMissingBackend(error)) return null;
+      debugPrint('get_seller_auction_stats failed: $error');
+      rethrow;
+    }
+  }
+
+  /// Admin auction overview (`admin_auction_stats`); the server
+  /// re-checks admin rights. Null where not deployed yet.
+  Future<Map<String, dynamic>?> adminAuctionStats() async {
+    if (!FeatureFlags.auctionsEnabled) return null;
+    await _requireLogin();
+    try {
+      final result = await _client.rpc('admin_auction_stats');
+      return result is Map ? Map<String, dynamic>.from(result) : null;
+    } catch (error) {
+      if (_isMissingBackend(error)) return null;
+      debugPrint('admin_auction_stats failed: $error');
+      rethrow;
+    }
+  }
+
+  /// Admin auction audit trail (`admin_list_auction_audit`):
+  /// submissions, review decisions and status changes, newest
+  /// first. Reserve amounts and proxy maxima are never in it.
+  Future<List<Map<String, dynamic>>> adminAuctionAudit({
+    String? auctionId,
+    int limit = 100,
+  }) async {
+    if (!FeatureFlags.auctionsEnabled) return const [];
+    await _requireLogin();
+    try {
+      final result = await _client.rpc('admin_list_auction_audit', params: {
+        'p_auction_id': auctionId,
+        'p_limit': limit.clamp(1, 200),
+      });
+      if (result is! List) return const [];
+      return result
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList(growable: false);
+    } catch (error) {
+      if (_isMissingBackend(error)) return const [];
+      debugPrint('admin_list_auction_audit failed: $error');
+      rethrow;
+    }
+  }
+
+  /// Sign card thumbnails for [listings] in one batch, same
+  /// convention as the auctions list.
+  Future<List<AuctionListing>> _withThumbnails(
+      List<AuctionListing> listings) async {
+    final thumbPaths = <String>[
+      for (final listing in listings)
+        if (listing.imagePath != null)
+          MarketplaceService.thumbnailPathFor(listing.imagePath!),
+    ];
+    if (thumbPaths.isEmpty) return listings;
+    final urls =
+        await MarketplaceService(client: _client).signedImageUrls(thumbPaths);
+    return [
+      for (final listing in listings)
+        listing.withImageUrl(listing.imagePath == null
+            ? null
+            : urls[
+                MarketplaceService.thumbnailPathFor(listing.imagePath!)]),
+    ];
   }
 }

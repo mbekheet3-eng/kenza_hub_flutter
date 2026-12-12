@@ -32,6 +32,14 @@ class ProductAuction {
     this.settling = false,
     this.isWinner = false,
     this.locked = false,
+    this.reviewNote,
+    this.watchCount,
+    this.uniqueBiddersCount,
+    this.endingSoon = false,
+    this.serverNow,
+    this.secondsRemaining,
+    this.paymentDueAt,
+    this.orderPaymentStatus,
   });
 
   final String id;
@@ -74,6 +82,34 @@ class ProductAuction {
   /// locked (no buy/offer) but no auction details are exposed.
   final bool locked;
 
+  /// Admin review note (the rejection reason). The backend sends
+  /// it to the seller only; null for everyone else.
+  final String? reviewNote;
+
+  /// How many members watch this auction (`watchers_count` in the
+  /// public projection; seller follow-up). Null when not provided.
+  final int? watchCount;
+
+  /// Distinct bidders so far (`unique_bidders_count`).
+  final int? uniqueBiddersCount;
+
+  /// Server flag: active and ending within one hour.
+  final bool endingSoon;
+
+  /// Server clock at projection time, for countdown drift checks.
+  final DateTime? serverNow;
+
+  /// Seconds to [endsAt] per the server clock (never negative).
+  final int? secondsRemaining;
+
+  /// Winner's payment deadline. The backend only sends it to the
+  /// seller and the winner; null for everyone else.
+  final DateTime? paymentDueAt;
+
+  /// Payment state of the winner order (`unpaid` / `paid` / ...),
+  /// likewise seller/winner only.
+  final String? orderPaymentStatus;
+
   bool get isActive => status == 'active';
   bool get endedWon => status == 'ended_won';
   bool get endedNoSale => status == 'ended_no_sale';
@@ -87,9 +123,15 @@ class ProductAuction {
   bool get blocksNormalSale =>
       pendingReview || isActive || endedWon;
 
-  /// Price to headline: current bid, or the starting price before
-  /// any bid.
-  double get displayPrice => currentPrice ?? startingPrice;
+  /// Price to headline: the winning price once sold, otherwise the
+  /// current bid, or the starting price before any bid. Never the
+  /// product's normal listing price.
+  double get displayPrice =>
+      (endedWon ? winningPrice : null) ?? currentPrice ?? startingPrice;
+
+  /// True once the auction is over in any final state.
+  bool get isEnded =>
+      endedWon || endedNoSale || endedUnpaid || cancelled || rejected;
 
   Duration timeLeft(DateTime now) => endsAt.difference(now);
 
@@ -126,6 +168,17 @@ class ProductAuction {
       settling: map['settling'] == true,
       isWinner: map['is_winner'] == true,
       locked: map['locked'] == true,
+      reviewNote: (map['review_note'] as String?)?.trim().isEmpty == true
+          ? null
+          : map['review_note'] as String?,
+      watchCount: ((map['watchers_count'] ?? map['watch_count']) as num?)
+          ?.toInt(),
+      uniqueBiddersCount: (map['unique_bidders_count'] as num?)?.toInt(),
+      endingSoon: map['ending_soon'] == true,
+      serverNow: DateTime.tryParse(map['server_now'] as String? ?? ''),
+      secondsRemaining: (map['seconds_remaining'] as num?)?.toInt(),
+      paymentDueAt: DateTime.tryParse(map['payment_due_at'] as String? ?? ''),
+      orderPaymentStatus: map['order_payment_status'] as String?,
     );
   }
 }
@@ -162,6 +215,9 @@ class AuctionListing {
     required this.categoryId,
     required this.imagePath,
     this.imageUrl,
+    this.isBidding = false,
+    this.finalizedAt,
+    this.createdAt,
   });
 
   final ProductAuction auction;
@@ -174,6 +230,16 @@ class AuctionListing {
   /// Signed thumbnail URL, resolved by the service after the RPC.
   final String? imageUrl;
 
+  /// The caller has bid on this auction (`is_bidding`, My Auctions
+  /// rows only; false on the public list).
+  final bool isBidding;
+
+  /// When the auction reached a final state, if it has.
+  final DateTime? finalizedAt;
+
+  /// When the auction was submitted.
+  final DateTime? createdAt;
+
   AuctionListing withImageUrl(String? url) => AuctionListing(
         auction: auction,
         title: title,
@@ -182,6 +248,9 @@ class AuctionListing {
         categoryId: categoryId,
         imagePath: imagePath,
         imageUrl: url,
+        isBidding: isBidding,
+        finalizedAt: finalizedAt,
+        createdAt: createdAt,
       );
 
   factory AuctionListing.fromMap(Map<String, dynamic> map) => AuctionListing(
@@ -191,5 +260,8 @@ class AuctionListing {
         audience: map['product_audience'] as String? ?? 'all',
         categoryId: map['product_category_id'] as String?,
         imagePath: map['product_image_path'] as String?,
+        isBidding: map['is_bidding'] == true,
+        finalizedAt: DateTime.tryParse(map['finalized_at'] as String? ?? ''),
+        createdAt: DateTime.tryParse(map['created_at'] as String? ?? ''),
       );
 }

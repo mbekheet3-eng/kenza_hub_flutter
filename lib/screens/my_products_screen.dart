@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
+import '../models/auction.dart';
 import '../models/product.dart';
 import '../config/feature_flags.dart';
 import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
+import '../utils/auction_time.dart';
 import '../utils/friendly_error.dart';
+import '../utils/price_format.dart';
 import 'product_detail_screen.dart';
 import 'product_form_screen.dart';
 
@@ -24,7 +27,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   final _search = TextEditingController();
   List<Product> _products = [];
   Map<String, ProductEngagement> _engagement = {};
-  Map<String, String> _auctionStatus = {};
+  Map<String, ProductAuction> _auctions = {};
   Map<String, String> _reviewReasons = {};
   SellerStatsSummary _stats = const SellerStatsSummary();
   bool _loading = true;
@@ -108,15 +111,15 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
             onTimeout: () => <String, String>{}),
         _service.getSellerStats().timeout(const Duration(seconds: 10),
             onTimeout: () => const SellerStatsSummary()),
-        _auctionStatuses(products).timeout(const Duration(seconds: 10),
-            onTimeout: () => <String, String>{}),
+        _loadAuctions(products).timeout(const Duration(seconds: 10),
+            onTimeout: () => <String, ProductAuction>{}),
       ]);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _engagement = results[0] as Map<String, ProductEngagement>;
         _reviewReasons = results[1] as Map<String, String>;
         _stats = results[2] as SellerStatsSummary;
-        _auctionStatus = results[3] as Map<String, String>;
+        _auctions = results[3] as Map<String, ProductAuction>;
       });
     } catch (_) {
       // Extras are best-effort; the product list above stays usable.
@@ -127,39 +130,110 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
     }
   }
 
-  /// Best-effort auction status per product (chip + edit lock).
-  /// The server lock is authoritative; this only labels the card.
-  Future<Map<String, String>> _auctionStatuses(
+  /// Best-effort full auction per product (follow-up stats, status,
+  /// rejection reason, edit lock). The server lock is authoritative;
+  /// this only labels and summarises the card.
+  Future<Map<String, ProductAuction>> _loadAuctions(
       List<Product> products) async {
     if (!FeatureFlags.auctionsEnabled) return const {};
     final service = AuctionService();
     final entries = await Future.wait(products.map((product) async {
       try {
         final auction = await service.getProductAuction(product.id);
-        return auction == null
-            ? null
-            : MapEntry(product.id, auction.status);
+        return auction == null ? null : MapEntry(product.id, auction);
       } catch (_) {
         return null;
       }
     }));
-    return Map.fromEntries(entries.whereType<MapEntry<String, String>>());
+    return Map.fromEntries(
+        entries.whereType<MapEntry<String, ProductAuction>>());
   }
 
   String? _auctionChipLabel(String productId) =>
-      switch (_auctionStatus[productId]) {
+      switch (_auctions[productId]?.status) {
         'pending_review' => _t('مزاد قيد المراجعة', 'Auction in review',
             'Enchère en révision'),
         'active' => _t('مزاد شغال', 'Live auction', 'Enchère en cours'),
         'ended_won' =>
           _t('اتباع بالمزاد', 'Sold by auction', 'Vendu aux enchères'),
+        'ended_no_sale' => _t('مزاد انتهى من غير بيع',
+            'Auction ended without a sale', 'Enchère sans vente'),
         'ended_unpaid' => _t('مزاد انتهى من غير دفع',
             'Auction ended unpaid', 'Enchère impayée'),
+        'rejected' => _t('المزاد مرفوض من الإدارة',
+            'Auction rejected by admin', 'Enchère refusée'),
+        'cancelled' =>
+          _t('المزاد اتلغى', 'Auction cancelled', 'Enchère annulée'),
         _ => null,
       };
 
-  bool _auctionLocks(String productId) =>
-      const {'pending_review', 'active'}.contains(_auctionStatus[productId]);
+  bool _auctionLocks(String productId) => const {'pending_review', 'active'}
+      .contains(_auctions[productId]?.status);
+
+  /// Seller follow-up block: status, current/start price, bids,
+  /// time left, reserve state (never its value), buy-now, watchers
+  /// when provided, and the rejection reason when the backend
+  /// exposes it (otherwise it lives in the rejection notification).
+  Widget _auctionFollowUp(Product product) {
+    final auction = _auctions[product.id];
+    if (auction == null) return const SizedBox.shrink();
+    final strings = AppStrings.of(context)!;
+    final lines = <String>[
+      if (auction.isActive || auction.pendingReview || auction.endedWon)
+        auction.endedWon
+            ? strings.auctionWinnerPrice(formatPrice(auction.displayPrice))
+            : auction.bidCount == 0
+                ? strings.auctionStartingPriceValue(
+                    formatPrice(auction.displayPrice))
+                : strings.auctionCurrentPriceValue(
+                    formatPrice(auction.displayPrice)),
+      '${strings.auctionBidCountLabel}: ${auction.bidCount}',
+      if (auction.isActive)
+        '${strings.auctionNextMinBidLabel}: ${formatPrice(auction.minNextBid)}',
+      if (auction.isActive && !auction.settling)
+        strings.auctionTimeLeftValue(formatAuctionTimeLeft(
+          auction.timeLeft(DateTime.now()),
+          strings: strings,
+          languageCode: _lang,
+        )),
+      '${strings.auctionReserveLabel}: ${!auction.hasReserve ? strings.auctionNoReserve : auction.reserveMet ? strings.auctionReserveMetShort : strings.auctionReserveNotMetShort}',
+      if (auction.buyNowPrice != null)
+        '${strings.auctionBuyNowLabel}: ${auction.buyNowAvailable ? formatPrice(auction.buyNowPrice!) : strings.auctionBuyNowUnavailable}',
+      if (auction.watchCount != null)
+        strings.auctionWatchersCount(auction.watchCount!),
+    ];
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(strings.auctionSellerFollowUpTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(lines.join(' • '),
+              style: Theme.of(context).textTheme.bodySmall),
+          if (auction.rejected) ...[
+            const SizedBox(height: 4),
+            Text(
+              auction.reviewNote != null
+                  ? strings.auctionRejectionReason(auction.reviewNote!)
+                  : strings.auctionRejectionReasonInNotifications,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _skeletonRow() {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
@@ -361,9 +435,15 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                               fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(
-                        '${product.price.toStringAsFixed(0)} ${_t('جنيه', 'EGP', 'EGP')}'
-                        ' • ${_statusLabel(product)}'
-                        ' • ${_t('الكمية', 'Qty', 'Qté')} ${product.availableQuantity}',
+                        _auctions[product.id] != null &&
+                                (_auctions[product.id]!.isActive ||
+                                    _auctions[product.id]!.pendingReview ||
+                                    _auctions[product.id]!.endedWon)
+                            ? '${_t('مزاد', 'Auction', 'Enchère')}: ${formatPrice(_auctions[product.id]!.displayPrice)}'
+                                ' • ${_statusLabel(product)}'
+                            : '${product.price.toStringAsFixed(0)} ${_t('جنيه', 'EGP', 'EGP')}'
+                                ' • ${_statusLabel(product)}'
+                                ' • ${_t('الكمية', 'Qty', 'Qté')} ${product.availableQuantity}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (_auctionChipLabel(product.id) != null)
@@ -408,6 +488,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                 ),
               ],
             ),
+            _auctionFollowUp(product),
             if (product.status == 'draft') ...[
               const SizedBox(height: 8),
               Container(

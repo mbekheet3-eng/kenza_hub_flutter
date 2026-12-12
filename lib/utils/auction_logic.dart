@@ -171,3 +171,46 @@ abstract final class AuctionDisplay {
     return autoMax;
   }
 }
+
+/// Tabs of the My Auctions page.
+enum MyAuctionBucket { watching, bidding, won, ended, history }
+
+/// Which My Auctions tabs an auction belongs to, from the caller's
+/// own flags only (watching / my maximum / leader / winner). Pure
+/// so the tab logic is unit-tested without a backend: the same
+/// classification runs on `get_my_auctions` section rows and on
+/// the active-list fallback where that RPC is not deployed yet.
+///
+/// - watching: live and watched (and not bid on — bidding wins).
+/// - bidding: live and the caller has a maximum bid on it.
+/// - won: the caller won it.
+/// - ended: over, and the caller did not win (lost / no sale /
+///   unpaid / cancelled), but had watched or bid.
+/// - history: every finished auction the caller took part in,
+///   won included.
+abstract final class MyAuctionsLogic {
+  static Set<MyAuctionBucket> bucketsFor({
+    required String status,
+    required bool isWatching,
+    required bool hasMyBid,
+    required bool isWinner,
+    bool settling = false,
+  }) {
+    final active = status == 'active' && !settling;
+    final ended = const {
+      'ended_won',
+      'ended_no_sale',
+      'ended_unpaid',
+      'cancelled',
+      'rejected',
+    }.contains(status);
+    final tookPart = isWatching || hasMyBid || isWinner;
+    return {
+      if (active && isWatching && !hasMyBid) MyAuctionBucket.watching,
+      if (active && hasMyBid) MyAuctionBucket.bidding,
+      if (isWinner && status == 'ended_won') MyAuctionBucket.won,
+      if (ended && tookPart && !isWinner) MyAuctionBucket.ended,
+      if (ended && tookPart) MyAuctionBucket.history,
+    };
+  }
+}

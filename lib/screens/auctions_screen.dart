@@ -11,13 +11,15 @@ import '../utils/auction_logic.dart';
 import '../utils/auction_time.dart';
 import '../utils/friendly_error.dart';
 import '../utils/price_format.dart';
+import 'my_auctions_screen.dart';
 import 'product_detail_screen.dart';
 
 /// Auctions list (approved design 2026-12-12): search, الكل /
 /// ينتهي قريبًا / root-category filter chips, and cards with current
 /// price, bid count, time left (red inside the last hour) and the
-/// buy-now price when still available. Auctions are for rare /
-/// original pieces only. Entry point is hidden unless
+/// buy-now price when still available. Auctions are for products
+/// and collectibles worth owning; admin decides acceptance. Entry
+/// point is hidden unless
 /// FeatureFlags.auctionsEnabled (Discover screen).
 class AuctionsScreen extends StatefulWidget {
   const AuctionsScreen({super.key});
@@ -154,14 +156,25 @@ class _AuctionsScreenState extends State<AuctionsScreen> {
   Widget build(BuildContext context) {
     final strings = _l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(strings.auctionsListTitle)),
+      appBar: AppBar(
+        title: Text(strings.auctionsListTitle),
+        actions: [
+          IconButton(
+            tooltip: strings.myAuctionsTitle,
+            icon: const Icon(Icons.gavel_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyAuctionsScreen()),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
-              strings.auctionsRareOnlyNote,
+              strings.auctionsCollectiblesNote,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.secondary,
                   ),
@@ -400,7 +413,9 @@ class _AuctionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      strings.auctionCurrentBid,
+                      auction.bidCount == 0
+                          ? strings.auctionStartingPrice
+                          : strings.auctionCurrentBid,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.secondary,
                       ),
@@ -439,6 +454,23 @@ class _AuctionCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    Text(
+                      '${strings.auctionNextMinBidLabel}: ${formatPrice(auction.minNextBid)}'
+                      '${auction.bidCount > 0 ? ' • ${strings.auctionStartingPriceValue(formatPrice(auction.startingPrice))}' : ''}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ),
+                    if (auction.hasReserve)
+                      Text(
+                        auction.reserveMet
+                            ? strings.auctionReserveMetShort
+                            : strings.auctionReserveNotMetShort,
+                        style: const TextStyle(
+                          color: Color(0xFFF59E0B),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     if (auction.buyNowAvailable &&
                         auction.buyNowPrice != null)
                       Text(

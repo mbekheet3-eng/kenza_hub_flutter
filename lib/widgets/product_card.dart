@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/size_systems.dart';
+import '../models/auction.dart';
 import '../models/product.dart';
 import '../l10n/app_strings.dart';
+import '../utils/auction_time.dart';
 import '../utils/price_format.dart';
 import '../utils/product_condition.dart';
 
@@ -14,6 +16,7 @@ class ProductCard extends StatelessWidget {
     this.isFavorite = false,
     this.onFavoriteTap,
     this.favoriteCount = 0,
+    this.auction,
   });
 
   final Product product;
@@ -24,6 +27,13 @@ class ProductCard extends StatelessWidget {
   /// Public favourite count shown beside the heart (Vinted-style).
   /// Zero hides the number; the heart alone remains.
   final int favoriteCount;
+
+  /// Live auction on this product, when known (home/search load it
+  /// in the background). The card then carries an auction badge and
+  /// headlines the current auction price — never the product's
+  /// normal listing price, which is not a buy price while the
+  /// auction runs.
+  final ProductAuction? auction;
 
   /// Favourites at/above this mark the product «مطلوب» (in demand).
   static const int inDemandFavoriteThreshold = 10;
@@ -113,6 +123,41 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (auction != null && auction!.isActive)
+                    PositionedDirectional(
+                      start: 8,
+                      // Below the in-demand badge when both show.
+                      top: favoriteCount >= inDemandFavoriteThreshold
+                          ? 42
+                          : 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC8102E),
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.gavel_outlined,
+                                size: 14, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              strings.auctionBadge,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (onFavoriteTap != null)
                     Positioned(
                       right: 8,
@@ -191,7 +236,9 @@ class ProductCard extends StatelessWidget {
           SizedBox(
             height: 16,
             child: Text(
-              _conditionSizeLine(product, language),
+              auction != null && auction!.isActive
+                  ? _auctionMetaLine(auction!, strings, language)
+                  : _conditionSizeLine(product, language),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -205,13 +252,22 @@ class ProductCard extends StatelessWidget {
           SizedBox(
             height: 19,
             child: Text(
-              formatPrice(product.price),
+              auction != null && auction!.isActive
+                  ? (auction!.bidCount == 0
+                      ? strings.auctionStartingPriceValue(
+                          formatPrice(auction!.displayPrice))
+                      : strings.auctionCurrentPriceValue(
+                          formatPrice(auction!.displayPrice)))
+                  : formatPrice(product.price),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
+              style: TextStyle(
+                fontSize: auction != null && auction!.isActive ? 13.5 : 15,
                 fontWeight: FontWeight.w700,
                 height: 1.25,
+                color: auction != null && auction!.isActive
+                    ? const Color(0xFFC8102E)
+                    : null,
               ),
             ),
           ),
@@ -220,6 +276,21 @@ class ProductCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Bid count + time left under an auction card's title, in place
+  /// of the condition/size line (same fixed line height).
+  String _auctionMetaLine(
+      ProductAuction auction, AppStrings strings, String language) {
+    final bids = auction.bidCount == 0
+        ? strings.auctionNoBidHistory
+        : strings.auctionBidCount(auction.bidCount);
+    final left = formatAuctionTimeLeft(
+      auction.timeLeft(DateTime.now()),
+      strings: strings,
+      languageCode: language,
+    );
+    return '$bids • ${strings.auctionTimeLeftValue(left)}';
   }
 
   String _conditionSizeLine(Product product, String language) {
