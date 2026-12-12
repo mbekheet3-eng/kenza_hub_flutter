@@ -160,4 +160,33 @@ end;
 $category_expansion_check$;
 SQL
 
+# متفرقات hobbies taxonomy: 32 seeded + open «أخرى» last; run twice
+# to prove idempotency, then assert counts.
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212180000_misc_hobbies_taxonomy.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212180000_misc_hobbies_taxonomy.sql
+
+psql -v ON_ERROR_STOP=1 <<'SQL'
+do $misc_taxonomy_check$
+begin
+  if (
+    select count(*) from public.categories c
+    join public.categories r on r.id = c.parent_id
+    where r.slug = 'miscellaneous' and c.sort_order between 101 and 132
+  ) <> 32 then
+    raise exception 'Misc taxonomy did not seed 32 categories';
+  end if;
+  if (
+    select sort_order from public.categories
+    where slug = 'miscellaneous-other'
+  ) <= (
+    select coalesce(max(c.sort_order), 0) from public.categories c
+    join public.categories r on r.id = c.parent_id
+    where r.slug = 'miscellaneous' and c.slug <> 'miscellaneous-other'
+  ) then
+    raise exception 'miscellaneous-other is not last';
+  end if;
+end;
+$misc_taxonomy_check$;
+SQL
+
 echo "Category migrations smoke test passed."

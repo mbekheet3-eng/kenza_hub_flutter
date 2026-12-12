@@ -202,7 +202,39 @@ class CategoryLabels {
     'miscellaneous-books': {'ar': 'كتب ومطبوعات', 'en': 'Books & Print', 'fr': 'Livres et imprimés'},
     'miscellaneous-office-equipment': {'ar': 'أجهزة مكتبية', 'en': 'Office Equipment', 'fr': 'Équipement de bureau'},
     'miscellaneous-tools-equipment': {'ar': 'أدوات ومعدات', 'en': 'Tools & Equipment', 'fr': 'Outils et équipements'},
-    'miscellaneous-other': {'ar': 'أخرى', 'en': 'Other', 'fr': 'Autres'},
+    'miscellaneous-other': {'ar': 'أخرى — مش لاقي فئتك؟ اكتبها بنفسك', 'en': "Other — can't find your category? Write it yourself", 'fr': 'Autres — catégorie introuvable ? Écrivez-la'},
+    'miscellaneous-coins': {'ar': 'عملات معدنية', 'en': 'Coins', 'fr': 'Pièces de monnaie'},
+    'miscellaneous-banknotes': {'ar': 'عملات ورقية وبنكنوت', 'en': 'Banknotes', 'fr': 'Billets de banque'},
+    'miscellaneous-stamps': {'ar': 'طوابع وبريد', 'en': 'Stamps & Post', 'fr': 'Timbres et poste'},
+    'miscellaneous-trading-cards': {'ar': 'كروت تجميع', 'en': 'Trading Cards', 'fr': 'Cartes à collectionner'},
+    'miscellaneous-documents-photos': {'ar': 'وثائق وصور وخرائط وأفيشات', 'en': 'Documents, Photos, Maps & Posters', 'fr': 'Documents, photos, cartes et affiches'},
+    'miscellaneous-vintage-watches': {'ar': 'ساعات قديمة وماركات', 'en': 'Vintage & Brand Watches', 'fr': 'Montres anciennes et de marque'},
+    'miscellaneous-prayer-beads': {'ar': 'سبح', 'en': 'Prayer Beads', 'fr': 'Chapelets'},
+    'miscellaneous-lighters-pens': {'ar': 'ولاعات وأقلام فاخرة', 'en': 'Luxury Lighters & Pens', 'fr': 'Briquets et stylos de luxe'},
+    'miscellaneous-vintage-eyeglasses': {'ar': 'نظارات قديمة', 'en': 'Vintage Eyeglasses', 'fr': 'Lunettes anciennes'},
+    'miscellaneous-medals-badges': {'ar': 'ميداليات ونياشين وشارات', 'en': 'Medals, Orders & Badges', 'fr': 'Médailles, ordres et insignes'},
+    'miscellaneous-antique-furniture': {'ar': 'أثاث أنتيك', 'en': 'Antique Furniture', 'fr': 'Mobilier antique'},
+    'miscellaneous-handmade-rugs': {'ar': 'سجاد وكليم يدوي', 'en': 'Handmade Rugs & Kilims', 'fr': 'Tapis et kilims faits main'},
+    'miscellaneous-silverware-copperware': {'ar': 'فضيات ونحاسيات', 'en': 'Silverware & Copperware', 'fr': 'Argenterie et cuivres'},
+    'miscellaneous-porcelain-glass': {'ar': 'بورسلين وخزف وزجاج أنتيك', 'en': 'Antique Porcelain, Ceramics & Glass', 'fr': 'Porcelaine, céramique et verre anciens'},
+    'miscellaneous-antiques-decor-paintings': {'ar': 'تحف وديكور ولوحات', 'en': 'Antiques, Decor & Paintings', 'fr': 'Antiquités, décoration et tableaux'},
+    'miscellaneous-boxes-caskets': {'ar': 'علب وشكمجيات', 'en': 'Boxes & Caskets', 'fr': 'Boîtes et coffrets'},
+    'miscellaneous-vintage-cameras': {'ar': 'كاميرات وعدسات قديمة', 'en': 'Vintage Cameras & Lenses', 'fr': 'Appareils photo et objectifs anciens'},
+    'miscellaneous-vintage-audio': {'ar': 'صوتيات قديمة', 'en': 'Vintage Audio', 'fr': 'Audio vintage'},
+    'miscellaneous-classic-tech': {'ar': 'أجهزة وتقنية كلاسيك', 'en': 'Classic Devices & Tech', 'fr': 'Appareils et tech classiques'},
+    'miscellaneous-scientific-instruments': {'ar': 'أدوات علمية ومناظير', 'en': 'Scientific Instruments & Optics', 'fr': 'Instruments scientifiques et optiques'},
+    'miscellaneous-old-trade-tools': {'ar': 'أدوات مهن قديمة', 'en': 'Old Trade Tools', 'fr': 'Outils de métiers anciens'},
+    'miscellaneous-rare-books-comics': {'ar': 'كتب ومجلات وكوميكس نادرة', 'en': 'Rare Books, Magazines & Comics', 'fr': 'Livres, magazines et comics rares'},
+    'miscellaneous-retro-video-games': {'ar': 'ألعاب فيديو كلاسيك', 'en': 'Retro Video Games', 'fr': 'Jeux vidéo rétro'},
+    'miscellaneous-models-figures': {'ar': 'ماكيتات ومجسمات وفيجرز', 'en': 'Models & Figures', 'fr': 'Maquettes et figurines'},
+    'miscellaneous-board-games-chess': {'ar': 'ألعاب لوحية وشطرنج', 'en': 'Board Games & Chess', 'fr': 'Jeux de société et échecs'},
+    'miscellaneous-memorabilia': {'ar': 'تذكارات رياضية وسينمائية', 'en': 'Sports & Cinema Memorabilia', 'fr': 'Souvenirs de sport et de cinéma'},
+    'miscellaneous-musical-instruments': {'ar': 'آلات موسيقية', 'en': 'Musical Instruments', 'fr': 'Instruments de musique'},
+    'miscellaneous-stones-minerals': {'ar': 'أحجار ومعادن للهواة', 'en': 'Stones & Minerals', 'fr': 'Pierres et minéraux'},
+    'miscellaneous-classic-bicycles': {'ar': 'دراجات كلاسيك', 'en': 'Classic Bicycles', 'fr': 'Vélos classiques'},
+    'miscellaneous-fishing-camping-sports': {'ar': 'صيد وتخييم ورياضة هواة', 'en': 'Fishing, Camping & Hobby Sports', 'fr': 'Pêche, camping et sports de loisir'},
+    'miscellaneous-hobby-crafts': {'ar': 'حرف وخامات هواة', 'en': 'Hobby Crafts & Materials', 'fr': 'Artisanat et matériaux de loisir'},
+    'miscellaneous-modern-hobby-tech': {'ar': 'تقنية وهوايات حديثة', 'en': 'Modern Hobby Tech', 'fr': 'Tech de loisir moderne'},
     'bags-accessories': {'ar': 'شنط وإكسسوارات', 'en': "Bags & Accessories", 'fr': 'Sacs et accessoires'},
     'bags-accessories-bags': {'ar': 'الشنط', 'en': "Bags", 'fr': 'Sacs'},
     'bags-accessories-jewelry': {'ar': 'المجوهرات والحُلي', 'en': "Jewelry", 'fr': 'Bijoux'},
@@ -296,6 +328,66 @@ class CategoryLabels {
   /// miscellaneous-electronics is not in DB yet; falls back to
   /// miscellaneous-other until that migration is approved/applied.
   static const Map<String, List<String>> _keywordSlugs = {
+    // متفرقات hobbies/collectibles (specific phrases first).
+    'عملة قديمة': ['miscellaneous-coins'],
+    'عملات قديمة': ['miscellaneous-coins'],
+    'بنكنوت': ['miscellaneous-banknotes'],
+    'طوابع': ['miscellaneous-stamps'],
+    'بوكيمون': ['miscellaneous-trading-cards'],
+    'يوغي': ['miscellaneous-trading-cards'],
+    'أفيش': ['miscellaneous-documents-photos'],
+    'ساعة قديمة': ['miscellaneous-vintage-watches'],
+    'ساعات قديمة': ['miscellaneous-vintage-watches'],
+    'سبحة': ['miscellaneous-prayer-beads'],
+    'ولاعة': ['miscellaneous-lighters-pens'],
+    'قلم حبر': ['miscellaneous-lighters-pens'],
+    'نظارة قديمة': ['miscellaneous-vintage-eyeglasses'],
+    'ميدالية': ['miscellaneous-medals-badges'],
+    'نيشان': ['miscellaneous-medals-badges'],
+    'أثاث أنتيك': ['miscellaneous-antique-furniture'],
+    'سجاد': ['miscellaneous-handmade-rugs'],
+    'كليم': ['miscellaneous-handmade-rugs'],
+    'فضيات': ['miscellaneous-silverware-copperware'],
+    'نحاسيات': ['miscellaneous-silverware-copperware'],
+    'بورسلين': ['miscellaneous-porcelain-glass'],
+    'تحفة': ['miscellaneous-antiques-decor-paintings'],
+    'أنتيك': ['miscellaneous-antiques-decor-paintings'],
+    'شكمجية': ['miscellaneous-boxes-caskets'],
+    'كاميرا فيلم': ['miscellaneous-vintage-cameras'],
+    'راديو': ['miscellaneous-vintage-audio'],
+    'كاسيت': ['miscellaneous-vintage-audio'],
+    'جرامافون': ['miscellaneous-vintage-audio'],
+    'أسطوانة فينيل': ['miscellaneous-vintage-audio'],
+    'تليفون قرص': ['miscellaneous-classic-tech'],
+    'آلة كاتبة': ['miscellaneous-classic-tech'],
+    'دربيل': ['miscellaneous-scientific-instruments'],
+    'تلسكوب': ['miscellaneous-scientific-instruments'],
+    'ماكينة خياطة سنجر': ['miscellaneous-old-trade-tools'],
+    'كوميكس': ['miscellaneous-rare-books-comics'],
+    'مجلة قديمة': ['miscellaneous-rare-books-comics'],
+    'أتاري': ['miscellaneous-retro-video-games'],
+    'سيجا': ['miscellaneous-retro-video-games'],
+    'ماكيت': ['miscellaneous-models-figures'],
+    'فيجرز': ['miscellaneous-models-figures'],
+    'شطرنج': ['miscellaneous-board-games-chess'],
+    'آلة موسيقية': ['miscellaneous-musical-instruments'],
+    'أحجار كريمة': ['miscellaneous-stones-minerals'],
+    'دراجة كلاسيك': ['miscellaneous-classic-bicycles'],
+    'صنارة': ['miscellaneous-fishing-camping-sports'],
+    'درون': ['miscellaneous-modern-hobby-tech'],
+    // Clothing / shoes / accessories belong to their own sections,
+    // never متفرقات: redirect by keyword.
+    'بنطلون': ['clothes-men-trousers'],
+    'تيشيرت': ['clothes-men-tshirts'],
+    'قميص': ['clothes-men-shirts'],
+    'عباية': ['clothes-women-abayas'],
+    'جيبة': ['clothes-women-skirts'],
+    'بلوزة': ['clothes-women-blouses'],
+    'حذاء': ['shoes-men-sneakers'],
+    'جزمة': ['shoes-men-sneakers'],
+    'كوتشي': ['shoes-men-sneakers'],
+    'صندل': ['shoes-men-sandals'],
+    'شبشب': ['shoes-men-slippers'],
     'سماعة': ['miscellaneous-electronics', 'miscellaneous-other'],
     'سماعات': ['miscellaneous-electronics', 'miscellaneous-other'],
     'بلوتوث': ['miscellaneous-electronics', 'miscellaneous-other'],
@@ -323,7 +415,6 @@ class CategoryLabels {
     'طابعة': ['miscellaneous-office-equipment'],
     'فستان': ['clothes-women-dresses'],
     'dress': ['clothes-women-dresses'],
-    'قميص': ['clothes-men-shirts'],
     'شنطة': ['bags-accessories-bags-women'],
     'حقيبة': ['bags-accessories-bags-women'],
     'كنبة': ['home-furniture-sofas'],
@@ -345,4 +436,46 @@ class CategoryLabels {
     if (normalized == null || normalized.isEmpty) return const [];
     return _searchSlugs[normalized] ?? const [];
   }
+
+  /// متفرقات (miscellaneous) display groups: 33 taxonomy entries in
+  /// 6 groups, «أخرى» always last. The categories table has no group
+  /// column, so grouping lives here keyed by stable slug. Legacy misc
+  /// leaves (books / office / tools / electronics) stay listed inside
+  /// their nearest group so existing listings keep a home.
+  static const List<MiscCategoryGroup> miscGroups = [
+    MiscCategoryGroup(ar: 'عملات وورق', en: 'Coins & Paper', fr: 'Monnaies et papier', slugs: ['miscellaneous-coins', 'miscellaneous-banknotes', 'miscellaneous-stamps', 'miscellaneous-trading-cards', 'miscellaneous-documents-photos']),
+    MiscCategoryGroup(ar: 'مقتنيات شخصية', en: 'Personal Collectibles', fr: 'Objets personnels de collection', slugs: ['miscellaneous-vintage-watches', 'miscellaneous-prayer-beads', 'miscellaneous-lighters-pens', 'miscellaneous-vintage-eyeglasses', 'miscellaneous-medals-badges']),
+    MiscCategoryGroup(ar: 'بيت أنتيك', en: 'Antique Home', fr: 'Maison antique', slugs: ['miscellaneous-antique-furniture', 'miscellaneous-handmade-rugs', 'miscellaneous-silverware-copperware', 'miscellaneous-porcelain-glass', 'miscellaneous-antiques-decor-paintings', 'miscellaneous-boxes-caskets']),
+    MiscCategoryGroup(ar: 'أجهزة زمان', en: 'Vintage Devices', fr: "Appareils d'époque", slugs: ['miscellaneous-vintage-cameras', 'miscellaneous-vintage-audio', 'miscellaneous-classic-tech', 'miscellaneous-scientific-instruments', 'miscellaneous-old-trade-tools', 'miscellaneous-electronics', 'miscellaneous-office-equipment', 'miscellaneous-tools-equipment']),
+    MiscCategoryGroup(ar: 'هوايات وجمع', en: 'Hobbies & Collecting', fr: 'Loisirs et collection', slugs: ['miscellaneous-rare-books-comics', 'miscellaneous-retro-video-games', 'miscellaneous-models-figures', 'miscellaneous-board-games-chess', 'miscellaneous-memorabilia', 'miscellaneous-musical-instruments', 'miscellaneous-stones-minerals', 'miscellaneous-classic-bicycles', 'miscellaneous-fishing-camping-sports', 'miscellaneous-hobby-crafts', 'miscellaneous-modern-hobby-tech', 'miscellaneous-books']),
+    MiscCategoryGroup(ar: 'أخرى', en: 'Other', fr: 'Autres', slugs: ['miscellaneous-other']),
+  ];
+
+  static MiscCategoryGroup? miscGroupForSlug(String slug) {
+    for (final group in miscGroups) {
+      if (group.slugs.contains(slug)) return group;
+    }
+    return null;
+  }
+}
+
+/// One display group inside متفرقات.
+class MiscCategoryGroup {
+  const MiscCategoryGroup({
+    required this.ar,
+    required this.en,
+    required this.fr,
+    required this.slugs,
+  });
+
+  final String ar;
+  final String en;
+  final String fr;
+  final List<String> slugs;
+
+  String nameFor(String languageCode) => switch (languageCode) {
+        'ar' => ar,
+        'fr' => fr,
+        _ => en,
+      };
 }

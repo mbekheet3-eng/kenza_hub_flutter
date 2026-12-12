@@ -59,4 +59,43 @@ void main() {
           contains('clothes-men-shirts'));
     });
   });
+
+  group('متفرقات taxonomy', () {
+    test('33 entries in 6 groups, أخرى last', () {
+      expect(CategoryLabels.miscGroups.length, 6);
+      final slugs =
+          CategoryLabels.miscGroups.expand((g) => g.slugs).toList();
+      // 33 taxonomy entries + 4 legacy misc leaves kept for old listings.
+      expect(slugs.toSet().length, slugs.length);
+      expect(slugs.last, 'miscellaneous-other');
+      expect(CategoryLabels.miscGroups.first.slugs.first,
+          'miscellaneous-coins');
+      expect(CategoryLabels.miscGroupForSlug('miscellaneous-coins')?.ar,
+          'عملات وورق');
+      expect(CategoryLabels.miscGroupForSlug('clothes-men-shirts'), isNull);
+    });
+
+    test('labels for new misc categories and open أخرى', () {
+      expect(
+          CategoryLabels.name(
+              'miscellaneous-coins', 'ar', '', '', ''),
+          'عملات معدنية');
+      expect(
+          CategoryLabels.name('miscellaneous-other', 'ar', '', '', ''),
+          contains('مش لاقي فئتك'));
+    });
+
+    test('auto-category: hobbies to متفرقات, clothing/shoes redirected', () {
+      expect(CategoryLabels.suggestSlugsForTitle('عملة قديمة ملكي'),
+          ['miscellaneous-coins']);
+      expect(CategoryLabels.suggestSlugsForTitle('راديو كاسيت قديم'),
+          ['miscellaneous-vintage-audio']);
+      expect(CategoryLabels.suggestSlugsForTitle('فستان سواريه'),
+          ['clothes-women-dresses']);
+      expect(CategoryLabels.suggestSlugsForTitle('كوتشي جري مقاس 42'),
+          ['shoes-men-sneakers']);
+      expect(CategoryLabels.suggestSlugsForTitle('بنطلون جينز'),
+          ['clothes-men-trousers']);
+    });
+  });
 }
