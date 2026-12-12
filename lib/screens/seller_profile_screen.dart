@@ -12,6 +12,7 @@ import '../widgets/egypt_location_selector.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
 import 'product_detail_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SellerProfileScreen extends StatefulWidget {
   const SellerProfileScreen({super.key, required this.sellerId});
@@ -24,6 +25,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   final _service = MarketplaceService();
   Map<String, dynamic>? _profile;
   Map<String, dynamic>? _details;
+  Map<String, dynamic>? _store;
   List<Product> _products = [];
   int _productCount = 0;
   int _soldCount = 0;
@@ -82,6 +84,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         _details = values[3] as Map<String, dynamic>;
         _soldCount = values[4] as int;
       });
+      try {
+        final store = await Supabase.instance.client.from('stores').select('*').eq('owner_id', widget.sellerId).maybeSingle();
+        if (mounted && store != null) setState(() => _store = Map<String, dynamic>.from(store));
+      } catch (_) {}
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
@@ -272,6 +278,14 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                 ? strings.sellerActiveToday
                 : '${strings.sellerLastActiveLabel} ${formatRelativeTime(lastActive, strings)}'),
           ]),
+        ],
+        if ((_store?['facebook_url'] as String?)?.isNotEmpty == true) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(_store!['facebook_url'] as String), mode: LaunchMode.externalApplication), icon: const Icon(Icons.facebook), label: const Text('Facebook')),
+        ],
+        if ((_store?['instagram_url'] as String?)?.isNotEmpty == true) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(_store!['instagram_url'] as String), mode: LaunchMode.externalApplication), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Instagram')),
         ],
       ],
     );
