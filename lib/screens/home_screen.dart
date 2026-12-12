@@ -32,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Category> _categories = [];
   List<Product> _products = [];
   Set<String> _favoriteIds = {};
+  Map<String, int> _favoriteCounts = {};
   String? _categoryId;
   bool _loading = true;
   bool _loadingMore = false;
@@ -126,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _nextOffset = products.length;
         _hasMore = products.length == _pageSize;
       });
+      _refreshFavoriteCounts(products, generation);
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
         setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -185,15 +187,15 @@ class _HomeScreenState extends State<HomeScreen> {
             .products;
       }
       if (!mounted || generation != _loadGeneration) return;
+      final existingIds = _products.map((product) => product.id).toSet();
+      final added =
+          products.where((product) => existingIds.add(product.id)).toList();
       setState(() {
-        final existingIds = _products.map((product) => product.id).toSet();
-        _products = [
-          ..._products,
-          ...products.where((product) => existingIds.add(product.id)),
-        ];
+        _products = [..._products, ...added];
         _nextOffset += products.length;
         _hasMore = products.length == _pageSize;
       });
+      _refreshFavoriteCounts(added, generation);
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
         setState(() => _loadMoreError = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -202,6 +204,22 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && generation == _loadGeneration) {
         setState(() => _loadingMore = false);
       }
+    }
+  }
+
+  /// Favourite counts for the heart pill / «مطلوب» badge, loaded in
+  /// the background so the feed never waits on them. One batch RPC
+  /// for the whole page; failures leave counts hidden.
+  Future<void> _refreshFavoriteCounts(
+      List<Product> products, int generation) async {
+    if (products.isEmpty) return;
+    try {
+      final counts = await _service
+          .getFavoriteCounts(products.map((p) => p.id).toList());
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() => _favoriteCounts = {..._favoriteCounts, ...counts});
+    } catch (_) {
+      // Counts are decoration; the feed stands without them.
     }
   }
 
@@ -231,6 +249,12 @@ class _HomeScreenState extends State<HomeScreen> {
         } else {
           _favoriteIds.add(product.id);
         }
+        final count = (_favoriteCounts[product.id] ?? 0) +
+            (wasFavorite ? -1 : 1);
+        _favoriteCounts = {
+          ..._favoriteCounts,
+          product.id: count < 0 ? 0 : count,
+        };
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -761,6 +785,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         return ProductCard(
                           product: product,
                           isFavorite: _favoriteIds.contains(product.id),
+                          favoriteCount: _favoriteCounts[product.id] ?? 0,
                           onFavoriteTap: () => _toggleFavorite(product),
                           onTap: () async {
                             await Navigator.of(context).push(

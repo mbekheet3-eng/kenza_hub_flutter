@@ -13,12 +13,20 @@ class ProductCard extends StatelessWidget {
     required this.onTap,
     this.isFavorite = false,
     this.onFavoriteTap,
+    this.favoriteCount = 0,
   });
 
   final Product product;
   final VoidCallback onTap;
   final bool isFavorite;
   final VoidCallback? onFavoriteTap;
+
+  /// Public favourite count shown beside the heart (Vinted-style).
+  /// Zero hides the number; the heart alone remains.
+  final int favoriteCount;
+
+  /// Favourites at/above this mark the product «مطلوب» (in demand).
+  static const int inDemandFavoriteThreshold = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -69,29 +77,91 @@ class ProductCard extends StatelessWidget {
                             child: Icon(Icons.broken_image_outlined, size: 42),
                           ),
                         ),
+                  if (favoriteCount >= inDemandFavoriteThreshold)
+                    PositionedDirectional(
+                      start: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.local_fire_department_outlined,
+                                size: 16, color: Colors.red),
+                            const SizedBox(width: 4),
+                            Text(
+                              language == 'ar'
+                                  ? 'مطلوب'
+                                  : language == 'fr'
+                                      ? 'En demande'
+                                      : 'In demand',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (onFavoriteTap != null)
                     Positioned(
                       right: 8,
                       bottom: 8,
-                      child: IconButton(
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(alpha: 0.92),
-                            foregroundColor: isFavorite ? Colors.red : Colors.black54,
-                            side: BorderSide.none,
-                            shadowColor: Colors.black26,
-                            elevation: 2,
+                      child: Semantics(
+                        button: true,
+                        label: isFavorite
+                            ? strings.removeFavoriteTooltip
+                            : strings.addFavoriteTooltip,
+                        child: Material(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          elevation: 2,
+                          shadowColor: Colors.black26,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            onTap: onFavoriteTap,
+                            borderRadius: BorderRadius.circular(999),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: favoriteCount > 0 ? 10 : 8,
+                                vertical: 7,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isFavorite
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    size: 20,
+                                    color:
+                                        isFavorite ? Colors.red : Colors.black54,
+                                  ),
+                                  if (favoriteCount > 0) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$favoriteCount',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
-                          tooltip: isFavorite
-                              ? strings.removeFavoriteTooltip
-                              : strings.addFavoriteTooltip,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: onFavoriteTap,
-                          icon: Icon(
-                            isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: isFavorite ? Colors.red : Colors.black54,
-                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -99,57 +169,50 @@ class ProductCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 7),
-          Text(
-            product.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              height: 1.25,
+          // Fixed three lines under the image, Vinted-style: title
+          // (one line, ellipsis), condition/size (one line, space
+          // reserved even when empty), price always on the last line
+          // at the same position on every card. Full title and variant
+          // details live inside the product page.
+          SizedBox(
+            height: 18,
+            child: Text(
+              product.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+              ),
             ),
           ),
-          if (product.condition != null || product.size?.trim().isNotEmpty == true) ...[
-            const SizedBox(height: 4),
-            Text(
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 16,
+            child: Text(
               _conditionSizeLine(product, language),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
+                height: 1.3,
                 color: Theme.of(context).colorScheme.secondary,
               ),
             ),
-          ],
-          if (product.hasVariants) ...[
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 4,
-              runSpacing: 2,
-              children: product.variants.map((v) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text('${v.colorLabel(language)}${v.color != null && v.size != null ? ' / ' : ''}${v.size ?? ''}', style: const TextStyle(fontSize: 10)),
-              )).toList(),
-            ),
-            Text(
-              product.availableQuantity == 0
-                  ? (language == 'ar' ? 'نفد المخزون' : language == 'fr' ? 'Épuisé' : 'Out of stock')
-                  : '${language == 'ar' ? 'المتاح' : language == 'fr' ? 'Disponible' : 'Available'}: ${product.availableQuantity}',
-              style: TextStyle(fontSize: 11, color: product.availableQuantity == 0 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.secondary),
-            ),
-          ],
+          ),
           const SizedBox(height: 4),
-          Text(
-            formatPrice(product.price),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+          SizedBox(
+            height: 19,
+            child: Text(
+              formatPrice(product.price),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
             ),
           ),
           // Price details (final price, optional protection, shipping)
@@ -177,6 +240,15 @@ class ProductCard extends StatelessWidget {
               : language == 'fr'
                   ? 'Taille $size'
                   : 'Size $size');
+    }
+    if (product.hasVariants) {
+      parts.add(product.availableQuantity == 0
+          ? (language == 'ar'
+              ? 'نفد المخزون'
+              : language == 'fr'
+                  ? 'Épuisé'
+                  : 'Out of stock')
+          : '${language == 'ar' ? 'المتاح' : language == 'fr' ? 'Disponible' : 'Available'}: ${product.availableQuantity}');
     }
     return parts.join(' • ');
   }
@@ -214,11 +286,21 @@ class ProductCardSkeleton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 7),
-        bar(0.9, 14),
-        const SizedBox(height: 6),
-        bar(0.6, 14),
-        const SizedBox(height: 8),
-        bar(0.45, 15),
+        // Same fixed three lines as the real card.
+        SizedBox(height: 18, child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: bar(0.9, 14),
+        )),
+        const SizedBox(height: 4),
+        SizedBox(height: 16, child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: bar(0.6, 12),
+        )),
+        const SizedBox(height: 4),
+        SizedBox(height: 19, child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: bar(0.45, 15),
+        )),
       ],
     );
   }
