@@ -250,6 +250,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _groupVariantDrafts();
         _gender = gender;
         _isProSeller = isProSeller;
+        if (isProSeller) _sellByAuction = false;
         _serviceAreas = serviceAreas;
         // Editing a listing that has a delivery area but no stored
         // location text: preselect the cascading picker from the
@@ -1690,7 +1691,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             'Buy-now price above the starting price',
             'Prix d’achat immédiat supérieur au prix de départ'));
       }
-      if (_hasVariants ||
+      if (_isProSeller ||
+          _hasVariants ||
           (int.tryParse(_quantity.text.trim()) ?? 1) != 1) {
         missing.add(_formText(
             'المزاد لمنتج واحد بكمية واحدة ومن غير متغيرات',
@@ -2041,7 +2043,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       return price == null || price <= 0 ? AppStrings.of(context)!.priceMustBePositive : null;
                     },
                   ),
-                  if (FeatureFlags.auctionsEnabled && !_isEditing) ...[
+                  if (FeatureFlags.auctionsEnabled && !_isEditing && !_isProSeller && !_hasVariants && (int.tryParse(_quantity.text.trim()) ?? 1) == 1) ...[
                     const SizedBox(height: 14),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -2415,6 +2417,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _quantity,
+                        onChanged: (_) => setState(() { if ((int.tryParse(_quantity.text.trim()) ?? 1) != 1) _sellByAuction = false; }),
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: _formText('الكمية المتاحة', 'Available quantity', 'Quantité disponible'),

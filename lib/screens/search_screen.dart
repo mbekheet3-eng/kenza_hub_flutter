@@ -7,6 +7,7 @@ import '../utils/friendly_error.dart';
 import '../models/auction.dart';
 import '../models/category.dart';
 import '../models/product.dart';
+import '../data/egypt_locations.dart';
 import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
@@ -38,6 +39,10 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _size;
   String? _brand;
   String? _colour;
+  String? _governorate;
+  String? _city;
+  String? _audience;
+  String _saleType = 'all';
   bool _nearbyOnly = false;
   List<String> _nearbyIds = [];
   Set<String> _favoriteIds = {};
@@ -97,6 +102,10 @@ class _SearchScreenState extends State<SearchScreen> {
       (_brand != null ? 1 : 0) +
       (_colour != null ? 1 : 0) +
       (_categoryFilterId != null ? 1 : 0) +
+      (_governorate != null ? 1 : 0) +
+      (_city != null ? 1 : 0) +
+      (_audience != null ? 1 : 0) +
+      (_saleType != 'all' ? 1 : 0) +
       (_nearbyOnly ? 1 : 0);
 
   List<String> get _sizeOptions {
@@ -132,29 +141,10 @@ class _SearchScreenState extends State<SearchScreen> {
     return values.toList()..sort();
   }
 
-  /// Client-side filters over the fetched pages: the search RPC only
-  /// knows query/category/price/sort, so condition, size, brand, colour
-  /// and nearby narrow what is already loaded (more pages keep loading
-  /// on scroll and are filtered the same way).
+  /// All filters run server-side in searchProducts; only the nearby
+  /// ordering narrows/orders what was fetched.
   List<Product> get _visibleProducts {
-    var result = _rawProducts.where((product) {
-      if (_condition != null && product.condition != _condition) return false;
-      if (_size != null &&
-          product.size?.trim() != _size &&
-          !product.variants.any((v) => v.size?.trim() == _size)) {
-        return false;
-      }
-      if (_brand != null &&
-          product.brand?.trim().toLowerCase() != _brand!.toLowerCase()) {
-        return false;
-      }
-      if (_colour != null &&
-          !product.variants
-              .any((v) => v.color?.trim().toLowerCase() == _colour)) {
-        return false;
-      }
-      return true;
-    }).toList();
+    var result = _rawProducts;
     if (_nearbyOnly) {
       final rank = {
         for (var i = 0; i < _nearbyIds.length; i++) _nearbyIds[i]: i,
@@ -236,6 +226,14 @@ class _SearchScreenState extends State<SearchScreen> {
         minPrice: _filterPrice ? _priceRange.start : null,
         maxPrice: _filterPrice ? _priceRange.end : null,
         sort: _sort,
+        governorate: _governorate,
+        city: _city,
+        audience: _audience,
+        saleType: _saleType,
+        condition: _condition,
+        size: _size,
+        brand: _brand,
+        colour: _colour,
         // A wider first page when nearby is on, so the intersection
         // with the nearest ids is not limited to 20 results.
         limit: _nearbyOnly ? 60 : 20,
@@ -354,6 +352,10 @@ class _SearchScreenState extends State<SearchScreen> {
     var colour = _colour;
     var categoryId = _categoryFilterId;
     var nearby = _nearbyOnly;
+    var governorate = _governorate;
+    var city = _city;
+    var audience = _audience;
+    var saleType = _saleType;
     final lang = Localizations.localeOf(context).languageCode;
     String t(String ar, String fr, String en) =>
         lang == 'ar' ? ar : lang == 'fr' ? fr : en;
@@ -373,7 +375,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     final result = await showModalBottomSheet<
         (RangeValues, bool, String, String?, String?, String?, String?,
-            String?, bool)>(
+            String?, bool, String?, String?, String?, String)>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -509,6 +511,105 @@ class _SearchScreenState extends State<SearchScreen> {
                     onChanged: (v) => setSheetState(() => colour = v),
                   ),
                 ],
+
+                DropdownButtonFormField<String?>(
+                  initialValue: governorate,
+                  decoration: InputDecoration(
+                    labelText: t('المحافظة', 'Gouvernorat', 'Governorate'),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(t('كل المحافظات', 'Tous', 'All governorates')),
+                    ),
+                    for (final gov in EgyptLocations.governorates)
+                      DropdownMenuItem<String?>(
+                        value: gov.nameAr,
+                        child: Text(lang == 'ar' ? gov.nameAr : gov.nameEn),
+                      ),
+                  ],
+                  onChanged: (v) => setSheetState(() {
+                    governorate = v;
+                    city = null;
+                  }),
+                ),
+                if (governorate != null) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    initialValue: city,
+                    decoration: InputDecoration(
+                      labelText: t('المدينة', 'Ville', 'City'),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t('كل المدن', 'Toutes', 'All cities')),
+                      ),
+                      for (final c in EgyptLocations.governorates
+                          .firstWhere((g) => g.nameAr == governorate)
+                          .cities)
+                        DropdownMenuItem<String?>(
+                          value: c.nameAr,
+                          child: Text(lang == 'ar'
+                              ? c.nameAr
+                              : (c.nameEn ?? c.nameAr)),
+                        ),
+                    ],
+                    onChanged: (v) => setSheetState(() => city = v),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String?>(
+                  initialValue: audience,
+                  decoration: InputDecoration(
+                    labelText: t('جمهور الإعلان', 'Audience', 'Listing audience'),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(t('الكل', 'Tous', 'Any')),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'women_only',
+                      child: Text(t('للسيدات فقط', 'Femmes uniquement', 'Women only')),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'men_only',
+                      child: Text(t('للرجال فقط', 'Hommes uniquement', 'Men only')),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'all',
+                      child: Text(t('للجميع', 'Tout le monde', 'Everyone')),
+                    ),
+                  ],
+                  onChanged: (v) => setSheetState(() => audience = v),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: saleType,
+                  decoration: InputDecoration(
+                    labelText: t('نوع البيع', 'Type de vente', 'Sale type'),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'all',
+                      child: Text(t('الكل', 'Tous', 'All')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'buy_now',
+                      child: Text(t('شراء فوري', 'Achat immédiat', 'Buy now')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'auction',
+                      child: Text(t('مزاد', 'Enchère', 'Auction')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ending_soon',
+                      child: Text(t('مزاد بينتهي قريب', 'Enchère bientôt terminée', 'Auction ending soon')),
+                    ),
+                  ],
+                  onChanged: (v) => setSheetState(() => saleType = v ?? 'all'),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: nearby,
@@ -552,6 +653,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           colour = null;
                           categoryId = null;
                           nearby = false;
+                          governorate = null;
+                          city = null;
+                          audience = null;
+                          saleType = 'all';
                         }),
                         child: Text(t('مسح الكل', 'Tout effacer', 'Clear all')),
                       ),
@@ -570,6 +675,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           colour,
                           categoryId,
                           nearby,
+                          governorate,
+                          city,
+                          audience,
+                          saleType,
                         )),
                         child: Text(AppStrings.of(context)!.applyPriceFilter),
                       ),
@@ -594,7 +703,15 @@ class _SearchScreenState extends State<SearchScreen> {
     final categoryChanged = result.$8 != _categoryFilterId;
     final sortOrPriceChanged = result.$3 != _sort ||
         result.$2 != _filterPrice ||
-        result.$1 != _priceRange;
+        result.$1 != _priceRange ||
+        result.$4 != _condition ||
+        result.$5 != _size ||
+        result.$6 != _brand ||
+        result.$7 != _colour ||
+        result.$10 != _governorate ||
+        result.$11 != _city ||
+        result.$12 != _audience ||
+        result.$13 != _saleType;
     setState(() {
       _priceRange = result.$1;
       _filterPrice = result.$2;
@@ -604,6 +721,10 @@ class _SearchScreenState extends State<SearchScreen> {
       _brand = result.$6;
       _colour = result.$7;
       _categoryFilterId = result.$8;
+      _governorate = result.$10;
+      _city = result.$11;
+      _audience = result.$12;
+      _saleType = result.$13;
       _nearbyOnly = nearbyOn;
       if (!nearbyOn) _nearbyIds = [];
     });
@@ -750,6 +871,10 @@ class _SearchScreenState extends State<SearchScreen> {
                                         _brand = null;
                                         _colour = null;
                                         _categoryFilterId = null;
+                                        _governorate = null;
+                                        _city = null;
+                                        _audience = null;
+                                        _saleType = 'all';
                                         _nearbyOnly = false;
                                         _nearbyIds = [];
                                       });
