@@ -64,6 +64,8 @@ class ProductAuction {
   bool get endedWon => status == 'ended_won';
   bool get endedNoSale => status == 'ended_no_sale';
   bool get cancelled => status == 'cancelled';
+  bool get pendingReview => status == 'pending_review';
+  bool get rejected => status == 'rejected';
 
   /// Price to headline: current bid, or the starting price before
   /// any bid.
