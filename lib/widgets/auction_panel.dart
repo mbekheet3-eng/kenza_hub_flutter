@@ -410,6 +410,19 @@ class _AuctionPanelState extends State<AuctionPanel> {
             ),
             Text(_l10n.auctionAntiSnipingNote,
                 style: theme.textTheme.bodySmall),
+          ] else if (auction.pendingReview) ...[
+            const ListTile(
+              leading: Icon(Icons.hourglass_top),
+              title: Text('المزاد قيد مراجعة الإدارة'),
+              subtitle: Text(
+                  'المزادات للقطع النادرة والأصلية بس، وهيظهر للمشترين بعد الموافقة.'),
+            ),
+          ] else if (auction.rejected) ...[
+            const ListTile(
+              leading: Icon(Icons.block),
+              title: Text('لم تتم الموافقة على المزاد'),
+              subtitle: Text('راجع إشعاراتك لمعرفة سبب الرفض.'),
+            ),
           ] else if (auction.endedWon) ...[
             const SizedBox(height: 10),
             Text(
