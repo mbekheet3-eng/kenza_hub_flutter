@@ -269,6 +269,42 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           crossAxisCount: 2,
                         ),
                       ],
+                      // Kenza Vintage (محمد, 2026-12-13): old/rare pieces
+                      // and collectibles live under miscellaneous hobbies;
+                      // the card opens those subcategories under the
+                      // Vintage name instead of duplicating products.
+                      if (miscellaneousCategory != null)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: AspectRatio(
+                              aspectRatio: 2.15,
+                              child: _DiscoverWideCard(
+                                imageAsset:
+                                    'assets/icons/discover_vintage.webp',
+                                title: languageCode == 'ar'
+                                    ? 'كنزا فينتاج'
+                                    : 'Kenza Vintage',
+                                subtitle: languageCode == 'ar'
+                                    ? 'قطع قديمة ونادرة ومقتنيات تستحق الاقتناء'
+                                    : languageCode == 'fr'
+                                        ? 'Pièces anciennes, rares et de collection'
+                                        : 'Old, rare pieces and collectibles',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => _CategoryLevelScreen(
+                                      title: languageCode == 'ar'
+                                          ? 'كنزا فينتاج'
+                                          : 'Kenza Vintage',
+                                      categories: _categories,
+                                      parentId: miscellaneousCategory.id,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (FeatureFlags.auctionsEnabled)
                         SliverToBoxAdapter(
                           child: Padding(
@@ -280,7 +316,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             // the stores/miscellaneous pair below.
                             child: AspectRatio(
                               aspectRatio: 2.15,
-                              child: _DiscoverAuctionCard(
+                              child: _DiscoverWideCard(
+                                imageAsset: 'assets/icons/discover_auctions.webp',
                                 title: strings.auctionsListTitle,
                                 subtitle: strings.auctionsCollectiblesNote,
                                 onTap: () => Navigator.of(context).push(
@@ -487,15 +524,17 @@ class _DiscoverStoreCard extends StatelessWidget {
   }
 }
 
-/// Auction entry on Discover, sized and styled like the section tiles:
-/// same card, same 88px 3D icon box, same bold title.
-class _DiscoverAuctionCard extends StatelessWidget {
-  const _DiscoverAuctionCard({
+/// Wide entry on Discover (auctions, Kenza Vintage), sized and styled
+/// like the section tiles: same card, same 88px icon box, same bold title.
+class _DiscoverWideCard extends StatelessWidget {
+  const _DiscoverWideCard({
+    required this.imageAsset,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
+  final String imageAsset;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -521,7 +560,7 @@ class _DiscoverAuctionCard extends StatelessWidget {
                 alignment: Alignment.center,
                 clipBehavior: Clip.antiAlias,
                 child: Image.asset(
-                  'assets/icons/discover_auctions.webp',
+                  imageAsset,
                   width: _discoverIconBoxSize,
                   height: _discoverIconBoxSize,
                   fit: BoxFit.cover,
