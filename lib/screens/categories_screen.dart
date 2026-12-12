@@ -273,16 +273,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                            child: Card(
-                              margin: EdgeInsets.zero,
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                leading: const Icon(Icons.gavel_outlined,
-                                    color: Color(0xFFC8102E)),
-                                title: Text(strings.auctionsListTitle),
-                                subtitle: Text(strings.auctionsRareOnlyNote),
-                                trailing:
-                                    const Icon(Icons.arrow_forward_ios, size: 16),
+                            // Same height and 3D icon box as the section
+                            // tiles around it (محمد, 2026-12-12): the old
+                            // small list row was invisible among them.
+                            // Full width so no half-row sits empty beside
+                            // the stores/miscellaneous pair below.
+                            child: AspectRatio(
+                              aspectRatio: 2.15,
+                              child: _DiscoverAuctionCard(
+                                title: strings.auctionsListTitle,
+                                subtitle: strings.auctionsRareOnlyNote,
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => const AuctionsScreen(),
@@ -479,6 +479,79 @@ class _DiscoverStoreCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Auction entry on Discover, sized and styled like the section tiles:
+/// same card, same 88px 3D icon box, same bold title.
+class _DiscoverAuctionCard extends StatelessWidget {
+  const _DiscoverAuctionCard({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: _discoverIconBoxSize,
+                height: _discoverIconBoxSize,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFCE8E8),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  'assets/icons/discover_auctions.webp',
+                  width: _discoverIconBoxSize,
+                  height: _discoverIconBoxSize,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios, size: 16),
             ],
           ),
         ),
