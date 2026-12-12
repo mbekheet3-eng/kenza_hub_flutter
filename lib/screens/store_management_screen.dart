@@ -26,6 +26,8 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   final _imageProcessing = ImageProcessingService();
   final _name = TextEditingController();
   final _description = TextEditingController();
+  final _facebook = TextEditingController();
+  final _instagram = TextEditingController();
   Map<String, dynamic>? _store;
   List<Product> _products = [];
   bool _loading = true;
@@ -46,6 +48,8 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   void dispose() {
     _name.dispose();
     _description.dispose();
+    _facebook.dispose();
+    _instagram.dispose();
     super.dispose();
   }
 
@@ -56,7 +60,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     try {
       final store = await _client
           .from('stores')
-          .select('id,owner_id,store_name,description,logo_url,banner_url,status')
+          .select('*')
           .eq('owner_id', user.id)
           .maybeSingle();
       if (store == null) throw Exception(_t('لم يتم العثور على متجرك', 'Your store was not found', 'Votre boutique est introuvable'));
@@ -66,6 +70,8 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         _store = Map<String, dynamic>.from(store);
         _name.text = store['store_name'] as String? ?? '';
         _description.text = store['description'] as String? ?? '';
+        _facebook.text = store['facebook_url'] as String? ?? '';
+        _instagram.text = store['instagram_url'] as String? ?? '';
         _products = products;
       });
     } catch (error) {
@@ -85,11 +91,27 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       ));
       return;
     }
+    String? social(String value, List<String> hosts) {
+      var v = value.trim();
+      if (v.isEmpty) return null;
+      if (!v.startsWith('http')) v = 'https://$v';
+      final uri = Uri.tryParse(v);
+      if (uri == null || uri.scheme != 'https' || !hosts.any((h) => uri.host == h || uri.host.endsWith('.$h'))) return '';
+      return uri.toString();
+    }
+    final facebook = social(_facebook.text, ['facebook.com', 'fb.com']);
+    final instagram = social(_instagram.text, ['instagram.com']);
+    if (facebook == '' || instagram == '') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('راجع رابط فيسبوك أو إنستجرام، لازم يكون رابط الصفحة الصحيح', 'Check the Facebook or Instagram page link', 'Vérifiez le lien Facebook ou Instagram'))));
+      return;
+    }
     setState(() => _saving = true);
     try {
       await _client.from('stores').update({
         'store_name': _name.text.trim(),
         'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
+        'facebook_url': facebook,
+        'instagram_url': instagram,
       }).eq('id', store['id']).eq('owner_id', user.id);
       await _load();
       if (!mounted) return;
@@ -289,6 +311,12 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: _description, maxLength: 1000, maxLines: 4,
                       decoration: InputDecoration(labelText: _t('وصف المتجر', 'Store description', 'Description de la boutique'))),
+                    const SizedBox(height: 8),
+                    TextField(controller: _facebook, keyboardType: TextInputType.url, textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(labelText: _t('رابط صفحة فيسبوك (اختياري)', 'Facebook page link (optional)', 'Lien Facebook (facultatif)'), hintText: 'facebook.com/yourpage')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _instagram, keyboardType: TextInputType.url, textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(labelText: _t('رابط إنستجرام (اختياري)', 'Instagram link (optional)', 'Lien Instagram (facultatif)'), hintText: 'instagram.com/yourpage')),
                     Align(alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.icon(
                         onPressed: _saving ? null : _saveDetails,
