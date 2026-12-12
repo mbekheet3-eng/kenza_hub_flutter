@@ -22,7 +22,7 @@ class StoreDirectoryScreen extends StatefulWidget {
 }
 
 class _StoreDirectoryScreenState extends State<StoreDirectoryScreen> {
-  final _service = MarketplaceService();
+  late final _service = MarketplaceService();
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _stores = [];
@@ -353,7 +353,7 @@ class StorefrontScreen extends StatefulWidget {
 }
 
 class _StorefrontScreenState extends State<StorefrontScreen> {
-  final _service = MarketplaceService();
+  late final _service = MarketplaceService();
   bool _loading = true;
   String? _error;
   List<Product> _products = [];
