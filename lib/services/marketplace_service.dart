@@ -528,7 +528,42 @@ class MarketplaceService {
     String sort = 'relevance',
     int limit = 20,
     int offset = 0,
+    String? governorate,
+    String? city,
+    String? audience,
+    String saleType = 'all',
+    String? condition,
+    String? size,
+    String? brand,
+    String? colour,
   }) async {
+    final hasServerFilters = governorate != null ||
+        city != null ||
+        audience != null ||
+        saleType != 'all' ||
+        condition != null ||
+        size != null ||
+        brand != null ||
+        colour != null;
+    if (hasServerFilters) {
+      return _searchProductsFiltered(
+        query: query,
+        categoryId: categoryId,
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        sort: sort,
+        limit: limit,
+        offset: offset,
+        governorate: governorate,
+        city: city,
+        audience: audience,
+        saleType: saleType,
+        condition: condition,
+        size: size,
+        brand: brand,
+        colour: colour,
+      );
+    }
     final response = await _client.rpc(
       'search_products',
       params: {
@@ -565,6 +600,197 @@ class MarketplaceService {
       totalCount: (payload['total_count'] as num?)?.toInt() ??
           orderedProducts.length,
       hasMore: payload['has_more'] == true,
+    );
+  }
+
+
+  /// Server-side filtered search (governorate/city, listing audience,
+  /// sale type, condition, size, brand, colour). Every narrowing runs
+  /// in Postgres via PostgREST, so a matching product is never hidden
+  /// just because its page had not loaded yet. No migration needed:
+  /// products.location carries the Arabic governorate/city string,
+  /// seller_public_locations covers sellers who set a public location,
+  /// and active auctions come from the existing list RPC.
+  Future<MarketplaceSearchPage> _searchProductsFiltered({
+    required String query,
+    String? categoryId,
+    double? minPrice,
+    double? maxPrice,
+    required String sort,
+    required int limit,
+    required int offset,
+    String? governorate,
+    String? city,
+    String? audience,
+    required String saleType,
+    String? condition,
+    String? size,
+    String? brand,
+    String? colour,
+  }) async {
+    final safeLimit = limit.clamp(1, 50).toInt();
+    final safeOffset = offset < 0 ? 0 : offset;
+
+    // Auction product ids (active only; ending-soon within 24h).
+    List<String>? auctionIds;
+    if (saleType == 'auction' || saleType == 'ending_soon' ||
+        saleType == 'buy_now') {
+      try {
+        final rows = await _client.rpc('list_active_auctions', params: {
+          'p_search': null,
+          'p_category_ids': null,
+          'p_ending_soon': saleType == 'ending_soon',
+          'p_limit': 100,
+        });
+        auctionIds = (rows as List<dynamic>)
+            .whereType<Map>()
+            .map((row) => row['product_id']?.toString())
+            .whereType<String>()
+            .toList();
+      } catch (_) {
+        auctionIds = const [];
+      }
+      if (saleType != 'buy_now' && auctionIds.isEmpty) {
+        return const MarketplaceSearchPage(
+            products: [], totalCount: 0, hasMore: false);
+      }
+    }
+
+    // Sellers whose public location matches governorate/city.
+    List<String> locationSellerIds = const [];
+    if (governorate != null || city != null) {
+      try {
+        var loc = _client.from('seller_public_locations').select('seller_id');
+        if (governorate != null) loc = loc.eq('governorate', governorate);
+        if (city != null) loc = loc.eq('city', city);
+        final rows = await loc.limit(500);
+        locationSellerIds = (rows as List<dynamic>)
+            .whereType<Map>()
+            .map((row) => row['seller_id']?.toString())
+            .whereType<String>()
+            .toList();
+      } catch (_) {
+        locationSellerIds = const [];
+      }
+    }
+
+    // Colour lives on variants: resolve matching product ids first.
+    List<String>? colourProductIds;
+    if (colour != null) {
+      final rows = await _client
+          .from('product_variants')
+          .select('product_id')
+          .ilike('color', colour)
+          .limit(500);
+      colourProductIds = (rows as List<dynamic>)
+          .whereType<Map>()
+          .map((row) => row['product_id']?.toString())
+          .whereType<String>()
+          .toSet()
+          .toList();
+      if (colourProductIds.isEmpty) {
+        return const MarketplaceSearchPage(
+            products: [], totalCount: 0, hasMore: false);
+      }
+    }
+
+    var request = _client
+        .from('products')
+        .select(
+          'id,owner_id,category_id,title,description,custom_category_name,price,currency,audience,condition,location,quantity,size,brand,material,defects,service_area_id,status,has_variants,created_at,product_images(id,storage_path,sort_order),product_variants(id,color,size,quantity)',
+        )
+        .eq('status', 'published');
+
+    if (categoryId != null && categoryId.isNotEmpty) {
+      final categories = await getCategories();
+      final scope = _categoryScopeIds(categories, {categoryId});
+      if (scope.isEmpty) {
+        return const MarketplaceSearchPage(
+            products: [], totalCount: 0, hasMore: false);
+      }
+      request = request.inFilter('category_id', scope.toList());
+    }
+    final q = query.trim().replaceAll('%', '').replaceAll(',', ' ');
+    if (q.isNotEmpty) {
+      request = request.or(
+          'title.ilike.%$q%,description.ilike.%$q%,custom_category_name.ilike.%$q%');
+    }
+    if (minPrice != null) request = request.gte('price', minPrice);
+    if (maxPrice != null) request = request.lte('price', maxPrice);
+    if (audience != null) request = request.eq('audience', audience);
+    if (condition != null) {
+      // Legacy 'used' rows count as used in the condition filter.
+      request = condition == 'used'
+          ? request.inFilter(
+              'condition', ['used', 'like_new', 'good_used', 'used_with_defect'])
+          : request.eq('condition', condition);
+    }
+    if (brand != null) request = request.ilike('brand', brand);
+    if (size != null) {
+      final rows = await _client
+          .from('product_variants')
+          .select('product_id')
+          .eq('size', size)
+          .limit(500);
+      final variantIds = (rows as List<dynamic>)
+          .whereType<Map>()
+          .map((row) => row['product_id']?.toString())
+          .whereType<String>()
+          .toSet()
+          .toList();
+      request = variantIds.isEmpty
+          ? request.eq('size', size)
+          : request.or('size.eq.$size,id.in.(${variantIds.join(',')})');
+    }
+    if (colourProductIds != null) {
+      request = request.inFilter('id', colourProductIds);
+    }
+    if (governorate != null || city != null) {
+      final place = city ?? governorate!;
+      final safePlace = place.replaceAll(',', ' ').replaceAll('%', '');
+      if (locationSellerIds.isEmpty) {
+        request = request.ilike('location', '%$safePlace%');
+      } else {
+        request = request.or(
+            'location.ilike.%$safePlace%,owner_id.in.(${locationSellerIds.join(',')})');
+      }
+      if (city != null && governorate != null) {
+        // Both chosen: the composed location carries both names, or
+        // the seller public location matched both exactly above.
+        request = request.or(
+            'location.ilike.%${governorate.replaceAll(',', ' ')}%,owner_id.in.(${locationSellerIds.isEmpty ? '00000000-0000-0000-0000-000000000000' : locationSellerIds.join(',')})');
+      }
+    }
+    if (auctionIds != null) {
+      request = saleType == 'buy_now'
+          ? (auctionIds.isEmpty
+              ? request
+              : request.not('id', 'in', '(${auctionIds.join(',')})'))
+          : request.inFilter('id', auctionIds);
+    }
+
+    final ordered = switch (sort) {
+      'price_low' => request.order('price', ascending: true),
+      'price_high' => request.order('price', ascending: false),
+      _ => request.order('created_at', ascending: false),
+    };
+    // Fetch one extra row to know whether another page exists.
+    final rows = await ordered
+        .order('id', ascending: true)
+        .range(safeOffset, safeOffset + safeLimit);
+    final hasMore = rows.length > safeLimit;
+    final pageRows = hasMore ? rows.sublist(0, safeLimit) : rows;
+    var products = await _mapProducts(pageRows);
+    if (saleType == 'auction' || saleType == 'ending_soon') {
+      // Soonest-ending first, matching the auctions list order.
+      final rank = {for (var i = 0; i < auctionIds!.length; i++) auctionIds[i]: i};
+      products = [...products]
+        ..sort((a, b) => (rank[a.id] ?? 1 << 30).compareTo(rank[b.id] ?? 1 << 30));
+    }
+    return MarketplaceSearchPage(
+      products: products,
+      totalCount: safeOffset + products.length + (hasMore ? 1 : 0),
+      hasMore: hasMore,
     );
   }
 
