@@ -41,7 +41,7 @@ Deno.serve(async(req:Request)=>{
     // percent; retry without it on a pre-migration database (legacy
     // orders then fall back to 8 below).
     let {data:order,error:orderError}=await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,protection_fee_percent,shipping_fee_cents,payment_due_at")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,protection_fee_percent,shipping_fee_cents,payment_due_at,source_auction_id")
       .eq("id",orderId).maybeSingle();
     if(orderError){
       ({data:order,error:orderError}=await admin.from("product_orders")
@@ -51,14 +51,18 @@ Deno.serve(async(req:Request)=>{
     if(orderError||!order)return json({error_code:"order_not_found"},404);
     if(order.buyer_id!==auth.user.id)return json({error_code:"not_order_buyer"},403);
     if(order.status!=="accepted"||order.payment_status!=="unpaid")return json({error_code:"order_not_payable"},409);
-    if(order.fulfillment_method!=="kenza_shipping"||order.checkout_payment_method==="cash_on_delivery")return json({error_code:"online_payment_not_available_for_fulfillment"},409);
+    // Auction winner orders are personal_pickup + card: the winner
+    // pays exactly the winning price, no shipping/protection added.
+    const isAuctionOrder=typeof order.source_auction_id==="string"&&order.source_auction_id.length>0;
+    if(!isAuctionOrder&&(order.fulfillment_method!=="kenza_shipping"||order.checkout_payment_method==="cash_on_delivery"))return json({error_code:"online_payment_not_available_for_fulfillment"},409);
+    if(isAuctionOrder&&order.checkout_payment_method==="cash_on_delivery")return json({error_code:"online_payment_not_available_for_fulfillment"},409);
     if(order.currency!=="EGP")return json({error_code:"unsupported_currency"},422);
     const dueAt=order.payment_due_at?Date.parse(order.payment_due_at):NaN;
     if(!Number.isFinite(dueAt)||Date.now()>dueAt)return json({error_code:"payment_window_expired"},409);
 
     const price= Math.round(Number(order.agreed_price)*100);
-    const fee=asInt(order.protection_fee_cents); // stored by SQL, the one calculation
-    const shipping=asInt(order.shipping_fee_cents);
+    const fee=isAuctionOrder?0:asInt(order.protection_fee_cents); // stored by SQL, the one calculation
+    const shipping=isAuctionOrder?0:asInt(order.shipping_fee_cents);
     if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(shipping)||shipping<0)
       return json({error_code:"invalid_order_amount"},422);
     const total=price+fee+shipping;
@@ -71,9 +75,9 @@ Deno.serve(async(req:Request)=>{
     const paymentId=crypto.randomUUID();
     const {error:insertError}=await admin.from("payments").insert({
       id:paymentId,order_id:orderId,provider:"kashier",merchant_order_id:paymentId,
-      product_price_cents:price,fee_percent:order.buyer_protection_selected?(asInt(order.protection_fee_percent)>=0?asInt(order.protection_fee_percent):8):0,
+      product_price_cents:price,fee_percent:!isAuctionOrder&&order.buyer_protection_selected?(asInt(order.protection_fee_percent)>=0?asInt(order.protection_fee_percent):8):0,
       fee_cents:fee,delivery_fee_cents:shipping,amount_cents:total,currency:"EGP",
-      payment_method:method,buyer_protection_selected:!!order.buyer_protection_selected,
+      payment_method:method,buyer_protection_selected:!isAuctionOrder&&!!order.buyer_protection_selected,
       status:"pending",creation_state:"not_attempted"
     });
     if(insertError){console.error("Kashier payment reservation failed",insertError.code);return json({error_code:"payment_reservation_failed"},409);}

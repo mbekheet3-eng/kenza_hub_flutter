@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_strings.dart';
 import '../models/auction.dart';
 import '../screens/login_screen.dart';
+import '../screens/orders_offers_screen.dart';
 import '../services/auction_service.dart';
 import '../utils/auction_logic.dart';
 import '../utils/auction_time.dart';
@@ -30,6 +31,7 @@ class AuctionPanel extends StatefulWidget {
     required this.productId,
     required this.isOwner,
     this.onAuctionChanged,
+    this.onBlockedChanged,
   });
 
   final String productId;
@@ -38,6 +40,10 @@ class AuctionPanel extends StatefulWidget {
   /// Lets the product page hide/show the normal buy/offer bar and
   /// draw the live badge / time-left pill over the product image.
   final ValueChanged<ProductAuction?>? onAuctionChanged;
+
+  /// Fail-closed signal: true while loading, on load error, and
+  /// whenever the auction blocks normal sale (pending/active/won).
+  final ValueChanged<bool>? onBlockedChanged;
 
   @override
   State<AuctionPanel> createState() => _AuctionPanelState();
@@ -50,6 +56,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
   ProductAuction? _auction;
   List<AuctionBid> _bids = const [];
   bool _loaded = false;
+  bool _loadError = false;
   bool _busy = false;
   Timer? _timer;
   Timer? _tick;
@@ -79,8 +86,27 @@ class _AuctionPanelState extends State<AuctionPanel> {
   }
 
   Future<void> _load() async {
-    final auction = await _service.getProductAuction(widget.productId);
-    final bids = auction == null
+    final ProductAuction? auction;
+    try {
+      auction = await _service.getProductAuction(widget.productId);
+    } catch (_) {
+      // Fail closed: the product page keeps buy/offer hidden until
+      // the auction state is known.
+      if (!mounted) return;
+      setState(() {
+        _loaded = true;
+        _loadError = true;
+      });
+      widget.onBlockedChanged?.call(true);
+      return;
+    }
+    // Pending/rejected auctions expose no bid history to non-owners
+    // (and have no bids for the owner either): do not even fetch.
+    final hideBids = auction == null ||
+        auction.locked ||
+        auction.pendingReview ||
+        auction.rejected;
+    final bids = hideBids
         ? const <AuctionBid>[]
         : await _service.getBids(auction.id);
     if (!mounted) return;
@@ -88,6 +114,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
       _auction = auction;
       _bids = bids;
       _loaded = true;
+      _loadError = false;
       // Prefill the bid box with the minimum next bid (design), but
       // never overwrite what the buyer is typing.
       if (auction != null && auction.isActive && _bid.text.trim().isEmpty) {
@@ -95,6 +122,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
       }
     });
     widget.onAuctionChanged?.call(auction);
+    widget.onBlockedChanged?.call(auction?.blocksNormalSale ?? false);
   }
 
   Future<bool> _ensureLogin() async {
@@ -208,9 +236,6 @@ class _AuctionPanelState extends State<AuctionPanel> {
     }
   }
 
-  String _initialOf(String name) =>
-      name.trim().isEmpty ? '؟' : name.trim().substring(0, 1);
-
   String _timeLeftText(ProductAuction auction) => formatAuctionTimeLeft(
         auction.timeLeft(DateTime.now()),
         strings: _l10n,
@@ -220,7 +245,58 @@ class _AuctionPanelState extends State<AuctionPanel> {
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
+    if (_loadError) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _language == 'ar'
+                    ? 'تعذر تحميل حالة المزاد، فالشراء العادي متوقف مؤقتًا.'
+                    : 'Could not load the auction state, so normal buying is paused.',
+              ),
+            ),
+            TextButton(onPressed: _load, child: Text(_l10n.retryAction)),
+          ],
+        ),
+      );
+    }
     final auction = _auction;
+    // Pending/rejected: non-owners see nothing at all; the owner
+    // sees the review status only (plus withdraw while pending).
+    if (auction != null &&
+        (auction.locked || auction.pendingReview || auction.rejected)) {
+      if (!widget.isOwner) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(auction.rejected
+                  ? Icons.block
+                  : Icons.hourglass_top),
+              title: Text(auction.rejected
+                  ? 'لم تتم الموافقة على المزاد'
+                  : 'المزاد قيد مراجعة الإدارة'),
+              subtitle: Text(auction.rejected
+                  ? 'راجع إشعاراتك لمعرفة سبب الرفض.'
+                  : 'المزادات للقطع النادرة والأصلية بس، وهيظهر للمشترين بعد الموافقة. المنتج مقفول للتعديل والبيع العادي لحد ما المراجعة تخلص أو تسحب المزاد.'),
+            ),
+            if (auction.pendingReview)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _cancel(auction),
+                icon: const Icon(Icons.cancel_outlined),
+                label: Text(_language == 'ar'
+                    ? 'سحب المزاد من المراجعة'
+                    : 'Withdraw from review'),
+              ),
+          ],
+        ),
+      );
+    }
     if (auction == null) {
       // No auction yet: the owner gets the convert entry point.
       if (!widget.isOwner) return const SizedBox.shrink();
@@ -348,8 +424,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
                       Text(
                         _l10n.auctionLastBid(lastBid.isMine
                             ? _l10n.auctionYou
-                            : AuctionDisplay.shortenedBidderName(
-                                lastBid.bidderFirstName)),
+                            : (_language == 'ar' ? 'مزايد' : 'a bidder')),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.secondary,
                         ),
@@ -410,18 +485,13 @@ class _AuctionPanelState extends State<AuctionPanel> {
             ),
             Text(_l10n.auctionAntiSnipingNote,
                 style: theme.textTheme.bodySmall),
-          ] else if (auction.pendingReview) ...[
-            const ListTile(
-              leading: Icon(Icons.hourglass_top),
-              title: Text('المزاد قيد مراجعة الإدارة'),
-              subtitle: Text(
-                  'المزادات للقطع النادرة والأصلية بس، وهيظهر للمشترين بعد الموافقة.'),
-            ),
-          ] else if (auction.rejected) ...[
-            const ListTile(
-              leading: Icon(Icons.block),
-              title: Text('لم تتم الموافقة على المزاد'),
-              subtitle: Text('راجع إشعاراتك لمعرفة سبب الرفض.'),
+          ] else if (auction.settling) ...[
+            const SizedBox(height: 10),
+            Text(
+              _language == 'ar'
+                  ? 'المزاد انتهى وجاري اعتماد النتيجة…'
+                  : 'The auction has ended; the result is being settled…',
+              style: theme.textTheme.titleMedium,
             ),
           ] else if (auction.endedWon) ...[
             const SizedBox(height: 10),
@@ -430,7 +500,34 @@ class _AuctionPanelState extends State<AuctionPanel> {
                   formatPrice(auction.winningPrice ?? auction.displayPrice)),
               style: theme.textTheme.titleMedium,
             ),
-            Text(_l10n.auctionPayWithin24, style: theme.textTheme.bodySmall),
+            // Pay copy/CTA only for the winner.
+            if (auction.isWinner) ...[
+              Text(_l10n.auctionPayWithin24,
+                  style: theme.textTheme.bodySmall),
+              if (auction.orderId != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OrdersOffersScreen(
+                        initialTab: 1,
+                        targetTransactionId: auction.orderId,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.payment_outlined),
+                  label: Text(_l10n.payNowLabel),
+                ),
+              ],
+            ],
+          ] else if (auction.endedUnpaid) ...[
+            const SizedBox(height: 10),
+            Text(
+              _language == 'ar'
+                  ? 'انتهى المزاد من غير دفع في المهلة، فاتلغى الطلب.'
+                  : 'The auction ended unpaid, so the order was cancelled.',
+              style: theme.textTheme.titleMedium,
+            ),
           ] else if (auction.endedNoSale) ...[
             const SizedBox(height: 10),
             Text(_l10n.auctionEndedNoSale,
@@ -561,24 +658,15 @@ class _AuctionPanelState extends State<AuctionPanel> {
                       radius: 17,
                       backgroundColor:
                           theme.colorScheme.surfaceContainerHighest,
-                      child: Text(
-                        _initialOf(bid.isMine
-                            ? _l10n.auctionYou
-                            : AuctionDisplay.shortenedBidderName(
-                                bid.bidderFirstName)),
-                        style: const TextStyle(color: _auctionBlue),
-                      ),
+                      child: const Icon(Icons.gavel_outlined,
+                          size: 16, color: _auctionBlue),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        [
-                          bid.isMine
-                              ? _l10n.auctionYou
-                              : AuctionDisplay.shortenedBidderName(
-                                  bid.bidderFirstName),
-                          if (bid.isAuto) _l10n.auctionAutoBid,
-                        ].join(' • '),
+                        bid.isMine
+                            ? _l10n.auctionYou
+                            : (_language == 'ar' ? 'مزايدة' : 'Bid'),
                       ),
                     ),
                     Text(

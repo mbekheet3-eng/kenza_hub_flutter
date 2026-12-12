@@ -127,7 +127,10 @@ class _AuctionsScreenState extends State<AuctionsScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _listings = listings;
+        // Defence in depth: only live auctions belong on this list,
+        // even if the server ever returns a settling/ended row.
+        _listings =
+            listings.where((listing) => listing.auction.isActive).toList();
         _loading = false;
       });
     } catch (error) {

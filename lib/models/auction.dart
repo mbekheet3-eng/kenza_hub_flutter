@@ -29,6 +29,9 @@ class ProductAuction {
     required this.isWatching,
     required this.myMaxBid,
     this.outbidImmediately = false,
+    this.settling = false,
+    this.isWinner = false,
+    this.locked = false,
   });
 
   final String id;
@@ -60,12 +63,29 @@ class ProductAuction {
   /// Set only on the response to a bid the incumbent proxy beat.
   final bool outbidImmediately;
 
+  /// Active but past its end; cron settlement is pending. Reads
+  /// never finalize, so the result is not known yet.
+  final bool settling;
+
+  /// The caller won this auction.
+  final bool isWinner;
+
+  /// Minimal pending-review marker for non-owners: the listing is
+  /// locked (no buy/offer) but no auction details are exposed.
+  final bool locked;
+
   bool get isActive => status == 'active';
   bool get endedWon => status == 'ended_won';
   bool get endedNoSale => status == 'ended_no_sale';
+  bool get endedUnpaid => status == 'ended_unpaid';
   bool get cancelled => status == 'cancelled';
   bool get pendingReview => status == 'pending_review';
   bool get rejected => status == 'rejected';
+
+  /// Normal buy/offer/cart/bundle actions are blocked in these
+  /// states (the server enforces the same).
+  bool get blocksNormalSale =>
+      pendingReview || isActive || endedWon;
 
   /// Price to headline: current bid, or the starting price before
   /// any bid.
@@ -79,8 +99,8 @@ class ProductAuction {
     return ProductAuction(
       id: map['id'] as String,
       productId: map['product_id'] as String,
-      sellerId: map['seller_id'] as String,
-      startingPrice: (map['starting_price'] as num).toDouble(),
+      sellerId: map['seller_id'] as String? ?? '',
+      startingPrice: (map['starting_price'] as num?)?.toDouble() ?? 0,
       buyNowPrice: numOrNull(map['buy_now_price']),
       buyNowAvailable: map['buy_now_available'] == true,
       hasReserve: map['has_reserve'] == true,
@@ -90,8 +110,10 @@ class ProductAuction {
       incrementAmount: (map['increment_amount'] as num?)?.toDouble() ?? 0,
       minNextBid: (map['min_next_bid'] as num?)?.toDouble() ?? 0,
       status: map['status'] as String? ?? 'active',
-      startsAt: DateTime.parse(map['starts_at'] as String),
-      endsAt: DateTime.parse(map['ends_at'] as String),
+      startsAt: DateTime.tryParse(map['starts_at'] as String? ?? '') ??
+          DateTime.now(),
+      endsAt: DateTime.tryParse(map['ends_at'] as String? ?? '') ??
+          DateTime.now(),
       extensionCount: (map['extension_count'] as num?)?.toInt() ?? 0,
       winnerId: map['winner_id'] as String?,
       winningPrice: numOrNull(map['winning_price']),
@@ -101,31 +123,30 @@ class ProductAuction {
       isWatching: map['is_watching'] == true,
       myMaxBid: numOrNull(map['my_max_bid']),
       outbidImmediately: map['outbid_immediately'] == true,
+      settling: map['settling'] == true,
+      isWinner: map['is_winner'] == true,
+      locked: map['locked'] == true,
     );
   }
 }
 
-/// One visible row of bid history (amounts only, never maxima).
+/// One visible row of bid history: the visible price after the
+/// bid and its time. Anonymised — no bidder names, no auto flag,
+/// never a maximum.
 class AuctionBid {
   const AuctionBid({
     required this.amount,
-    required this.isAuto,
     required this.isMine,
-    required this.bidderFirstName,
     required this.createdAt,
   });
 
   final double amount;
-  final bool isAuto;
   final bool isMine;
-  final String bidderFirstName;
   final DateTime createdAt;
 
   factory AuctionBid.fromMap(Map<String, dynamic> map) => AuctionBid(
         amount: (map['amount'] as num).toDouble(),
-        isAuto: map['is_auto'] == true,
         isMine: map['is_mine'] == true,
-        bidderFirstName: map['bidder_first_name'] as String? ?? '',
         createdAt: DateTime.parse(map['created_at'] as String),
       );
 }

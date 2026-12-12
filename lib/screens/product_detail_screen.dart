@@ -59,10 +59,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // page rebuilds, instead of pulling the user back to the top.
   final ScrollController _scrollController = ScrollController();
   int _selectedQuantity = 1;
-  // While an auction is live, buying happens by bidding only:
-  // the normal offer/buy/cart bar is hidden (server enforces too).
-  bool _auctionActive = false;
+  // While an auction is pending/active/won, buying happens by
+  // bidding only: the normal offer/buy/cart/bundle actions are
+  // hidden (server enforces too). Fail closed while the auction
+  // state is loading or failed to load.
+  bool _auctionBlocked = FeatureFlags.auctionsEnabled;
   ProductAuction? _auction;
+
+  bool get _auctionLocksListing =>
+      _auctionBlocked &&
+      (_auction == null ||
+          _auction!.pendingReview ||
+          _auction!.isActive ||
+          _auction!.locked);
+
+  void _showAuctionBlocked() {
+    final language = Localizations.localeOf(context).languageCode;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(language == 'ar'
+          ? 'المنتج ده في مزاد (قيد المراجعة أو شغال أو اتباع بالمزاد)، فالشراء العادي والعروض متوقفة.'
+          : 'This item is in an auction (in review, live, or sold by auction), so normal buying and offers are paused.'),
+    ));
+  }
   final Map<String, Future<Map<String, dynamic>?>> _publicMemberProfiles = {};
 
   AppStrings get _l10n => AppStrings.of(context)!;
@@ -449,6 +467,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _buy(Product product, {String? variantId, int quantity = 1}) async {
+    if (_auctionBlocked) {
+      _showAuctionBlocked();
+      return;
+    }
     if (!await _ensureLogin() || !mounted) return;
 
     try {
@@ -585,6 +607,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _startBundleOrder(Product product, {required int minItems}) async {
+    if (_auctionBlocked) {
+      _showAuctionBlocked();
+      return;
+    }
     if (!await _ensureLogin() || !mounted) return;
     final items = await showDialog<List<Map<String, dynamic>>>(
       context: context,
@@ -624,6 +650,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _makeOffer(Product product, {ProductVariant? variant}) async {
+    if (_auctionBlocked) {
+      _showAuctionBlocked();
+      return;
+    }
     if (!await _ensureLogin()) return;
     if (!mounted) return;
     final buyerState = BuyerStateService();
@@ -867,7 +897,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
             ],
           ),
-          bottomNavigationBar: isOwner || _auctionActive
+          bottomNavigationBar: isOwner || _auctionBlocked
               ? null
               : _stickyActionBar(product, selectedVariant, selectedQuantity),
           body: ListView(
@@ -1208,15 +1238,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         productId: product.id,
                         isOwner: isOwner,
                         onAuctionChanged: (auction) {
-                          final active = auction?.isActive ?? false;
                           if (mounted &&
-                              (active != _auctionActive ||
-                                  auction?.id != _auction?.id ||
+                              (auction?.id != _auction?.id ||
+                                  auction?.status != _auction?.status ||
                                   auction?.endsAt != _auction?.endsAt)) {
-                            setState(() {
-                              _auctionActive = active;
-                              _auction = auction;
-                            });
+                            setState(() => _auction = auction);
+                          }
+                        },
+                        onBlockedChanged: (blocked) {
+                          if (mounted && blocked != _auctionBlocked) {
+                            setState(() => _auctionBlocked = blocked);
                           }
                         },
                       ),
@@ -1289,7 +1320,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                     // Optional bundles: sellers configure tiers; buyers order
                     // multiple published products from the same seller.
-                    if (FeatureFlags.bundlesEnabled) ...[
+                    if (FeatureFlags.bundlesEnabled &&
+                        (isOwner || !_auctionBlocked)) ...[
                       const SizedBox(height: 20),
                       if (isOwner)
                         OutlinedButton.icon(
@@ -1321,11 +1353,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                     if (isOwner) ...[
                       const SizedBox(height: 24),
+                      if (_auctionLocksListing) ...[
+                        Text(
+                          Localizations.localeOf(context).languageCode ==
+                                  'ar'
+                              ? 'التعديل والحذف متوقفين طول ما المزاد قيد المراجعة أو شغال.'
+                              : 'Editing and deleting are paused while the auction is in review or live.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => _edit(product),
+                              onPressed: _auctionLocksListing
+                                  ? null
+                                  : () => _edit(product),
                               icon: const Icon(Icons.edit_outlined),
                               label: Text(_l10n.editLabel),
                             ),
@@ -1333,7 +1377,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: FilledButton.tonalIcon(
-                              onPressed: _delete,
+                              onPressed:
+                                  _auctionLocksListing ? null : _delete,
                               icon: const Icon(Icons.delete_outline),
                               label: Text(_l10n.deleteLabel),
                             ),

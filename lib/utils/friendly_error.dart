@@ -213,6 +213,37 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'This auction is not available right now. Refresh and try again.',
         'Cette enchère n’est pas disponible pour le moment. Actualisez et réessayez.');
   }
+  if (raw.contains('auction_product_has_active_offer')) {
+    return t('المنتج ده عليه عرض سعر قائم، فما ينفعش يبدأ مزاد دلوقتي.',
+        'This item has an active price offer, so an auction cannot start now.',
+        'Cet article a une offre de prix en cours : impossible de lancer une enchère maintenant.');
+  }
+  if (raw.contains('auction_product_in_active_bundle')) {
+    return t('المنتج ده داخل طلب مجموعة قائم، فما ينفعش يبدأ مزاد دلوقتي.',
+        'This item is in an active bundle order, so an auction cannot start now.',
+        'Cet article est dans une commande groupée en cours : impossible de lancer une enchère maintenant.');
+  }
+  if (raw.contains('auction_review_product_invalid')) {
+    return t('ما ينفعش الموافقة على المزاد لأن حالة المنتج اتغيرت (اتباع أو عليه طلب/عرض أو حساب البائع مجمّد). راجع المنتج الأول.',
+        'This auction cannot be approved because the listing changed (sold, has an order/offer, or the seller is frozen). Review the listing first.',
+        'Cette enchère ne peut pas être approuvée car l’annonce a changé. Vérifiez l’annonce d’abord.');
+  }
+  if (raw.contains('auction_order_no_postponement')) {
+    return t('طلب المزاد ما ينفعش يتأجل؛ الدفع خلال ٢٤ ساعة من الفوز.',
+        'Auction orders cannot be postponed; payment is due within 24 hours of winning.',
+        'Les commandes d’enchère ne peuvent pas être reportées ; paiement sous 24 heures.');
+  }
+  if (raw.contains('paid_order_cannot_be_cancelled') ||
+      raw.contains('paid_order_no_postponement')) {
+    return t('الطلب ده مدفوع، فما ينفعش يتلغي أو يتأجل من هنا. تواصل مع الدعم لو في مشكلة.',
+        'This order is paid, so it cannot be cancelled or postponed here. Contact support if there is a problem.',
+        'Cette commande est payée : impossible de l’annuler ou de la reporter ici. Contactez le support.');
+  }
+  if (raw.contains('online_payment_required_before_delivery')) {
+    return t('لازم الدفع يتم الأول قبل تأكيد التسليم أو الاستلام.',
+        'Payment must be completed before delivery or receipt can be confirmed.',
+        'Le paiement doit être effectué avant de confirmer la livraison ou la réception.');
+  }
   if (raw.contains('auction_')) {
     return t('تعذر إتمام إجراء المزاد. راجع البيانات وحاول مرة أخرى.',
         'The auction action could not be completed. Check the details and try again.',
