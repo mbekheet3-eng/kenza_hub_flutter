@@ -1273,12 +1273,19 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _hasVariants,
-            onChanged: _saving ? null : (value) => setState(() {
-              _hasVariants = value;
-              if (value && _variantDrafts.isEmpty) _variantDrafts.add(_VariantDraft());
-            }),
+            // Mutually exclusive with auction: stock is many pieces,
+            // an auction is a single piece.
+            onChanged: _saving || _sellByAuction
+                ? null
+                : (value) => setState(() {
+                      _hasVariants = value;
+                      if (value) _sellByAuction = false;
+                      if (value && _variantDrafts.isEmpty) {
+                        _variantDrafts.add(_VariantDraft());
+                      }
+                    }),
             title: Text(_variantText('إدارة مخزون الألوان والمقاسات','Manage color and size stock','Gérer le stock par couleur et taille')),
-            subtitle: Text(_variantText('اختياري للتجار Pro فقط. كل سطر لون واحد ونطاق مقاسات من مقاس إلى مقاس، والكمية لكل مقاس. اترك «إلى مقاس» فارغًا لمقاس واحد. السعر واحد لكل الاختيارات.','Optional for Pro Sellers. Each row is one color with a size range from/to and a quantity per size. Leave the to-size blank for a single size. One price applies to all options.','Facultatif pour les vendeurs Pro. Chaque ligne est une couleur avec une plage de tailles de/à et une quantité par taille. Laissez la taille finale vide pour une seule taille. Un seul prix pour toutes les options.')),
+            subtitle: Text(_sellByAuction ? _variantText('غير متاح مع البيع بالمزاد، المزاد لقطعة واحدة.', 'Not available with auction selling; an auction is a single piece.', 'Indisponible avec la vente aux enchères, article unique.') : _variantText('اختياري للتجار Pro فقط. كل سطر لون واحد ونطاق مقاسات من مقاس إلى مقاس، والكمية لكل مقاس. اترك «إلى مقاس» فارغًا لمقاس واحد. السعر واحد لكل الاختيارات.','Optional for Pro Sellers. Each row is one color with a size range from/to and a quantity per size. Leave the to-size blank for a single size. One price applies to all options.','Facultatif pour les vendeurs Pro. Chaque ligne est une couleur avec une plage de tailles de/à et une quantité par taille. Laissez la taille finale vide pour une seule taille. Un seul prix pour toutes les options.')),
           ),
           if (_hasVariants) ...[
             const Divider(),
@@ -1498,6 +1505,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   /// with an edited listing ([_legacySizeMeasurements]) are kept, so
   /// re-saving never drops them.
   String _composedSize() {
+    // With Pro stock on, sizes live in the variant rows; a stale
+    // single size / cm measurements must not be saved alongside.
+    if (_hasVariants) return '';
     final base = _size.text.trim();
     final parts = <String>[];
     final length = _sizeLengthCm.text.trim();
@@ -1643,6 +1653,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         // named, so the seller fixes exactly those instead of being
         // told no valid combination exists.
         missing.addAll(_variantRowProblems());
+        final anyPositive = _variantDrafts.any(
+            (row) => (int.tryParse(row.quantity.text.trim()) ?? 0) > 0);
+        if (!anyPositive) {
+          missing.add(_formText(
+              'سطر مخزون واحد على الأقل بكمية أكبر من صفر',
+              'At least one stock row with quantity above zero',
+              'Au moins une ligne de stock avec quantité supérieure à zéro'));
+        }
       }
     } else {
       final quantity = int.tryParse(_quantity.text.trim());
@@ -2028,13 +2046,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _sellByAuction,
-                      onChanged: _saving
+                      // Mutually exclusive with Pro stock.
+                      onChanged: _saving || _hasVariants
                           ? null
-                          : (value) =>
-                              setState(() => _sellByAuction = value),
+                          : (value) => setState(() {
+                                _sellByAuction = value;
+                                if (value) _hasVariants = false;
+                              }),
                       title: Text(AppStrings.of(context)!.auctionSellByAuction),
-                      subtitle: Text(
-                          AppStrings.of(context)!.auctionSellByAuctionHint),
+                      subtitle: Text(_hasVariants
+                          ? _formText(
+                              'غير متاح مع إدارة مخزون الألوان والمقاسات، المزاد لقطعة واحدة.',
+                              'Not available with color/size stock; an auction is a single piece.',
+                              'Indisponible avec le stock par couleur/taille, article unique.')
+                          : AppStrings.of(context)!
+                              .auctionSellByAuctionHint),
                     ),
                     if (_sellByAuction) ...[
                       TextFormField(
@@ -2171,6 +2197,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         'I photographed the defect clearly among the product photos (at least two photos: one of the item, one of the defect)',
                         'J’ai photographié clairement le défaut parmi les photos du produit (au moins deux photos : une de l’article, une du défaut)')),
                     ),
+                  // Pro stock toggle sits visibly before the optional
+                  // details: it changes how the whole listing is
+                  // entered, it is not an optional detail.
+                  if (_isProSeller) ...[
+                    const SizedBox(height: 14),
+                    _buildVariantEditor(),
+                  ],
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: Text(_formText('تفاصيل إضافية (اختياري)', 'Additional details (optional)', 'Détails supplémentaires (facultatif)')),
@@ -2178,6 +2211,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                  // Single size + cm measurements hide while Pro stock
+                  // is on: sizes live in the variant rows, and one
+                  // measurement set cannot describe a size range.
+                  if (!_hasVariants) ...[
                   // Categories with a size system get a forced dropdown of
                   // that system's values (no free text); other categories
                   // keep the free-text field with One size / Free size.
@@ -2250,6 +2287,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     ],
                   ),
                   ..._extraMeasurementFields(),
+                  ],
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _brand,
@@ -2389,10 +2427,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                             : null;
                       },
                     ),
-                  ],
-                  if (_isProSeller) ...[
-                    const SizedBox(height: 16),
-                    _buildVariantEditor(),
                   ],
                         ],
                       ),
