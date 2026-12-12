@@ -79,6 +79,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _material = TextEditingController();
   final _defects = TextEditingController();
   final _customCategoryName = TextEditingController();
+  final _miscCategorySearch = TextEditingController();
+  String _miscCategoryQuery = '';
   List<Category> _categories = [];
   final List<Category> _selectionPath = [];
   String? _gender;
@@ -198,6 +200,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _material.dispose();
     _defects.dispose();
     _customCategoryName.dispose();
+    _miscCategorySearch.dispose();
     _auctionReserve.dispose();
     _auctionBuyNow.dispose();
     _auctionIncrement.dispose();
@@ -341,6 +344,92 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     });
   }
 
+
+  Widget _buildMiscCategoryPicker(
+    int depth,
+    List<Category> options,
+    String? selectedId,
+  ) {
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final bySlug = {for (final category in options) category.slug: category};
+    final query = _miscCategoryQuery.trim().toLowerCase();
+    bool matches(Category category) =>
+        query.isEmpty ||
+        category.nameFor(languageCode).toLowerCase().contains(query) ||
+        category.nameAr.toLowerCase().contains(query);
+
+    Widget tile(Category category, {String? subtitle}) => ListTile(
+          dense: true,
+          title: Text(category.nameFor(languageCode)),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: category.id == selectedId
+              ? Icon(Icons.check_circle,
+                  color: Theme.of(context).colorScheme.primary)
+              : null,
+          onTap: _saving ? null : () => _selectCategory(depth, category.id),
+        );
+
+    final children = <Widget>[
+      TextField(
+        controller: _miscCategorySearch,
+        decoration: InputDecoration(
+          labelText: _formText('ابحث عن فئة في متفرقات',
+              'Search miscellaneous categories',
+              'Rechercher une catégorie'),
+          prefixIcon: const Icon(Icons.search),
+        ),
+        onChanged: (value) => setState(() => _miscCategoryQuery = value),
+      ),
+      const SizedBox(height: 8),
+    ];
+
+    for (final group in CategoryLabels.miscGroups) {
+      final groupOptions = group.slugs
+          .map((slug) => bySlug[slug])
+          .whereType<Category>()
+          .where(matches)
+          .toList();
+      // Categories not in the grouping map (future DB additions)
+      // still show under the last group so nothing is hidden.
+      if (group.slugs.contains('miscellaneous-other')) {
+        final known = CategoryLabels.miscGroups
+            .expand((g) => g.slugs)
+            .toSet();
+        groupOptions.insertAll(
+          0,
+          options.where((c) => !known.contains(c.slug) && matches(c)),
+        );
+      }
+      if (groupOptions.isEmpty) continue;
+      if (query.isNotEmpty) {
+        children.addAll(groupOptions
+            .map((c) => tile(c, subtitle: group.nameFor(languageCode))));
+      } else if (group.slugs.contains('miscellaneous-other')) {
+        children.addAll(groupOptions.map(tile));
+      } else {
+        children.add(
+          ExpansionTile(
+            title: Text(group.nameFor(languageCode)),
+            initiallyExpanded:
+                groupOptions.any((c) => c.id == selectedId),
+            children: groupOptions.map(tile).toList(),
+          ),
+        );
+      }
+    }
+    if (children.length == 2) {
+      children.add(Text(_formText(
+        'مش لاقي فئتك؟ اختار «أخرى» واكتبها بنفسك',
+        "Can't find your category? Choose Other and write it yourself",
+        'Catégorie introuvable ? Choisissez Autres et écrivez-la',
+      )));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
   List<Widget> _buildCategoryFields(BuildContext context) {
     final fields = <Widget>[];
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -349,6 +438,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final options = _childrenOf(parentId);
       if (options.isEmpty) continue;
       final selectedId = depth < _selectionPath.length ? _selectionPath[depth].id : null;
+      // متفرقات has 33 subcategories: grouped, searchable picker
+      // instead of one long dropdown («أخرى» last, free-text name).
+      if (depth > 0 && _selectionPath[depth - 1].slug == 'miscellaneous') {
+        fields.add(_buildMiscCategoryPicker(depth, options, selectedId));
+        fields.add(const SizedBox(height: 12));
+        continue;
+      }
       fields.add(
         DropdownButtonFormField<String>(
           key: ValueKey('category-level-$depth-${parentId ?? 'root'}'),
@@ -385,6 +481,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               : null,
         ),
       );
+      if (_selectionPath.last.slug == 'miscellaneous-other') {
+        fields.add(const SizedBox(height: 8));
+        fields.add(Text(_formText(
+          'لو قطعتك ملابس أو أحذية أو إكسسوار، مكانها قسمها الأصلي مش متفرقات. الاسم اللي هتكتبه هيظهر على المنتج ويتفتش بيه.',
+          'Clothing, shoes and accessories belong in their own sections, not Miscellaneous. The name you write shows on the product and is searchable.',
+          'Vêtements, chaussures et accessoires ont leurs propres sections. Le nom saisi apparaît sur le produit et est recherchable.',
+        )));
+      }
       fields.add(const SizedBox(height: 12));
     }
     return fields;
