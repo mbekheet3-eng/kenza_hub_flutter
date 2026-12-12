@@ -32,6 +32,8 @@ class ProductAuction {
     this.settling = false,
     this.isWinner = false,
     this.locked = false,
+    this.reviewNote,
+    this.watchCount,
   });
 
   final String id;
@@ -74,6 +76,16 @@ class ProductAuction {
   /// locked (no buy/offer) but no auction details are exposed.
   final bool locked;
 
+  /// Admin review note (the rejection reason for the seller), when
+  /// the backend exposes it to the seller/admin. Null today: the
+  /// public projection does not carry it yet, so the seller UI
+  /// falls back to the rejection notification.
+  final String? reviewNote;
+
+  /// How many members watch this auction, when the backend exposes
+  /// it (seller follow-up). Null when not provided.
+  final int? watchCount;
+
   bool get isActive => status == 'active';
   bool get endedWon => status == 'ended_won';
   bool get endedNoSale => status == 'ended_no_sale';
@@ -87,9 +99,15 @@ class ProductAuction {
   bool get blocksNormalSale =>
       pendingReview || isActive || endedWon;
 
-  /// Price to headline: current bid, or the starting price before
-  /// any bid.
-  double get displayPrice => currentPrice ?? startingPrice;
+  /// Price to headline: the winning price once sold, otherwise the
+  /// current bid, or the starting price before any bid. Never the
+  /// product's normal listing price.
+  double get displayPrice =>
+      (endedWon ? winningPrice : null) ?? currentPrice ?? startingPrice;
+
+  /// True once the auction is over in any final state.
+  bool get isEnded =>
+      endedWon || endedNoSale || endedUnpaid || cancelled || rejected;
 
   Duration timeLeft(DateTime now) => endsAt.difference(now);
 
@@ -126,6 +144,10 @@ class ProductAuction {
       settling: map['settling'] == true,
       isWinner: map['is_winner'] == true,
       locked: map['locked'] == true,
+      reviewNote: (map['review_note'] as String?)?.trim().isEmpty == true
+          ? null
+          : map['review_note'] as String?,
+      watchCount: (map['watch_count'] as num?)?.toInt(),
     );
   }
 }

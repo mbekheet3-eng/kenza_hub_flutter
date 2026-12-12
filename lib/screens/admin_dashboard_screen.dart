@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/friendly_error.dart';
 
 import '../config/feature_flags.dart';
+import '../models/product.dart';
 import '../services/admin_dashboard_service.dart';
+import '../services/marketplace_service.dart';
+import '../utils/price_format.dart';
+import '../utils/product_condition.dart';
 import 'admin_gender_requests_screen.dart';
 import 'admin_pro_seller_requests_screen.dart';
 import 'product_detail_screen.dart';
@@ -28,6 +32,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _deletions = [];
   List<Map<String, dynamic>> _pendingAuctions = [];
+  // Review enrichment per pending auction: the full product (all
+  // images, category, brand/material/defects for authenticity) and
+  // category names. Best-effort: the RPC row alone still renders.
+  final _marketplace = MarketplaceService();
+  Map<String, Product> _auctionProducts = {};
+  Map<String, String> _categoryNames = {};
   bool _loading = true;
   String? _error;
   final _userSearch = TextEditingController();
@@ -73,6 +83,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _deletions = results[6] as List<Map<String, dynamic>>;
         _pendingAuctions = results[7] as List<Map<String, dynamic>>;
       });
+      _enrichPendingAuctions();
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
     } finally {
@@ -497,6 +508,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  /// Load the full product + category names behind each pending
+  /// auction so review sees every image and the authenticity
+  /// details (brand / material / defects / condition), not just the
+  /// single thumbnail path the pending RPC returns. Failures keep
+  /// the RPC row rendering as before.
+  Future<void> _enrichPendingAuctions() async {
+    try {
+      final categories = await _marketplace.getCategories();
+      if (mounted) {
+        setState(() => _categoryNames = {
+              for (final category in categories)
+                category.id: category.nameFor('ar'),
+            });
+      }
+    } catch (_) {
+      // Category names are decoration for the review card.
+    }
+    final entries = await Future.wait(_pendingAuctions.map((a) async {
+      final productId = a['product_id']?.toString();
+      if (productId == null) return null;
+      try {
+        final product = await _marketplace.getProduct(productId);
+        return MapEntry(a['id'].toString(), product);
+      } catch (_) {
+        return null;
+      }
+    }));
+    if (!mounted) return;
+    setState(() => _auctionProducts =
+        Map.fromEntries(entries.whereType<MapEntry<String, Product>>()));
+  }
+
+  Widget _reviewRow(String label, String? value) {
+    if (value == null || value.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text('$label: ${value.trim()}'),
+    );
+  }
+
+  void _showReviewImage(String url) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: InteractiveViewer(
+          child: Image.network(url, fit: BoxFit.contain),
+        ),
+      ),
+    );
+  }
+
   Widget _auctionsTab() {
     if (_pendingAuctions.isEmpty) {
       return const Center(child: Text('لا توجد مزادات بانتظار المراجعة'));
@@ -506,18 +568,104 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       itemCount: _pendingAuctions.length,
       itemBuilder: (context, index) {
         final a = _pendingAuctions[index];
+        final product = _auctionProducts[a['id'].toString()];
+        final images = product?.imageUrls ?? const <String>[];
+        // Authenticity/condition info: prefer the full product, fall
+        // back to any fields a richer pending RPC may add later.
+        String? field(String key, String? fromProduct) =>
+            fromProduct ?? a[key]?.toString();
+        final categoryName = product?.categoryId != null
+            ? _categoryNames[product!.categoryId]
+            : a['product_category_name']?.toString() ??
+                a['category_name']?.toString();
+        final condition = ProductCondition.label(
+                field('product_condition', product?.condition), 'ar') ??
+            field('product_condition', product?.condition);
+        double? money(Object? value) =>
+            value is num ? value.toDouble() : double.tryParse('$value');
+        final starting = money(a['starting_price']);
+        final buyNow = money(a['buy_now_price']);
         return Card(
+          margin: const EdgeInsets.only(bottom: 12),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${a['product_title'] ?? ''}',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('${a['product_description'] ?? ''}'),
-              Text('البائع: ${a['seller_name'] ?? ''} • الحالة: ${a['product_condition'] ?? ''}'),
-              Text('البداية: ${a['starting_price']} • حد سري: ${a['has_reserve'] == true ? 'يوجد (قيمته سرية)' : 'لا يوجد'} • اشتري الآن: ${a['buy_now_price'] ?? 'لا يوجد'} • المدة: ${a['duration_days']} يوم'),
-              if (a['product_image_path'] != null)
-                Text('صورة المنتج: ${a['product_image_path']}',
-                    style: const TextStyle(fontSize: 12)),
+              Text('${a['product_title'] ?? product?.title ?? ''}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text(
+                'مزادات على منتجات ومقتنيات تستحق الاقتناء — الإدارة تقرر القبول',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              // All product images, tap to inspect full-size.
+              if (images.isNotEmpty)
+                SizedBox(
+                  height: 120,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: images.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) => InkWell(
+                      onTap: () => _showReviewImage(images[i]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          images[i],
+                          width: 120,
+                          height: 120,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 120,
+                            height: 120,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            child: const Icon(Icons.broken_image_outlined),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else if (a['product_image_path'] != null)
+                const Text('الصور غير متاحة للعرض هنا — افتح المنتج لمراجعتها',
+                    style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
+              _reviewRow('الوصف',
+                  field('product_description', product?.description)),
+              _reviewRow('التصنيف', categoryName),
+              if (product?.customCategoryName?.isNotEmpty == true)
+                _reviewRow('تصنيف مخصص', product!.customCategoryName),
+              _reviewRow('البائع', a['seller_name']?.toString()),
+              const SizedBox(height: 6),
+              const Text('معلومات الأصالة والحالة',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              _reviewRow('الحالة المعلنة', condition),
+              _reviewRow('الماركة', field('product_brand', product?.brand)),
+              _reviewRow(
+                  'الخامة', field('product_material', product?.material)),
+              _reviewRow('المقاس', field('product_size', product?.size)),
+              _reviewRow(
+                  'العيوب المعلنة', field('product_defects', product?.defects)),
+              _reviewRow('الأصالة / الإثبات',
+                  a['authenticity_info']?.toString() ??
+                      a['product_authenticity']?.toString()),
+              const SizedBox(height: 6),
+              const Text('أسعار المزاد',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              _reviewRow('سعر المنتج المعلن',
+                  product == null ? null : formatPrice(product.price)),
+              _reviewRow('سعر بداية المزاد',
+                  starting == null ? null : formatPrice(starting)),
+              _reviewRow(
+                  'الحد الأدنى السري',
+                  a['has_reserve'] == true
+                      ? 'يوجد (قيمته سرية ولا تظهر)'
+                      : 'لا يوجد'),
+              _reviewRow('الشراء الفوري',
+                  buyNow == null ? 'لا يوجد' : formatPrice(buyNow)),
+              _reviewRow('مدة المزاد', '${a['duration_days'] ?? ''} يوم'),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(

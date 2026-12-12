@@ -4,8 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
+import '../models/auction.dart';
 import '../models/category.dart';
 import '../models/product.dart';
+import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
 import '../services/buyer_state_service.dart';
@@ -39,6 +41,9 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _nearbyOnly = false;
   List<String> _nearbyIds = [];
   Set<String> _favoriteIds = {};
+  // Live auctions by product id: badge + current price on cards,
+  // loaded in the background so search never waits on it.
+  Map<String, ProductAuction> _auctionByProductId = {};
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = false;
@@ -247,6 +252,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       if (!mounted) return;
+      _refreshAuctions();
       setState(() {
         if (append) {
           final existingIds = _rawProducts.map((product) => product.id).toSet();
@@ -270,6 +276,12 @@ class _SearchScreenState extends State<SearchScreen> {
         });
       }
     }
+  }
+
+  Future<void> _refreshAuctions() async {
+    final auctions = await AuctionService().activeAuctionsByProductId();
+    if (!mounted || auctions.isEmpty) return;
+    setState(() => _auctionByProductId = auctions);
   }
 
   Future<void> _toggleFavorite(Product product) async {
@@ -774,6 +786,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               return ProductCard(
                                 product: product,
                                 isFavorite: _favoriteIds.contains(product.id),
+                                auction: _auctionByProductId[product.id],
                                 onFavoriteTap: () => _toggleFavorite(product),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(

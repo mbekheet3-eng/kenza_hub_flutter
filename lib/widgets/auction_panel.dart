@@ -22,9 +22,9 @@ const _auctionBlue = Color(0xFF1565C0);
 /// 2026-12-12): live badge, current price + bid count + last bidder
 /// summary, progress bar, time left, reserve state, bid box with an
 /// optional auto-bid maximum, buy-now (before the first bid), watch,
-/// and bid history with shortened names. Auctions are for rare /
-/// original pieces only. Refreshes itself while active; viewing past
-/// the end settles the auction server-side.
+/// and bid history with shortened names. Auctions are for products
+/// and collectibles worth owning; admin decides acceptance.
+/// Refreshes itself while active; settlement is server-side only.
 class AuctionPanel extends StatefulWidget {
   const AuctionPanel({
     super.key,
@@ -242,6 +242,24 @@ class _AuctionPanelState extends State<AuctionPanel> {
         languageCode: _language,
       );
 
+  Widget _detailItem(String label, String value) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 140,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.secondary)),
+          Text(value,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
@@ -279,19 +297,28 @@ class _AuctionPanelState extends State<AuctionPanel> {
                   ? Icons.block
                   : Icons.hourglass_top),
               title: Text(auction.rejected
-                  ? 'لم تتم الموافقة على المزاد'
-                  : 'المزاد قيد مراجعة الإدارة'),
+                  ? _l10n.auctionRejectedTitle
+                  : _l10n.auctionPendingReviewTitle),
               subtitle: Text(auction.rejected
-                  ? 'راجع إشعاراتك لمعرفة سبب الرفض.'
-                  : 'المزادات للقطع النادرة والأصلية بس، وهيظهر للمشترين بعد الموافقة. المنتج مقفول للتعديل والبيع العادي لحد ما المراجعة تخلص أو تسحب المزاد.'),
+                  ? (auction.reviewNote != null
+                      ? _l10n.auctionRejectionReason(auction.reviewNote!)
+                      : _l10n.auctionRejectionReasonInNotifications)
+                  : _l10n.auctionPendingReviewBody),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 56),
+              child: Text(
+                '${_l10n.auctionStartingPriceValue(formatPrice(auction.startingPrice))}'
+                '${auction.buyNowPrice != null ? ' • ${_l10n.auctionBuyNowLabel}: ${formatPrice(auction.buyNowPrice!)}' : ''}'
+                ' • ${_l10n.auctionReserveLabel}: ${auction.hasReserve ? _l10n.auctionReserveNotMetShort : _l10n.auctionNoReserve}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             if (auction.pendingReview)
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _cancel(auction),
                 icon: const Icon(Icons.cancel_outlined),
-                label: Text(_language == 'ar'
-                    ? 'سحب المزاد من المراجعة'
-                    : 'Withdraw from review'),
+                label: Text(_l10n.auctionWithdrawReview),
               ),
           ],
         ),
@@ -319,7 +346,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
               label: Text(_l10n.auctionConvert),
             ),
             const SizedBox(height: 6),
-            Text(_l10n.auctionsRareOnlyNote,
+            Text(_l10n.auctionsCollectiblesNote,
                 style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
@@ -357,7 +384,7 @@ class _AuctionPanelState extends State<AuctionPanel> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _l10n.auctionsRareOnlyNote,
+                  _l10n.auctionsCollectiblesNote,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.secondary,
                   ),
@@ -443,6 +470,47 @@ class _AuctionPanelState extends State<AuctionPanel> {
                 ),
               ],
             ),
+          ),
+          // Full auction facts in one place: start / current / next
+          // minimum / bid count / time left / buy-now / reserve
+          // state (met or not — the reserve value is never shown).
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 18,
+            runSpacing: 10,
+            children: [
+              _detailItem(_l10n.auctionStartingPrice,
+                  formatPrice(auction.startingPrice)),
+              _detailItem(
+                  _l10n.auctionCurrentBid,
+                  auction.bidCount == 0
+                      ? _l10n.auctionNoBidHistory
+                      : formatPrice(auction.displayPrice)),
+              if (auction.isActive)
+                _detailItem(_l10n.auctionNextMinBidLabel,
+                    formatPrice(auction.minNextBid)),
+              _detailItem(_l10n.auctionBidCountLabel,
+                  '${auction.bidCount}'),
+              if (auction.isActive)
+                _detailItem(
+                    _l10n.auctionTimeLeft, _timeLeftText(auction)),
+              if (auction.buyNowPrice != null)
+                _detailItem(
+                    _l10n.auctionBuyNowLabel,
+                    auction.buyNowAvailable
+                        ? formatPrice(auction.buyNowPrice!)
+                        : _l10n.auctionBuyNowUnavailable),
+              _detailItem(
+                  _l10n.auctionReserveLabel,
+                  !auction.hasReserve
+                      ? _l10n.auctionNoReserve
+                      : auction.reserveMet
+                          ? _l10n.auctionReserveMetShort
+                          : _l10n.auctionReserveNotMetShort),
+              if (widget.isOwner && auction.watchCount != null)
+                _detailItem(_l10n.auctionSellerFollowUpTitle,
+                    _l10n.auctionWatchersCount(auction.watchCount!)),
+            ],
           ),
           if (auction.isActive) ...[
             const SizedBox(height: 12),
@@ -800,7 +868,7 @@ class _AuctionCreateDialogState extends State<_AuctionCreateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(strings.auctionsRareOnlyNote),
+            Text(strings.auctionsCollectiblesNote),
             const SizedBox(height: 12),
             TextField(
               controller: _starting,

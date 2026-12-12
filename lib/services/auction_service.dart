@@ -165,6 +165,7 @@ class AuctionService {
     String? search,
     List<String>? categoryIds,
     bool endingSoon = false,
+    int limit = 50,
   }) async {
     if (!FeatureFlags.auctionsEnabled) return const [];
     try {
@@ -175,7 +176,7 @@ class AuctionService {
         'p_category_ids':
             (categoryIds == null || categoryIds.isEmpty) ? null : categoryIds,
         'p_ending_soon': endingSoon,
-        'p_limit': 50,
+        'p_limit': limit.clamp(1, 100),
       });
       if (result is! List) return const [];
       final listings = result
@@ -205,5 +206,101 @@ class AuctionService {
       debugPrint('list_active_auctions failed: $error');
       rethrow;
     }
+  }
+
+  /// Live auctions keyed by product id, for the auction badge +
+  /// current price on home/search cards. Background decoration:
+  /// any failure returns an empty map so the feed never breaks,
+  /// and cards simply show no badge until this lands. Uses the
+  /// existing list RPC (soonest-ending first, max 100): a batch
+  /// `list_auctions_for_products` RPC would remove that ceiling.
+  Future<Map<String, ProductAuction>> activeAuctionsByProductId() async {
+    if (!FeatureFlags.auctionsEnabled) return const {};
+    try {
+      final listings = await listActiveAuctions(limit: 100);
+      return {
+        for (final listing in listings)
+          if (listing.auction.isActive)
+            listing.auction.productId: listing.auction,
+      };
+    } catch (error) {
+      debugPrint('activeAuctionsByProductId failed: $error');
+      return const {};
+    }
+  }
+
+  /// The caller's own auctions for the My Auctions page
+  /// (watching / bidding / won / ended / history).
+  ///
+  /// Preferred backend contract (pending): `list_my_auctions`
+  /// (p_limit) returning the same rows as `list_active_auctions`
+  /// — the public auction projection plus product_title /
+  /// product_condition / product_audience / product_category_id /
+  /// product_image_path — for every auction the caller watches,
+  /// bid on, or won, live and finished, newest first.
+  ///
+  /// Until that RPC exists this degrades to the live list filtered
+  /// to the caller's watching/bidding rows, and reports
+  /// `historyAvailable: false` so the page can say ended/won
+  /// history is not there yet instead of pretending it is empty.
+  Future<({List<AuctionListing> listings, bool historyAvailable})>
+      listMyAuctions() async {
+    if (!FeatureFlags.auctionsEnabled) {
+      return (listings: const <AuctionListing>[], historyAvailable: false);
+    }
+    await _requireLogin();
+    try {
+      final result = await _client.rpc('list_my_auctions', params: {
+        'p_limit': 100,
+      });
+      if (result is List) {
+        final listings = result
+            .whereType<Map>()
+            .map((row) =>
+                AuctionListing.fromMap(Map<String, dynamic>.from(row)))
+            .toList(growable: false);
+        return (
+          listings: await _withThumbnails(listings),
+          historyAvailable: true,
+        );
+      }
+    } catch (error) {
+      if (!_isMissingBackend(error)) {
+        debugPrint('list_my_auctions failed: $error');
+        rethrow;
+      }
+      // Backend RPC pending: fall through to the live-list fallback.
+    }
+    final active = await listActiveAuctions(limit: 100);
+    return (
+      listings: active
+          .where((listing) =>
+              listing.auction.isWatching ||
+              listing.auction.myMaxBid != null ||
+              listing.auction.isLeader)
+          .toList(growable: false),
+      historyAvailable: false,
+    );
+  }
+
+  /// Sign card thumbnails for [listings] in one batch, same
+  /// convention as the auctions list.
+  Future<List<AuctionListing>> _withThumbnails(
+      List<AuctionListing> listings) async {
+    final thumbPaths = <String>[
+      for (final listing in listings)
+        if (listing.imagePath != null)
+          MarketplaceService.thumbnailPathFor(listing.imagePath!),
+    ];
+    if (thumbPaths.isEmpty) return listings;
+    final urls =
+        await MarketplaceService(client: _client).signedImageUrls(thumbPaths);
+    return [
+      for (final listing in listings)
+        listing.withImageUrl(listing.imagePath == null
+            ? null
+            : urls[
+                MarketplaceService.thumbnailPathFor(listing.imagePath!)]),
+    ];
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kenza_hub_marketplace/config/feature_flags.dart';
+import 'package:kenza_hub_marketplace/models/auction.dart';
 import 'package:kenza_hub_marketplace/utils/auction_logic.dart';
 
 void main() {
@@ -274,6 +275,89 @@ void main() {
       expect(AuctionDisplay.effectiveMaxBid(bid: 1300), 1300);
       expect(AuctionDisplay.effectiveMaxBid(bid: 1300, autoMax: 1500), 1500);
       expect(AuctionDisplay.effectiveMaxBid(bid: 1300, autoMax: 1200), isNull);
+    });
+  });
+
+  group('my auctions buckets', () {
+    Set<MyAuctionBucket> buckets({
+      String status = 'active',
+      bool watching = false,
+      bool bid = false,
+      bool winner = false,
+      bool settling = false,
+    }) =>
+        MyAuctionsLogic.bucketsFor(
+          status: status,
+          isWatching: watching,
+          hasMyBid: bid,
+          isWinner: winner,
+          settling: settling,
+        );
+
+    test('live watched-only is watching, live bid is bidding', () {
+      expect(buckets(watching: true), {MyAuctionBucket.watching});
+      expect(buckets(bid: true), {MyAuctionBucket.bidding});
+      // Bidding wins over watching so tabs do not double-list live.
+      expect(buckets(watching: true, bid: true), {MyAuctionBucket.bidding});
+      expect(buckets(), isEmpty);
+    });
+
+    test('won is won + history, lost ended is ended + history', () {
+      expect(buckets(status: 'ended_won', bid: true, winner: true),
+          {MyAuctionBucket.won, MyAuctionBucket.history});
+      expect(buckets(status: 'ended_won', bid: true),
+          {MyAuctionBucket.ended, MyAuctionBucket.history});
+      expect(buckets(status: 'ended_no_sale', watching: true),
+          {MyAuctionBucket.ended, MyAuctionBucket.history});
+      expect(buckets(status: 'cancelled', bid: true),
+          {MyAuctionBucket.ended, MyAuctionBucket.history});
+    });
+
+    test('pending review and settling belong to no tab yet', () {
+      expect(buckets(status: 'pending_review', watching: true), isEmpty);
+      expect(buckets(watching: true, settling: true), isEmpty);
+    });
+  });
+
+  group('auction headline price + review note parsing', () {
+    ProductAuction auction(Map<String, dynamic> extra) =>
+        ProductAuction.fromMap({
+          'id': 'a1',
+          'product_id': 'p1',
+          'seller_id': 's1',
+          'starting_price': 100,
+          'status': 'active',
+          'starts_at': '2026-12-12T10:00:00Z',
+          'ends_at': '2026-12-15T10:00:00Z',
+          ...extra,
+        });
+
+    test('current bid headlines, starting price before any bid', () {
+      expect(auction({}).displayPrice, 100);
+      expect(auction({'current_price': 450, 'bid_count': 3}).displayPrice,
+          450);
+    });
+
+    test('winning price headlines once sold', () {
+      final sold = auction({
+        'status': 'ended_won',
+        'current_price': 450,
+        'winning_price': 500,
+      });
+      expect(sold.displayPrice, 500);
+      expect(sold.isEnded, isTrue);
+    });
+
+    test('review note and watch count parse when backend sends them', () {
+      final rejected = auction({
+        'status': 'rejected',
+        'review_note': 'الصور غير واضحة',
+        'watch_count': 7,
+      });
+      expect(rejected.reviewNote, 'الصور غير واضحة');
+      expect(rejected.watchCount, 7);
+      expect(auction({'review_note': '  '}).reviewNote, isNull);
+      expect(auction({}).reviewNote, isNull);
     });
   });
 }

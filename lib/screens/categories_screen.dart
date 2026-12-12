@@ -282,7 +282,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                               aspectRatio: 2.15,
                               child: _DiscoverAuctionCard(
                                 title: strings.auctionsListTitle,
-                                subtitle: strings.auctionsRareOnlyNote,
+                                subtitle: strings.auctionsCollectiblesNote,
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => const AuctionsScreen(),

@@ -21,6 +21,7 @@ import '../config/feature_flags.dart';
 import 'cart_screen.dart';
 import 'orders_offers_screen.dart';
 import 'favorites_screen.dart';
+import 'my_auctions_screen.dart';
 import 'my_products_screen.dart';
 import 'gender_change_request_screen.dart';
 import 'admin_dashboard_screen.dart';
@@ -713,6 +714,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           MaterialPageRoute(builder: (_) => const SellerPickupAddressScreen()),
                         ),
                       ),
+                      if (FeatureFlags.auctionsEnabled)
+                        ListTile(
+                          leading: const Icon(Icons.gavel_outlined),
+                          title: Text(AppStrings.of(context)!.myAuctionsTitle),
+                          subtitle: Text(
+                              AppStrings.of(context)!.auctionsCollectiblesNote),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const MyAuctionsScreen()),
+                          ),
+                        ),
                       ListTile(
                         leading: KenzaAssetIcon('assets/favorite.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.favoritesTitle),

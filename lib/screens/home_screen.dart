@@ -8,8 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
 
+import '../models/auction.dart';
 import '../models/category.dart';
 import '../models/product.dart';
+import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
 import '../services/favorites_service.dart';
 import '../widgets/product_card.dart';
@@ -33,6 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Product> _products = [];
   Set<String> _favoriteIds = {};
   Map<String, int> _favoriteCounts = {};
+  // Live auctions by product id: badge + current price on cards,
+  // loaded in the background like favourite counts.
+  Map<String, ProductAuction> _auctionByProductId = {};
   String? _categoryId;
   bool _loading = true;
   bool _loadingMore = false;
@@ -128,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _hasMore = products.length == _pageSize;
       });
       _refreshFavoriteCounts(products, generation);
+      _refreshAuctions(generation);
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
         setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -210,6 +216,16 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Favourite counts for the heart pill / «مطلوب» badge, loaded in
   /// the background so the feed never waits on them. One batch RPC
   /// for the whole page; failures leave counts hidden.
+  /// Auction badge/current-price overlay for the feed cards.
+  /// Best-effort background load; failures leave cards unbadged.
+  Future<void> _refreshAuctions(int generation) async {
+    final auctions = await AuctionService().activeAuctionsByProductId();
+    if (!mounted || generation != _loadGeneration || auctions.isEmpty) {
+      return;
+    }
+    setState(() => _auctionByProductId = auctions);
+  }
+
   Future<void> _refreshFavoriteCounts(
       List<Product> products, int generation) async {
     if (products.isEmpty) return;
@@ -786,6 +802,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           product: product,
                           isFavorite: _favoriteIds.contains(product.id),
                           favoriteCount: _favoriteCounts[product.id] ?? 0,
+                          auction: _auctionByProductId[product.id],
                           onFavoriteTap: () => _toggleFavorite(product),
                           onTap: () async {
                             await Navigator.of(context).push(
