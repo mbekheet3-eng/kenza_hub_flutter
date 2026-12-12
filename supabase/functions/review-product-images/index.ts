@@ -111,6 +111,7 @@ async function analyzeImage(
   usageClient: UsageClient,
   requestId: string,
   attemptCounter: { value: number },
+  modelState: { primaryUnavailable: boolean },
 ): Promise<JsonRecord> {
   const prompt = [
     "You are a strict but fair image-quality and marketplace-safety reviewer for a general consumer-to-consumer marketplace in Egypt.",
@@ -141,14 +142,16 @@ async function analyzeImage(
     generationConfig: {
       responseMimeType: "application/json",
       temperature: 0.1,
-      maxOutputTokens: 512,
+      maxOutputTokens: 256,
       thinkingConfig: {
         thinkingLevel: model === "gemini-3.5-flash-lite" ? "minimal" : "low",
       },
     },
   });
 
-  const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+  const models = modelState.primaryUnavailable
+    ? ["gemini-3.5-flash-lite"]
+    : ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
   let lastError = "Gemini review unavailable";
 
   for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
@@ -170,7 +173,7 @@ async function analyzeImage(
               "x-goog-api-key": apiKey,
             },
             body: buildRequestBody(model),
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(12000),
           },
           );
         } catch (fetchError) {
@@ -191,6 +194,7 @@ async function analyzeImage(
 
           if (!TRANSIENT_HTTP_STATUSES.has(response.status)) {
             if (shouldFallbackToNextModel(response.status, modelIndex, models.length, detail)) {
+              modelState.primaryUnavailable = true;
               console.warn("Primary Gemini model returned 404; trying fallback model", {
                 primary_model: model,
                 fallback_model: models[modelIndex + 1],
@@ -200,7 +204,7 @@ async function analyzeImage(
             throw new Error(`Gemini image review failed with non-retryable HTTP ${response.status}`);
           }
           if (attempt < attempts) {
-            await sleep(900);
+            await sleep(400);
             continue;
           }
           break;
@@ -264,7 +268,7 @@ async function analyzeImage(
         }
 
         if (attempt < attempts) {
-          await sleep(900);
+          await sleep(400);
           continue;
         }
       }
@@ -412,37 +416,53 @@ Deno.serve(async (request: Request) => {
   const usageAttemptCounter = { value: 0 };
 
   try {
-    const imageResults: JsonRecord[] = [];
+    const modelState = { primaryUnavailable: false };
 
-    for (const image of images) {
+    const reviewOne = async (image: JsonRecord): Promise<JsonRecord> => {
       const path = String(image.storage_path ?? "");
       const mimeType = imageMimeType(path);
       if (!mimeType || !path.startsWith(user.id + "/" + productId + "/")) {
-        imageResults.push({
+        return {
+          sort_order: image.sort_order,
           decision: "reject",
           quality_score: 0,
           issues: ["invalid_image_path_or_format"],
           reason_ar: "صيغة الصورة أو مسارها غير صالح.",
-        });
-        continue;
+        };
       }
 
-      const { data: file, error: downloadError } = await admin
-        .storage.from("product-images")
-        .download(path);
-
-      if (downloadError || !file) {
-        throw new Error("Could not download product image for review");
+      // Review the 540px thumbnail when it exists: far fewer bytes to
+      // download and send to Gemini than the 1600px original, and still
+      // enough to judge quality/safety. Older products without a
+      // thumbnail fall back to the original.
+      const thumbPath = path.endsWith(".jpg")
+        ? path.slice(0, -4) + "_thumb.jpg"
+        : null;
+      let file: Blob | null = null;
+      if (thumbPath) {
+        const thumb = await admin.storage.from("product-images")
+          .download(thumbPath);
+        if (!thumb.error && thumb.data && thumb.data.size > 0) {
+          file = thumb.data;
+        }
+      }
+      if (!file) {
+        const original = await admin.storage.from("product-images")
+          .download(path);
+        if (original.error || !original.data) {
+          throw new Error("Could not download product image for review");
+        }
+        file = original.data;
       }
 
       if (file.size < 1 || file.size > 10 * 1024 * 1024) {
-        imageResults.push({
+        return {
+          sort_order: image.sort_order,
           decision: "reject",
           quality_score: 0,
           issues: ["invalid_image_size"],
           reason_ar: "حجم الصورة غير صالح؛ الحد الأقصى 10 ميجابايت.",
-        });
-        continue;
+        };
       }
 
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -455,12 +475,25 @@ Deno.serve(async (request: Request) => {
         userClient,
         usageRequestId,
         usageAttemptCounter,
+        modelState,
       );
-      imageResults.push({
-        sort_order: image.sort_order,
-        ...result,
-      });
-    }
+      return { sort_order: image.sort_order, ...result };
+    };
+
+    // Review images in parallel (bounded) instead of one-by-one: with up
+    // to 8 images, sequential Gemini calls were the main publish delay.
+    const imageResults: JsonRecord[] = new Array(images.length);
+    let nextIndex = 0;
+    const workers = Array.from(
+      { length: Math.min(4, images.length) },
+      async () => {
+        while (nextIndex < images.length) {
+          const index = nextIndex++;
+          imageResults[index] = await reviewOne(images[index] as JsonRecord);
+        }
+      },
+    );
+    await Promise.all(workers);
 
     const rejected = imageResults.some((item) => item.decision === "reject");
     const uncertain = imageResults.some((item) => item.decision !== "approve");
