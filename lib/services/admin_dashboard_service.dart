@@ -43,6 +43,25 @@ class AdminDashboardService {
   Future<List<Map<String, dynamic>>> deletionRequests() =>
       _list('admin_list_deletion_requests', {'p_limit': 100});
 
+  Future<List<Map<String, dynamic>>> pendingAuctions() async {
+    final rows = await _client.rpc('admin_list_pending_auctions',
+        params: {'p_limit': 100});
+    return (rows as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<void> reviewAuction({
+    required String auctionId,
+    required bool approve,
+    String? note,
+  }) =>
+      _client.rpc('admin_review_auction', params: {
+        'p_auction_id': auctionId,
+        'p_approve': approve,
+        'p_note': note,
+      });
+
   Future<void> setUserSuspension({
     required String userId,
     required bool suspend,

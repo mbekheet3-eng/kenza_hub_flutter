@@ -26,6 +26,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _claims = [];
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _deletions = [];
+  List<Map<String, dynamic>> _pendingAuctions = [];
   bool _loading = true;
   String? _error;
   final _userSearch = TextEditingController();
@@ -58,6 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _service.claims(),
         _service.reports(),
         _service.deletionRequests(),
+        _service.pendingAuctions().catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       setState(() {
@@ -68,6 +70,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _claims = results[4] as List<Map<String, dynamic>>;
         _reports = results[5] as List<Map<String, dynamic>>;
         _deletions = results[6] as List<Map<String, dynamic>>;
+        _pendingAuctions = results[7] as List<Map<String, dynamic>>;
       });
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
@@ -493,10 +496,58 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Widget _auctionsTab() {
+    if (_pendingAuctions.isEmpty) {
+      return const Center(child: Text('لا توجد مزادات بانتظار المراجعة'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: _pendingAuctions.length,
+      itemBuilder: (context, index) {
+        final a = _pendingAuctions[index];
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${a['product_title'] ?? ''}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text('${a['product_description'] ?? ''}'),
+              Text('البائع: ${a['seller_name'] ?? ''} • الحالة: ${a['product_condition'] ?? ''}'),
+              Text('البداية: ${a['starting_price']} • حد سري: ${a['reserve_price'] ?? 'لا يوجد'} • اشتري الآن: ${a['buy_now_price'] ?? 'لا يوجد'} • المدة: ${a['duration_days']} يوم'),
+              Row(children: [
+                FilledButton(
+                  onPressed: () => _act(
+                      () => _service.reviewAuction(
+                          auctionId: a['id'].toString(), approve: true),
+                      'تمت الموافقة ونشر المزاد'),
+                  child: const Text('موافقة ونشر'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final note = await _askReason('رفض المزاد');
+                    if (note == null) return;
+                    await _act(
+                        () => _service.reviewAuction(
+                            auctionId: a['id'].toString(),
+                            approve: false,
+                            note: note),
+                        'تم رفض المزاد');
+                  },
+                  child: const Text('رفض'),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('لوحة إدارة كنزا'),
@@ -511,6 +562,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Tab(text: 'المنتجات'),
               Tab(text: 'الطلبات والمطالبات'),
               Tab(text: 'البلاغات'),
+              Tab(text: 'مراجعة المزادات'),
             ],
           ),
         ),
@@ -535,6 +587,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       _productsTab(),
                       _ordersClaimsTab(),
                       _reportsTab(),
+                      _auctionsTab(),
                     ],
                   ),
       ),
