@@ -18,6 +18,7 @@ void main() {
       'assets/icons/home_supplies.png',
       'assets/icons/miscellaneous.png',
       'assets/icons/discover_stores.webp',
+      'assets/icons/discover_auctions.webp',
     ]) {
       expect(source, contains(asset), reason: asset);
     }
@@ -29,6 +30,18 @@ void main() {
 
   test('stores 3D tile asset is bundled', () async {
     final data = await rootBundle.load('assets/icons/discover_stores.webp');
+    expect(data.lengthInBytes, greaterThan(0));
+  });
+
+  test('auction entry is a full tile with a 3D icon, not a small row', () {
+    final source =
+        File('lib/screens/categories_screen.dart').readAsStringSync();
+    expect(source, contains('_DiscoverAuctionCard'));
+    expect(source, isNot(contains('Icons.gavel_outlined')));
+  });
+
+  test('auctions 3D tile asset is bundled', () async {
+    final data = await rootBundle.load('assets/icons/discover_auctions.webp');
     expect(data.lengthInBytes, greaterThan(0));
   });
 }
