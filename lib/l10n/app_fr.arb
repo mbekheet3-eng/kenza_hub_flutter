@@ -1152,6 +1152,8 @@
   "auctionStatusCancelled": "Annulée",
   "auctionStatusRejected": "Refusée par l’administration",
   "auctionYouWon": "Vous avez gagné cette enchère",
+  "auctionPaymentDueAt": "Payez sous {time} avant la date limite de paiement",
+  "@auctionPaymentDueAt": {"placeholders": {"time": {"type": "String"}}},
   "auctionOutbidLabel": "Surenchéri",
   "auctionWatchersCount": "{count} suivent",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},

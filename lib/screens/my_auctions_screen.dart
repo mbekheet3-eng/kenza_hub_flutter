@@ -15,10 +15,11 @@ import 'product_detail_screen.dart';
 
 /// My Auctions: watching / bidding / won / ended / history.
 ///
-/// Data comes from [AuctionService.listMyAuctions], which uses the
-/// `list_my_auctions` RPC when the backend provides it and falls
-/// back to the live auctions list (watching + bidding only) until
-/// then — the page says so instead of showing a fake-empty history.
+/// Data comes from [AuctionService.listMyAuctions], which reads the
+/// `get_my_auctions` sections (watching / bidding / won / ended /
+/// history) and falls back to the live auctions list (watching +
+/// bidding only) where that RPC is not deployed yet — the page says
+/// so instead of showing a fake-empty history.
 class MyAuctionsScreen extends StatefulWidget {
   const MyAuctionsScreen({super.key});
 
@@ -88,7 +89,8 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
       .where((listing) => MyAuctionsLogic.bucketsFor(
             status: listing.auction.status,
             isWatching: listing.auction.isWatching,
-            hasMyBid: listing.auction.myMaxBid != null,
+            hasMyBid:
+                listing.isBidding || listing.auction.myMaxBid != null,
             isWinner: listing.auction.isWinner,
             settling: listing.auction.settling,
           ).contains(bucket))
@@ -236,6 +238,24 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
                         strings.auctionYourMaxBid(
                             formatPrice(auction.myMaxBid!)),
                         style: theme.textTheme.bodySmall,
+                      ),
+                    if (auction.endedWon &&
+                        auction.isWinner &&
+                        auction.orderPaymentStatus == 'unpaid' &&
+                        auction.paymentDueAt != null &&
+                        auction.paymentDueAt!.isAfter(DateTime.now()))
+                      Text(
+                        strings.auctionPaymentDueAt(
+                          formatAuctionTimeLeft(
+                            auction.paymentDueAt!.difference(DateTime.now()),
+                            strings: strings,
+                            languageCode: _language,
+                          ),
+                        ),
+                        style: const TextStyle(
+                          color: Color(0xFFC8102E),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     const SizedBox(height: 4),
                     Wrap(

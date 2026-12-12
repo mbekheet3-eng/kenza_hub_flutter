@@ -1158,6 +1158,8 @@
   "auctionStatusCancelled": "Cancelled",
   "auctionStatusRejected": "Rejected by admin",
   "auctionYouWon": "You won this auction",
+  "auctionPaymentDueAt": "Pay within {time} before the payment deadline",
+  "@auctionPaymentDueAt": {"placeholders": {"time": {"type": "String"}}},
   "auctionOutbidLabel": "Outbid",
   "auctionWatchersCount": "{count} watching",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},

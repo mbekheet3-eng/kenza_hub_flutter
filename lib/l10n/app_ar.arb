@@ -1152,6 +1152,8 @@
   "auctionStatusCancelled": "اتلغى",
   "auctionStatusRejected": "مرفوض من الإدارة",
   "auctionYouWon": "إنت كسبت المزاد",
+  "auctionPaymentDueAt": "ادفع خلال {time} قبل ما مهلة الدفع تخلص",
+  "@auctionPaymentDueAt": {"placeholders": {"time": {"type": "String"}}},
   "auctionOutbidLabel": "اتزايد عليك",
   "auctionWatchersCount": "{count} بيتابعوا",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},

@@ -178,8 +178,8 @@ enum MyAuctionBucket { watching, bidding, won, ended, history }
 /// Which My Auctions tabs an auction belongs to, from the caller's
 /// own flags only (watching / my maximum / leader / winner). Pure
 /// so the tab logic is unit-tested without a backend: the same
-/// classification runs on `list_my_auctions` rows when that RPC
-/// lands and on the active-list fallback until then.
+/// classification runs on `get_my_auctions` section rows and on
+/// the active-list fallback where that RPC is not deployed yet.
 ///
 /// - watching: live and watched (and not bid on — bidding wins).
 /// - bidding: live and the caller has a maximum bid on it.

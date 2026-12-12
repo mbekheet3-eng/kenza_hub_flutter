@@ -348,16 +348,37 @@ void main() {
       expect(sold.isEnded, isTrue);
     });
 
-    test('review note and watch count parse when backend sends them', () {
+    test('review note and watchers count parse from the projection', () {
       final rejected = auction({
         'status': 'rejected',
         'review_note': 'الصور غير واضحة',
-        'watch_count': 7,
+        'watchers_count': 7,
+        'unique_bidders_count': 3,
+        'ending_soon': true,
+        'server_now': '2026-12-12T11:00:00Z',
+        'seconds_remaining': 1800,
       });
       expect(rejected.reviewNote, 'الصور غير واضحة');
       expect(rejected.watchCount, 7);
+      expect(rejected.uniqueBiddersCount, 3);
+      expect(rejected.endingSoon, isTrue);
+      expect(rejected.secondsRemaining, 1800);
       expect(auction({'review_note': '  '}).reviewNote, isNull);
       expect(auction({}).reviewNote, isNull);
+      expect(auction({}).watchCount, isNull);
+    });
+
+    test('payment deadline parses for the winner projection', () {
+      final won = auction({
+        'status': 'ended_won',
+        'winning_price': 500,
+        'is_winner': true,
+        'payment_due_at': '2026-12-13T11:00:00Z',
+        'order_payment_status': 'unpaid',
+      });
+      expect(won.paymentDueAt, DateTime.utc(2026, 12, 13, 11));
+      expect(won.orderPaymentStatus, 'unpaid');
+      expect(auction({}).paymentDueAt, isNull);
     });
   });
 }
