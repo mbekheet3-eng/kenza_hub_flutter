@@ -33,11 +33,29 @@ abstract final class AuctionLogic {
         bidIncrement(currentPrice, custom: customIncrement);
   }
 
-  /// Whether the hidden reserve is met at [currentPrice].
+  /// Whether the hidden reserve is met by the leader's maximum.
+  /// The server only ever exposes this as a boolean; the visible
+  /// price never jumps to (or otherwise reveals) the reserve.
   /// A null reserve means there is nothing to meet.
-  static bool reserveMet({required double? reservePrice, double? currentPrice}) {
+  static bool reserveMet({required double? reservePrice, double? leaderMaxBid}) {
     if (reservePrice == null) return true;
-    return currentPrice != null && currentPrice >= reservePrice;
+    return leaderMaxBid != null && leaderMaxBid >= reservePrice;
+  }
+
+  /// Payable price at finalize: the visible price raised to the
+  /// reserve when met, but never above the leader's maximum.
+  /// Null when the reserve is not met (no sale).
+  static double? payablePrice({
+    required double visiblePrice,
+    required double? reservePrice,
+    required double leaderMaxBid,
+  }) {
+    if (!reserveMet(reservePrice: reservePrice, leaderMaxBid: leaderMaxBid)) {
+      return null;
+    }
+    final floor = reservePrice ?? 0;
+    final raised = visiblePrice > floor ? visiblePrice : floor;
+    return raised < leaderMaxBid ? raised : leaderMaxBid;
   }
 
   /// Buy-now disappears after the first bid (simplified eBay rule).
@@ -76,42 +94,28 @@ class ProxyResolution {
 }
 
 /// Resolves a challenger maximum against the incumbent leader,
-/// exactly as the server does:
-/// * no leader yet: visible price is the starting price, jumping to
-///   the reserve when the maximum already meets it;
-/// * challenger maximum above the leader's: challenger leads at the
-///   leader maximum plus one increment (capped at their maximum,
-///   and at least the reserve when their maximum meets it);
-/// * otherwise the incumbent proxy defends at the challenger
-///   maximum plus one increment, capped at the leader maximum.
-///   Ties keep the earlier leader.
+/// exactly as the server does. The visible price is always the
+/// second maximum plus one increment: it never jumps to the
+/// reserve and is never capped at either maximum, so neither
+/// secret can be read off the price. The payable price is clamped
+/// to the leader maximum only at finalize (see
+/// [AuctionLogic.payablePrice]). Ties keep the earlier leader.
 ProxyResolution resolveProxyBid({
   required double startingPrice,
-  required double? reservePrice,
   required double? leaderMaxBid,
   required double challengerMaxBid,
   double? customIncrement,
 }) {
   if (leaderMaxBid == null) {
-    final price = (reservePrice != null && challengerMaxBid >= reservePrice)
-        ? reservePrice
-        : startingPrice;
-    return ProxyResolution(visiblePrice: price, challengerLeads: true);
+    return ProxyResolution(visiblePrice: startingPrice, challengerLeads: true);
   }
   if (challengerMaxBid > leaderMaxBid) {
-    var price = leaderMaxBid +
+    final price = leaderMaxBid +
         AuctionLogic.bidIncrement(leaderMaxBid, custom: customIncrement);
-    if (price > challengerMaxBid) price = challengerMaxBid;
-    if (reservePrice != null &&
-        price < reservePrice &&
-        challengerMaxBid >= reservePrice) {
-      price = reservePrice;
-    }
     return ProxyResolution(visiblePrice: price, challengerLeads: true);
   }
-  var price = challengerMaxBid +
+  final price = challengerMaxBid +
       AuctionLogic.bidIncrement(challengerMaxBid, custom: customIncrement);
-  if (price > leaderMaxBid) price = leaderMaxBid;
   return ProxyResolution(visiblePrice: price, challengerLeads: false);
 }
 

@@ -43,8 +43,10 @@ class AuctionService {
   }
 
   /// Latest auction for a product, or null when there is none, the
-  /// flag is off, or the backend has no auctions yet. Viewing an
-  /// auction past its end settles it server-side.
+  /// flag is off, or the backend has no auctions yet. Any other
+  /// failure throws, so callers can fail closed (hide buy/offer)
+  /// instead of mistaking an error for "no auction". Reads never
+  /// settle a due auction; that is cron/service-role only.
   Future<ProductAuction?> getProductAuction(String productId) async {
     if (!FeatureFlags.auctionsEnabled) return null;
     try {
@@ -56,7 +58,7 @@ class AuctionService {
     } catch (error) {
       if (_isMissingBackend(error)) return null;
       debugPrint('get_product_auction failed: $error');
-      return null;
+      rethrow;
     }
   }
 

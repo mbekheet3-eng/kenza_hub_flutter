@@ -47,6 +47,49 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
   bool get _isSeller => transaction['seller_id'] == currentUserId;
   String get _statusValue => transaction['status']?.toString() ?? '';
 
+  /// Same gate as the orders screen, extended server-side to every
+  /// online method and every auction order: no delivery/completion
+  /// before payment. COD/offline keep their existing paths.
+  bool get _requiresPaidBeforeDelivery =>
+      !isOffer &&
+      (const {'card', 'wallet', 'instapay'}
+              .contains(transaction['checkout_payment_method']) ||
+          transaction['source_auction_id'] != null);
+
+  bool get _canMarkDelivered =>
+      !_requiresPaidBeforeDelivery ||
+      transaction['payment_status'] == 'paid';
+
+  Future<void> _confirmStatusChange(String status) async {
+    final delivering = status == 'delivered';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(delivering
+            ? _t('تأكيد التسليم؟', 'Confirm delivery?', 'Confirmer la livraison ?')
+            : _t('تأكيد الاستلام؟', 'Confirm receipt?', 'Confirmer la réception ?')),
+        content: Text(delivering
+            ? _t('أكد إنك سلّمت المنتج للمشتري فعلًا.',
+                'Confirm you have actually handed the item to the buyer.',
+                'Confirmez la remise de l’article à l’acheteur.')
+            : _t('أكد إنك استلمت المنتج وعاينته.',
+                'Confirm you received and checked the item.',
+                'Confirmez la réception et la vérification de l’article.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_t('رجوع', 'Back', 'Retour')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_t('تأكيد', 'Confirm', 'Confirmer')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _setStatus(status);
+  }
+
   bool get _canPay =>
       !isOffer &&
       !_isSeller &&
@@ -310,9 +353,15 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
         transaction['postponement_requested_at'] != null) {
       primary(strings.approveDelayLabel, () => _respondPostponement(true));
       secondary(strings.declineDelayLabel, () => _respondPostponement(false));
-      primary(strings.markDeliveredLabel, () => _setStatus('delivered'));
+      if (_canMarkDelivered) {
+        primary(strings.markDeliveredLabel,
+            () => _confirmStatusChange('delivered'));
+      }
     } else if (_isSeller && _statusValue == 'accepted' && !isOffer) {
-      primary(strings.markDeliveredLabel, () => _setStatus('delivered'));
+      if (_canMarkDelivered) {
+        primary(strings.markDeliveredLabel,
+            () => _confirmStatusChange('delivered'));
+      }
     } else if (isOffer &&
         !_isSeller &&
         _statusValue == 'pending' &&
@@ -322,7 +371,10 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     } else if (_canPay) {
       primary(strings.payNowLabel, _pay);
     } else if (!_isSeller && !isOffer && _statusValue == 'delivered') {
-      primary(strings.completeOrderLabel, () => _setStatus('completed'));
+      if (_canMarkDelivered) {
+        primary(strings.completeOrderLabel,
+            () => _confirmStatusChange('completed'));
+      }
     } else if (_protectionClaimable) {
       primary(strings.reportIssueLabel, _reportIssue);
     }

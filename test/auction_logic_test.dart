@@ -48,36 +48,28 @@ void main() {
   });
 
   group('proxy (auto-bid) resolution', () {
-    test('first bid shows starting price when reserve not met', () {
+    test('first bid shows starting price, never jumps to reserve', () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: 300,
-        leaderMaxBid: null,
-        challengerMaxBid: 200,
-      );
-      expect(result.visiblePrice, 100);
-      expect(result.challengerLeads, isTrue);
-      expect(
-        AuctionLogic.reserveMet(reservePrice: 300, currentPrice: 100),
-        isFalse,
-      );
-    });
-
-    test('first bid meeting reserve jumps visible price to reserve', () {
-      final result = resolveProxyBid(
-        startingPrice: 100,
-        reservePrice: 300,
         leaderMaxBid: null,
         challengerMaxBid: 500,
       );
-      expect(result.visiblePrice, 300);
+      expect(result.visiblePrice, 100);
       expect(result.challengerLeads, isTrue);
+      // Reserve met is a boolean from the leader maximum only.
+      expect(
+        AuctionLogic.reserveMet(reservePrice: 300, leaderMaxBid: 500),
+        isTrue,
+      );
+      expect(
+        AuctionLogic.reserveMet(reservePrice: 300, leaderMaxBid: 200),
+        isFalse,
+      );
     });
 
     test('incumbent proxy defends at challenger max plus increment', () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: 300,
         leaderMaxBid: 500,
         challengerMaxBid: 400,
       );
@@ -89,7 +81,6 @@ void main() {
         () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: 300,
         leaderMaxBid: 500,
         challengerMaxBid: 600,
       );
@@ -98,42 +89,79 @@ void main() {
       expect(result.challengerLeads, isTrue);
     });
 
-    test('challenger lead is capped at their own maximum', () {
+    test('visible price is NOT capped at the challenger maximum', () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: null,
         leaderMaxBid: 500,
         challengerMaxBid: 510,
       );
-      expect(result.visiblePrice, 510);
+      // 500 + 25, even though that exceeds the 510 maximum: capping
+      // would reveal the maximum. Payable clamps at finalize.
+      expect(result.visiblePrice, 525);
       expect(result.challengerLeads, isTrue);
+      expect(
+        AuctionLogic.payablePrice(
+            visiblePrice: result.visiblePrice,
+            reservePrice: 300,
+            leaderMaxBid: 510),
+        510,
+      );
     });
 
-    test('tie keeps the earlier leader at the tied maximum', () {
+    test('tie keeps the earlier leader, visible above both maxima', () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: null,
         leaderMaxBid: 500,
         challengerMaxBid: 500,
       );
-      expect(result.visiblePrice, 500);
+      expect(result.visiblePrice, 525);
       expect(result.challengerLeads, isFalse);
+      expect(
+        AuctionLogic.payablePrice(
+            visiblePrice: result.visiblePrice,
+            reservePrice: null,
+            leaderMaxBid: 500),
+        500,
+      );
     });
 
-    test('new leader meeting reserve jumps at least to reserve', () {
+    test('new leader meeting reserve does not jump visible to reserve',
+        () {
       final result = resolveProxyBid(
         startingPrice: 100,
-        reservePrice: 300,
         leaderMaxBid: 200,
         challengerMaxBid: 350,
       );
-      expect(result.visiblePrice, 300);
+      // 200 + 10 increment, not the 300 reserve.
+      expect(result.visiblePrice, 210);
       expect(result.challengerLeads, isTrue);
+      // Payable rises to the reserve only at finalize.
+      expect(
+        AuctionLogic.payablePrice(
+            visiblePrice: result.visiblePrice,
+            reservePrice: 300,
+            leaderMaxBid: 350),
+        300,
+      );
+    });
+
+    test('payable is null when reserve not met, visible when no reserve',
+        () {
+      expect(
+        AuctionLogic.payablePrice(
+            visiblePrice: 100, reservePrice: 300, leaderMaxBid: 200),
+        isNull,
+      );
+      expect(
+        AuctionLogic.payablePrice(
+            visiblePrice: 410, reservePrice: null, leaderMaxBid: 500),
+        410,
+      );
     });
 
     test('no reserve is always met', () {
       expect(
-        AuctionLogic.reserveMet(reservePrice: null, currentPrice: null),
+        AuctionLogic.reserveMet(reservePrice: null, leaderMaxBid: null),
         isTrue,
       );
     });

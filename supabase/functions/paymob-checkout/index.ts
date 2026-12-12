@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
     // percent; retry without it on a pre-migration database (legacy
     // orders then fall back to 8 below).
     let {data:order,error:orderError} = await admin.from("product_orders")
-      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,protection_fee_percent,shipping_fee_cents,payment_due_at")
+      .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,protection_fee_percent,shipping_fee_cents,payment_due_at,source_auction_id")
       .eq("id",orderId).maybeSingle();
     if (orderError) {
       ({data:order,error:orderError} = await admin.from("product_orders")
@@ -48,14 +48,17 @@ Deno.serve(async (req: Request) => {
     if (order.buyer_id !== auth.user.id) return json({error_code:"not_order_buyer"},403);
     if (order.status !== "accepted" || order.payment_status !== "unpaid") return json({error_code:"order_not_payable"},409);
     if (order.currency !== "EGP") return json({error_code:"unsupported_currency"},422);
-    if (order.fulfillment_method !== "kenza_shipping" || order.checkout_payment_method === "cash_on_delivery") return json({error_code:"online_payment_not_available_for_fulfillment"},409);
+    // Auction winner orders are personal_pickup + card: the winner
+    // pays exactly the winning price, no shipping/protection added.
+    const isAuctionOrder = typeof order.source_auction_id === "string" && order.source_auction_id.length > 0;
+    if ((!isAuctionOrder && order.fulfillment_method !== "kenza_shipping") || order.checkout_payment_method === "cash_on_delivery") return json({error_code:"online_payment_not_available_for_fulfillment"},409);
     const paymentDueAt = order.payment_due_at ? Date.parse(order.payment_due_at) : NaN;
     if (!Number.isFinite(paymentDueAt) || Date.now() > paymentDueAt) return json({error_code:"payment_window_expired"},409);
     const price = Math.round(Number(order.agreed_price) * 100);
     if (!Number.isSafeInteger(price) || price <= 0) return json({error_code:"invalid_order_amount"},422);
-    const protectionSelected = order.buyer_protection_selected === true;
+    const protectionSelected = !isAuctionOrder && order.buyer_protection_selected === true;
     const fee = protectionSelected ? Number(order.protection_fee_cents ?? 0) : 0; // stored by SQL, the one calculation
-    const shipping = Number(order.shipping_fee_cents ?? 0);
+    const shipping = isAuctionOrder ? 0 : Number(order.shipping_fee_cents ?? 0);
     if (!Number.isSafeInteger(shipping) || shipping < 0) return json({error_code:"invalid_shipping_amount"},422);
     const total = price + fee + shipping;
     const paymentId = crypto.randomUUID();

@@ -144,7 +144,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     final rows = await _client.from('product_orders')
-        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,price,condition,defects,product_images(storage_path,sort_order))')
+        .select('id,product_id,buyer_id,seller_id,agreed_price,currency,status,payment_status,buyer_protection_selected,checkout_payment_method,fulfillment_method,pickup_address_snapshot,payment_due_at,protection_expires_at,protection_status,cash_collection_status,source_auction_id,created_at,expires_at,hold_expires_at,postponement_requested_at,postponement_requested_until,postponement_extension_count,quantity,variant_id,variant_color,variant_size,products(title,price,condition,defects,product_images(storage_path,sort_order))')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
         .order('created_at', ascending: false);
     return _attachOtherMemberNames(rows);
@@ -917,9 +917,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     return const [];
   }
 
+  // Server gate: online methods and auction orders must be paid
+  // before delivery, whatever the fulfilment method.
   bool _requiresOnlinePayment(Map<String, dynamic> row) =>
-      row['fulfillment_method'] == 'kenza_shipping' &&
-      ['card', 'wallet', 'instapay'].contains(row['checkout_payment_method']);
+      ['card', 'wallet', 'instapay']
+          .contains(row['checkout_payment_method']) ||
+      row['source_auction_id'] != null;
 
   bool _canPay(Map<String, dynamic> row) =>
       FeatureFlags.paymentsEnabled &&

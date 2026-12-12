@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/product.dart';
+import '../config/feature_flags.dart';
+import '../services/auction_service.dart';
 import '../services/marketplace_service.dart';
 import '../utils/friendly_error.dart';
 import 'product_detail_screen.dart';
@@ -22,6 +24,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   final _search = TextEditingController();
   List<Product> _products = [];
   Map<String, ProductEngagement> _engagement = {};
+  Map<String, String> _auctionStatus = {};
   Map<String, String> _reviewReasons = {};
   SellerStatsSummary _stats = const SellerStatsSummary();
   bool _loading = true;
@@ -105,12 +108,15 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
             onTimeout: () => <String, String>{}),
         _service.getSellerStats().timeout(const Duration(seconds: 10),
             onTimeout: () => const SellerStatsSummary()),
+        _auctionStatuses(products).timeout(const Duration(seconds: 10),
+            onTimeout: () => <String, String>{}),
       ]);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _engagement = results[0] as Map<String, ProductEngagement>;
         _reviewReasons = results[1] as Map<String, String>;
         _stats = results[2] as SellerStatsSummary;
+        _auctionStatus = results[3] as Map<String, String>;
       });
     } catch (_) {
       // Extras are best-effort; the product list above stays usable.
@@ -120,6 +126,40 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
       }
     }
   }
+
+  /// Best-effort auction status per product (chip + edit lock).
+  /// The server lock is authoritative; this only labels the card.
+  Future<Map<String, String>> _auctionStatuses(
+      List<Product> products) async {
+    if (!FeatureFlags.auctionsEnabled) return const {};
+    final service = AuctionService();
+    final entries = await Future.wait(products.map((product) async {
+      try {
+        final auction = await service.getProductAuction(product.id);
+        return auction == null
+            ? null
+            : MapEntry(product.id, auction.status);
+      } catch (_) {
+        return null;
+      }
+    }));
+    return Map.fromEntries(entries.whereType<MapEntry<String, String>>());
+  }
+
+  String? _auctionChipLabel(String productId) =>
+      switch (_auctionStatus[productId]) {
+        'pending_review' => _t('مزاد قيد المراجعة', 'Auction in review',
+            'Enchère en révision'),
+        'active' => _t('مزاد شغال', 'Live auction', 'Enchère en cours'),
+        'ended_won' =>
+          _t('اتباع بالمزاد', 'Sold by auction', 'Vendu aux enchères'),
+        'ended_unpaid' => _t('مزاد انتهى من غير دفع',
+            'Auction ended unpaid', 'Enchère impayée'),
+        _ => null,
+      };
+
+  bool _auctionLocks(String productId) =>
+      const {'pending_review', 'active'}.contains(_auctionStatus[productId]);
 
   Widget _skeletonRow() {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
@@ -326,6 +366,16 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                         ' • ${_t('الكمية', 'Qty', 'Qté')} ${product.availableQuantity}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                      if (_auctionChipLabel(product.id) != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Chip(
+                            avatar: const Icon(Icons.gavel_outlined,
+                                size: 16),
+                            label: Text(_auctionChipLabel(product.id)!),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
                       if (product.availableQuantity <= 2 &&
                           product.status != 'archived')
                         Text(
@@ -405,7 +455,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                   label: Text(_t('فتح', 'Open', 'Ouvrir')),
                 ),
                 TextButton.icon(
-                  onPressed: busy
+                  onPressed: busy || _auctionLocks(product.id)
                       ? null
                       : () async {
                           await Navigator.of(context).push(
@@ -479,7 +529,9 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                   label: Text(_t('نسخ', 'Copy', 'Copier')),
                 ),
                 TextButton.icon(
-                  onPressed: busy ? null : () => _confirmDelete(product),
+                  onPressed: busy || _auctionLocks(product.id)
+                      ? null
+                      : () => _confirmDelete(product),
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: Text(_t('حذف', 'Delete', 'Supprimer')),
                 ),

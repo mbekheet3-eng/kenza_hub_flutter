@@ -5,6 +5,7 @@ import '../config/feature_flags.dart';
 import '../services/admin_dashboard_service.dart';
 import 'admin_gender_requests_screen.dart';
 import 'admin_pro_seller_requests_screen.dart';
+import 'product_detail_screen.dart';
 
 /// Platform-admin dashboard: overview, users (suspend/reactivate),
 /// products (archive/republish), orders needing review, buyer-protection
@@ -513,7 +514,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               Text('${a['product_description'] ?? ''}'),
               Text('البائع: ${a['seller_name'] ?? ''} • الحالة: ${a['product_condition'] ?? ''}'),
-              Text('البداية: ${a['starting_price']} • حد سري: ${a['reserve_price'] ?? 'لا يوجد'} • اشتري الآن: ${a['buy_now_price'] ?? 'لا يوجد'} • المدة: ${a['duration_days']} يوم'),
+              Text('البداية: ${a['starting_price']} • حد سري: ${a['has_reserve'] == true ? 'يوجد (قيمته سرية)' : 'لا يوجد'} • اشتري الآن: ${a['buy_now_price'] ?? 'لا يوجد'} • المدة: ${a['duration_days']} يوم'),
+              if (a['product_image_path'] != null)
+                Text('صورة المنتج: ${a['product_image_path']}',
+                    style: const TextStyle(fontSize: 12)),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ProductDetailScreen(
+                          productId: a['product_id'].toString()),
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('فتح المنتج'),
+                ),
+              ),
               Row(children: [
                 FilledButton(
                   onPressed: () => _act(
