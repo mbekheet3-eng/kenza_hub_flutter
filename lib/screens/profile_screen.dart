@@ -595,7 +595,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           return ListTile(
                             leading: KenzaAssetIcon('assets/language.png', size: 28, scale: 1.25),
                             title: Text(strings.languageSettingsTitle),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                             onTap: () => showModalBottomSheet<void>(
                               context: context,
                               showDragHandle: true,
@@ -668,7 +668,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           leading: KenzaAssetIcon('assets/cart.png',
                               size: 28, scale: 1.25),
                           title: Text(AppStrings.of(context)!.cartTitle),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => const CartScreen()),
@@ -677,7 +677,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/orders.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.ordersAndOffersTitle),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const OrdersOffersScreen()),
                         ),
@@ -685,7 +685,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/seller.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.sellerPublicProfile),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => SellerProfileScreen(sellerId: user.id),
@@ -695,7 +695,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/products.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.myProductsTitle),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const MyProductsScreen(),
@@ -709,7 +709,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : Localizations.localeOf(context).languageCode == 'fr'
                                 ? 'Adresse de collecte'
                                 : 'Pickup address'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const SellerPickupAddressScreen()),
                         ),
@@ -720,7 +720,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           title: Text(AppStrings.of(context)!.myAuctionsTitle),
                           subtitle: Text(
                               AppStrings.of(context)!.auctionsCollectiblesNote),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => const MyAuctionsScreen()),
@@ -729,7 +729,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/favorite.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.favoritesTitle),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const FavoritesScreen()),
                         ),
@@ -742,7 +742,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: TextStyle(fontWeight: FontWeight.w800)),
                           subtitle: const Text(
                               'المستخدمون والمنتجات والطلبات والمطالبات والبلاغات'),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => const AdminDashboardScreen()),
@@ -773,7 +773,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           trailing: _accountRole == 'buyer' &&
                                   _latestProSellerRequest?['status'] != 'pending'
-                              ? const Icon(Icons.chevron_right)
+                              ? Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right)
                               : null,
                           onTap: _accountRole == 'buyer' &&
                                   _latestProSellerRequest?['status'] != 'pending'
@@ -794,7 +794,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ? 'Gérer ma boutique'
                                     : 'Manage my store'),
                             subtitle: Text(_store?['store_name'] as String? ?? ''),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                             onTap: () async {
                               await Navigator.of(context).push(
                                 MaterialPageRoute(builder: (_) => const StoreManagementScreen()),
@@ -806,7 +806,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           leading: KenzaAssetIcon('assets/profile.png', size: 28, scale: 1.25),
                           title: Text(AppStrings.of(context)!.registeredGender),
                           subtitle: Text(AppStrings.of(context)!.genderChangeAdminOnly),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const GenderChangeRequestScreen()),
                           ).then((_) => _load()),
@@ -814,7 +814,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ListTile(
                           leading: KenzaAssetIcon('assets/lock.png', size: 28, scale: 1.25),
                           title: Text(AppStrings.of(context)!.changePassword),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
                           ),
@@ -831,7 +831,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/info.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.aboutKenzaTitle),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const AboutKenzaScreen()),
                         ),
@@ -839,7 +839,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: const Icon(Icons.privacy_tip_outlined),
                         title: const Text('الخصوصية وحماية البيانات'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const DataProtectionSettingsScreen()),
                         ),
@@ -847,7 +847,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: const Icon(Icons.policy_outlined),
                         title: const Text('سياسة الخصوصية'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
                         ),
@@ -855,7 +855,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ListTile(
                         leading: KenzaAssetIcon('assets/document.png', size: 28, scale: 1.25),
                         title: Text(AppStrings.of(context)!.policiesAndTerms),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const PoliciesScreen()),
                         ),
@@ -865,7 +865,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         leading: const Icon(Icons.ac_unit_outlined),
                         title: const Text('تجميد الحساب'),
                         subtitle: const Text('إخفاء الحساب والمنتجات مؤقتًا'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: _freezeAccount,
                       ),
                       ListTile(
@@ -875,7 +875,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w700),
                         ),
                         subtitle: const Text('بدء طلب حذف الحساب ومراجعة البيانات'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const DataProtectionSettingsScreen()),
                         ),

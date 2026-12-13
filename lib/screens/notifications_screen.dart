@@ -346,7 +346,7 @@ class _NotificationsListState extends State<NotificationsList>
                           size: 10,
                           color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
-                    const Icon(Icons.chevron_right),
+                    Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                   ],
                 ),
               ],
