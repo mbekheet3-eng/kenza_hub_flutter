@@ -532,6 +532,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: TextField(
                       controller: _search,
                       textInputAction: TextInputAction.search,
+                      onChanged: (value) {
+                        // Clearing the search text restores the products.
+                        if (value.trim().isEmpty) _load();
+                      },
                       onSubmitted: (_) => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => SearchScreen(

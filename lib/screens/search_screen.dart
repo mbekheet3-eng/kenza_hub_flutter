@@ -748,6 +748,10 @@ class _SearchScreenState extends State<SearchScreen> {
               controller: _query,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _load(),
+              onChanged: (value) {
+                // Clearing the search text restores the full product list.
+                if (value.trim().isEmpty) _load();
+              },
               decoration: InputDecoration(
                 hintText: strings.searchHint,
                 prefixIcon: const Icon(Icons.search),
