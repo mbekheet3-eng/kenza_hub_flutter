@@ -4,8 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import 'email_confirmation_success_screen.dart';
-import 'first_login_consent_screen.dart';
-import 'gender_onboarding_screen.dart';
 import 'main_navigation_screen.dart';
 import 'password_recovery_screen.dart';
 import 'welcome_screen.dart';
@@ -93,7 +91,7 @@ class _MemberGenderGate extends StatefulWidget {
 }
 
 class _MemberGenderGateState extends State<_MemberGenderGate> {
-  late Future<({String? gender, bool consented, bool frozen, bool suspended})> _state;
+  late Future<({bool frozen, bool suspended})> _state;
 
   @override
   void initState() {
@@ -109,18 +107,7 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
           .select('gender, adult_confirmed, date_of_birth, account_status')
           .eq('id', widget.userId)
           .maybeSingle();
-      final consent = await client
-          .from('user_consents')
-          .select('id')
-          .eq('user_id', widget.userId)
-          .eq('consent_type', 'privacy')
-          .isFilter('withdrawn_at', null)
-          .limit(1)
-          .maybeSingle();
-      final consented = consent != null &&
-          profile?['adult_confirmed'] == true &&
-          profile?['date_of_birth'] != null;
-      return (gender: profile?['gender'] as String?, consented: consented, frozen: profile?['account_status'] == 'frozen', suspended: profile?['account_status'] == 'suspended');
+      return (frozen: profile?['account_status'] == 'frozen', suspended: profile?['account_status'] == 'suspended');
     }();
   }
 
@@ -130,7 +117,7 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<({String? gender, bool consented, bool frozen, bool suspended})>(
+    return FutureBuilder<({bool frozen, bool suspended})>(
       future: _state,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -203,12 +190,9 @@ class _MemberGenderGateState extends State<_MemberGenderGate> {
             ),
           );
         }
-        if (snapshot.data?.consented != true) {
-          return FirstLoginConsentScreen(onCompleted: _completed);
-        }
-        if (snapshot.data?.gender != 'male' && snapshot.data?.gender != 'female') {
-          return GenderOnboardingScreen(onCompleted: _completed);
-        }
+        // Simplified entry: browsing is open right after email+OTP.
+        // Consent/age/gender are collected at first buy/sell/offer
+        // (see ensureProfileComplete), not as an entry gate.
         return const MainNavigationScreen();
       },
     );

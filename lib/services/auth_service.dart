@@ -152,6 +152,29 @@ class AuthService {
     );
   }
 
+  /// Simplified entry: email + one-time code only. Creates the account on
+  /// first use; profile/verification data is deferred until first buy/sell.
+  Future<void> sendEmailOtp(String email) async {
+    await _client.auth.signInWithOtp(
+      email: email.trim(),
+      shouldCreateUser: true,
+    );
+  }
+
+  Future<void> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    final response = await _client.auth.verifyOTP(
+      type: OtpType.email,
+      email: email.trim(),
+      token: token.trim(),
+    );
+    if (response.session == null) {
+      throw StateError('Email verification did not create a session.');
+    }
+  }
+
   Future<void> signIn({
     required String email,
     required String password,
