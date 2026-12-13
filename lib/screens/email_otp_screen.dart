@@ -12,11 +12,13 @@ class EmailOtpScreen extends StatefulWidget {
     super.key,
     required this.email,
     this.isPasswordRecovery = false,
+    this.isEmailLogin = false,
     this.startWithResendCooldown = true,
   });
 
   final String email;
   final bool isPasswordRecovery;
+  final bool isEmailLogin;
 
   /// True when a code was just sent before this screen opened. False when
   /// the user came to enter a code sent earlier (unconfirmed-email login),
@@ -87,7 +89,9 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
 
     setState(() => _busy = true);
     try {
-      if (widget.isPasswordRecovery) {
+      if (widget.isEmailLogin) {
+        await _auth.verifyEmailOtp(email: widget.email, token: token);
+      } else if (widget.isPasswordRecovery) {
         await _auth.verifyPasswordRecoveryEmailOtp(
           email: widget.email,
           token: token,
@@ -118,7 +122,9 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
     final strings = AppStrings.of(context)!;
     setState(() => _busy = true);
     try {
-      if (widget.isPasswordRecovery) {
+      if (widget.isEmailLogin) {
+        await _auth.sendEmailOtp(widget.email);
+      } else if (widget.isPasswordRecovery) {
         await _auth.resendPasswordRecoveryEmailOtp(widget.email);
       } else {
         await _auth.resendSignupEmailOtp(widget.email);

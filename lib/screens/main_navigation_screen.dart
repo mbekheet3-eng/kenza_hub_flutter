@@ -13,6 +13,7 @@ import 'login_screen.dart';
 import '../widgets/kenza_asset_icon.dart';
 import 'messages_inbox_screen.dart';
 import 'conversation_screen.dart';
+import 'complete_profile_screen.dart';
 import 'product_form_screen.dart';
 import 'profile_screen.dart';
 
@@ -201,6 +202,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     try {
       if (!await _ensureSignedIn() || !mounted) return;
+      if (!await ensureProfileComplete(context) || !mounted) return;
 
       final navigator = _navigatorKeys[2].currentState;
       if (navigator == null) return;

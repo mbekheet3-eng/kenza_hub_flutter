@@ -339,7 +339,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           width: double.infinity,
                           height: 48,
                           child: ElevatedButton(
-                            onPressed: () => _open(const SignupScreen()),
+                            onPressed: () => SignupScreen.showSheet(context),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFC62828),
                               foregroundColor: Colors.white,

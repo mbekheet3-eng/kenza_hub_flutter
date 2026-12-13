@@ -29,6 +29,7 @@ import '../services/cart_service.dart';
 import '../services/buyer_state_service.dart';
 import '../services/deep_link_service.dart';
 import 'checkout_screen.dart';
+import 'complete_profile_screen.dart';
 import 'delivery_address_screen.dart';
 import 'seller_profile_screen.dart';
 
@@ -477,6 +478,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
     if (!await _ensureLogin() || !mounted) return;
+    if (!await ensureProfileComplete(context) || !mounted) return;
 
     try {
       final hasPendingOffer = await _transactionService.hasPendingOffer(product.id);
@@ -661,6 +663,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
     if (!await _ensureLogin()) return;
     if (!mounted) return;
+    if (!await ensureProfileComplete(context) || !mounted) return;
     final buyerState = BuyerStateService();
     final offersToday = await buyerState.offersCreatedToday();
     const dailyOfferLimit = BuyerStateService.dailyOfferLimit;
