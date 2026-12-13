@@ -544,6 +544,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         hintText: AppStrings.of(context)!.searchProductHint,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                            width: 1.5,
+                          ),
+                        ),
                         prefixIcon: Padding(
                           padding: const EdgeInsets.all(12),
                           child: KenzaAssetIcon('assets/brows.png', size: 22, scale: 1.3),

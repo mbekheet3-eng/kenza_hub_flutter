@@ -317,7 +317,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         index: _selectedIndex,
         children: destinations,
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           border: Border(
@@ -359,8 +361,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: strings.discoverTitle,
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline, size: iconSize * 0.82),
-            selectedIcon: Icon(Icons.add_circle, size: iconSize * 0.88),
+            icon: Icon(Icons.add, size: iconSize * 0.95, color: Theme.of(context).colorScheme.primary),
+            selectedIcon: Icon(Icons.add, size: iconSize, color: Theme.of(context).colorScheme.primary),
             label: strings.addProduct,
           ),
           NavigationDestination(
