@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
@@ -46,13 +47,13 @@ final class AppTheme {
       bodyLarge: AppTextStyles.bodyLarge,
       bodyMedium: AppTextStyles.bodyMedium,
       labelLarge: AppTextStyles.labelLarge,
-    ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
+    ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface, fontFamily: GoogleFonts.tajawal().fontFamily);
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      fontFamily: 'Cairo',
+      fontFamily: GoogleFonts.tajawal().fontFamily,
       scaffoldBackgroundColor: scheme.surface,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(

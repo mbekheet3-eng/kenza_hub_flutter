@@ -318,12 +318,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         index: _selectedIndex,
         children: destinations,
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          ),
+        ),
+        child: NavigationBar(
         height: navigationBarHeight,
         backgroundColor: Theme.of(context).colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: Colors.transparent,
+        indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectDestination,
         labelBehavior: textScale >= 1.3
@@ -334,7 +342,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           return TextStyle(
             fontSize: labelSize,
             height: 1.0,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w500,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           );
         }),
         destinations: [
@@ -364,6 +375,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: strings.accountTab,
           ),
         ],
+        ),
       ),
     );
   }

@@ -346,11 +346,97 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
 
+
+  /// Mobile-friendly option picker: a bottom-sheet modal with large tap
+  /// targets and a check on the current value, instead of the native
+  /// dropdown menu (Ahmed Qutb feedback 2026-12-13).
+  Future<String?> _pickFromModal({
+    required String title,
+    required List<(String, String)> options,
+    String? selected,
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final (value, label) in options)
+                    ListTile(
+                      title: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: value == selected
+                              ? FontWeight.w900
+                              : FontWeight.w600,
+                          color: value == selected
+                              ? Theme.of(sheetContext).colorScheme.primary
+                              : null,
+                        ),
+                      ),
+                      trailing: value == selected
+                          ? Icon(Icons.check_circle,
+                              color: Theme.of(sheetContext).colorScheme.primary)
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(value),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _modalField({
+    required String label,
+    required String valueText,
+    required VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.keyboard_arrow_down),
+        ),
+        child: Text(valueText, overflow: TextOverflow.ellipsis),
+      ),
+    );
+  }
+
   Widget _buildMiscCategoryPicker(
     int depth,
     List<Category> options,
-    String? selectedId,
-  ) {
+    String? selectedId, {
+    VoidCallback? onPicked,
+    VoidCallback? onSearchChanged,
+  }) {
     final languageCode = Localizations.localeOf(context).languageCode;
     final bySlug = {for (final category in options) category.slug: category};
     final query = _miscCategoryQuery.trim().toLowerCase();
@@ -367,7 +453,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               ? Icon(Icons.check_circle,
                   color: Theme.of(context).colorScheme.primary)
               : null,
-          onTap: _saving ? null : () => _selectCategory(depth, category.id),
+          onTap: _saving
+              ? null
+              : () {
+                  _selectCategory(depth, category.id);
+                  onPicked?.call();
+                },
         );
 
     final children = <Widget>[
@@ -379,7 +470,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               'Rechercher une catégorie'),
           prefixIcon: const Icon(Icons.search),
         ),
-        onChanged: (value) => setState(() => _miscCategoryQuery = value),
+        onChanged: (value) {
+          setState(() => _miscCategoryQuery = value);
+          onSearchChanged?.call();
+        },
       ),
       const SizedBox(height: 8),
     ];
@@ -442,28 +536,78 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       // متفرقات has 33 subcategories: grouped, searchable picker
       // instead of one long dropdown («أخرى» last, free-text name).
       if (depth > 0 && _selectionPath[depth - 1].slug == 'miscellaneous') {
-        fields.add(_buildMiscCategoryPicker(depth, options, selectedId));
+        final selectedName = selectedId == null
+            ? _formText('اختر فئة فرعية', 'Choose a subcategory',
+                'Choisir une sous-catégorie')
+            : options.firstWhere((c) => c.id == selectedId).nameFor(languageCode);
+        fields.add(_modalField(
+          label: AppStrings.of(context)!.categoryFieldLabel,
+          valueText: selectedName,
+          onTap: _saving
+              ? null
+              : () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    showDragHandle: true,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    builder: (sheetContext) => StatefulBuilder(
+                      builder: (sheetContext, setSheetState) => ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight:
+                              MediaQuery.sizeOf(sheetContext).height * 0.85,
+                        ),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                          child: _buildMiscCategoryPicker(
+                            depth,
+                            options,
+                            selectedId,
+                            onPicked: () => Navigator.of(sheetContext).pop(),
+                            onSearchChanged: () => setSheetState(() {}),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+        ));
         fields.add(const SizedBox(height: 12));
         continue;
       }
       fields.add(
-        DropdownButtonFormField<String>(
-          key: ValueKey('category-level-$depth-${parentId ?? 'root'}'),
-          isExpanded: true,
-          initialValue: selectedId,
-          decoration: InputDecoration(
-            labelText: AppStrings.of(context)!.categoryFieldLabel,
-          ),
-          items: options
-              .map((category) => DropdownMenuItem(
-                    value: category.id,
-                    child: Text(
-                      category.nameFor(languageCode),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ))
-              .toList(),
-          onChanged: _saving ? null : (value) => _selectCategory(depth, value),
+        _modalField(
+          label: AppStrings.of(context)!.categoryFieldLabel,
+          valueText: selectedId == null
+              ? (depth == 0
+                  ? _formText('اختر القسم الرئيسي', 'Choose a main category',
+                      'Choisir une catégorie principale')
+                  : _formText('اختر فئة فرعية', 'Choose a subcategory',
+                      'Choisir une sous-catégorie'))
+              : options
+                  .firstWhere((c) => c.id == selectedId)
+                  .nameFor(languageCode),
+          onTap: _saving
+              ? null
+              : () async {
+                  final picked = await _pickFromModal(
+                    title: depth == 0
+                        ? _formText('اختر القسم الرئيسي',
+                            'Choose a main category',
+                            'Choisir une catégorie principale')
+                        : _selectionPath[depth - 1].nameFor(languageCode),
+                    options: [
+                      for (final category in options)
+                        (category.id, category.nameFor(languageCode)),
+                    ],
+                    selected: selectedId,
+                  );
+                  if (picked != null && mounted) {
+                    _selectCategory(depth, picked);
+                  }
+                },
         ),
       );
       fields.add(const SizedBox(height: 12));
@@ -1987,17 +2131,30 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     ),
                   const SizedBox(height: 14),
                   if (_gender != null) ...[
-                    DropdownButtonFormField<String>(
-                      initialValue: _audience,
-                      decoration: InputDecoration(labelText: AppStrings.of(context)!.allowedAudience),
-                      items: [
-                        DropdownMenuItem(value: 'all', child: Text(AppStrings.of(context)!.audienceEveryone)),
-                        if (_gender == 'female')
-                          DropdownMenuItem(value: 'women_only', child: Text(AppStrings.of(context)!.audienceWomenOnly)),
-                        if (_gender == 'male')
-                          DropdownMenuItem(value: 'men_only', child: Text(AppStrings.of(context)!.audienceMenOnly)),
-                      ],
-                      onChanged: (value) => setState(() => _audience = value ?? 'all'),
+                    _modalField(
+                      label: AppStrings.of(context)!.allowedAudience,
+                      valueText: _audience == 'women_only'
+                          ? AppStrings.of(context)!.audienceWomenOnly
+                          : _audience == 'men_only'
+                              ? AppStrings.of(context)!.audienceMenOnly
+                              : AppStrings.of(context)!.audienceEveryone,
+                      onTap: () async {
+                        final strings = AppStrings.of(context)!;
+                        final picked = await _pickFromModal(
+                          title: strings.allowedAudience,
+                          options: [
+                            ('all', strings.audienceEveryone),
+                            if (_gender == 'female')
+                              ('women_only', strings.audienceWomenOnly),
+                            if (_gender == 'male')
+                              ('men_only', strings.audienceMenOnly),
+                          ],
+                          selected: _audience,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _audience = picked);
+                        }
+                      },
                     ),
                     const SizedBox(height: 14),
                   ],
