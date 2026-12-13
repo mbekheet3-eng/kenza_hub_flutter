@@ -656,7 +656,7 @@ class _CategoryLevelScreenState extends State<_CategoryLevelScreen> {
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.grid_view_rounded)),
             title: Text('$title — ${AppStrings.of(context)!.allProducts}'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => SearchScreen(categoryId: parentId),
@@ -722,9 +722,13 @@ class _CategoryTile extends StatelessWidget {
           ? category.nameFor(languageCode)
           : '${category.nameFor(languageCode)} ($count)'),
       trailing: Icon(
-        hasChildren
-            ? Icons.chevron_right_rounded
-            : Icons.arrow_forward_ios_rounded,
+        Directionality.of(context) == TextDirection.rtl
+            ? (hasChildren
+                ? Icons.chevron_left_rounded
+                : Icons.arrow_back_ios_new_rounded)
+            : (hasChildren
+                ? Icons.chevron_right_rounded
+                : Icons.arrow_forward_ios_rounded),
         size: hasChildren ? 24 : 16,
       ),
       onTap: onTap,

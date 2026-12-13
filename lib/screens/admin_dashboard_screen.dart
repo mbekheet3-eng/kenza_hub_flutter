@@ -203,7 +203,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ListTile(
           leading: const Icon(Icons.storefront_outlined),
           title: const Text('طلبات البائع المحترف'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
           onTap: () => Navigator.of(context)
               .push(MaterialPageRoute(
                   builder: (_) => const AdminProSellerRequestsScreen()))
@@ -212,7 +212,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ListTile(
           leading: const Icon(Icons.person_outline),
           title: const Text('طلبات تعديل النوع'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
           onTap: () => Navigator.of(context)
               .push(MaterialPageRoute(
                   builder: (_) => const AdminGenderRequestsScreen()))

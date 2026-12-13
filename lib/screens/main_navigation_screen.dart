@@ -10,7 +10,6 @@ import '../services/notification_service.dart';
 import 'categories_screen.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
-import '../widgets/kenza_asset_icon.dart';
 import 'messages_inbox_screen.dart';
 import 'conversation_screen.dart';
 import 'complete_profile_screen.dart';
@@ -115,7 +114,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   /// notifications are excluded: the unread message itself is already
   /// counted, so one message counts once. Order/offer events arrive as
   /// notifications, so there is no badge on the account tab.
-  Widget _messagesIcon(double iconSize) {
+  Widget _messagesIcon(double iconSize, {bool selected = false}) {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _messagesStream,
@@ -135,7 +134,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            KenzaAssetIcon('assets/icons/message_icon.png', size: iconSize, scale: 1.0),
+            Icon(selected ? Icons.chat_bubble : Icons.chat_bubble_outline, size: iconSize * 0.82),
             if (unreadCount > 0)
               PositionedDirectional(
                 top: -4,
@@ -318,12 +317,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         index: _selectedIndex,
         children: destinations,
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          ),
+        ),
+        child: NavigationBar(
         height: navigationBarHeight,
         backgroundColor: Theme.of(context).colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: Colors.transparent,
+        indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectDestination,
         labelBehavior: textScale >= 1.3
@@ -334,36 +343,40 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           return TextStyle(
             fontSize: labelSize,
             height: 1.0,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w500,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           );
         }),
         destinations: [
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/home_icone.png', size: iconSize, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/home_icone.png', size: iconSize, scale: 1.0),
+            icon: Icon(Icons.home_outlined, size: iconSize * 0.82),
+            selectedIcon: Icon(Icons.home, size: iconSize * 0.88),
             label: strings.mainHome,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/discover_icon.png', size: iconSize, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/discover_icon.png', size: iconSize, scale: 1.0),
+            icon: Icon(Icons.explore_outlined, size: iconSize * 0.82),
+            selectedIcon: Icon(Icons.explore, size: iconSize * 0.88),
             label: strings.discoverTitle,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/Add_icon.png', size: iconSize, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/Add_icon.png', size: iconSize, scale: 1.0),
+            icon: Icon(Icons.add, size: iconSize * 0.95, color: Theme.of(context).colorScheme.primary),
+            selectedIcon: Icon(Icons.add, size: iconSize, color: Theme.of(context).colorScheme.primary),
             label: strings.addProduct,
           ),
           NavigationDestination(
             icon: _messagesIcon(iconSize),
-            selectedIcon: _messagesIcon(iconSize),
+            selectedIcon: _messagesIcon(iconSize, selected: true),
             label: strings.messages,
           ),
           NavigationDestination(
-            icon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
-            selectedIcon: KenzaAssetIcon('assets/icons/profile_icon.png', size: iconSize, scale: 1.0),
+            icon: Icon(Icons.person_outline, size: iconSize * 0.82),
+            selectedIcon: Icon(Icons.person, size: iconSize * 0.88),
             label: strings.accountTab,
           ),
         ],
+        ),
       ),
     );
   }

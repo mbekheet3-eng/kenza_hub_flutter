@@ -532,6 +532,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: TextField(
                       controller: _search,
                       textInputAction: TextInputAction.search,
+                      onChanged: (value) {
+                        // Clearing the search text restores the products.
+                        if (value.trim().isEmpty) _load();
+                      },
                       onSubmitted: (_) => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => SearchScreen(
@@ -544,6 +548,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         hintText: AppStrings.of(context)!.searchProductHint,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                            width: 1.5,
+                          ),
+                        ),
                         prefixIcon: Padding(
                           padding: const EdgeInsets.all(12),
                           child: KenzaAssetIcon('assets/brows.png', size: 22, scale: 1.3),

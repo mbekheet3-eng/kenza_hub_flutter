@@ -356,7 +356,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                           leading: const Icon(Icons.inventory_2_outlined),
                           title: Text(product.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(product.status),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
                           onTap: () async {
                             await Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => ProductDetailScreen(productId: product.id),

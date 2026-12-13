@@ -59,7 +59,7 @@ class PoliciesScreen extends StatelessWidget {
         leading: KenzaAssetIcon(iconAsset, size: 28, scale: 1.25),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right),
         onTap: onTap,
       ),
     );
