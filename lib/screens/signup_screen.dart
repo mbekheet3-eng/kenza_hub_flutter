@@ -12,6 +12,23 @@ import 'privacy_policy_screen.dart';
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
 
+  /// Same bottom-sheet presentation as sign-in.
+  static Future<void> showSheet(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const FractionallySizedBox(
+        heightFactor: 0.94,
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          child: SignupScreen(),
+        ),
+      ),
+    );
+  }
+
   @override
   State<SignupScreen> createState() => _SignupScreenState();
 }

@@ -301,13 +301,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
             const SizedBox(height: 24),
             TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SignupScreen(),
-                        ),
-                      ),
+              onPressed: _busy ? null : () => SignupScreen.showSheet(context),
               child: Text('${strings.noAccount}${strings.signUp}'),
             ),
           ],
