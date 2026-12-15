@@ -17,8 +17,14 @@ Deno.serve(async (req: Request) => {
   // talk to Paymob test). Paymob uses one API host; the keys decide test vs
   // live, so guard against mixing them. Default: test. Invalid: fail closed.
   const environment = (Deno.env.get("PAYMOB_ENVIRONMENT") ?? "test").trim().toLowerCase();
-  // Test trials always use the account's UIG test integration.
-  const integrationRaw = environment === "test" ? "6084713" : configuredIntegration;
+  // Paymob returned 404 "Integration ID does not exist" for the UIG test
+  // integration 6084713 on 2026-12-15. Docs allow method names ("card")
+  // and require ID status to match the secret key, so in test try the
+  // method name first, then the account's VPC integration, then UIG.
+  const integrationCandidates: Array<string | number> = environment === "test"
+    ? ["card", 6084711, 6084713]
+    : [Number(configuredIntegration)];
+  const integrationRaw = String(integrationCandidates[integrationCandidates.length - 1]);
   if (environment !== "test" && environment !== "live") return json({error_code:"paymob_environment_invalid"},503);
   const keyMismatch = environment === "test"
     ? (secret.includes("_live_") || publicKey.includes("_live_"))
@@ -83,25 +89,35 @@ Deno.serve(async (req: Request) => {
       building:"NA", shipping_method:"NA", postal_code:"NA", city:"Cairo",
       state:"Cairo", country:"EG", extra_description:`Kenza ${environment} checkout`
     };
-    let response: Response;
-    try {
-      response = await fetch("https://accept.paymob.com/v1/intention/", {
-        method:"POST",
-        headers:{"Authorization":`Token ${secret}`,"Content-Type":"application/json"},
-        body:JSON.stringify({
-          amount:total, currency:"EGP", payment_methods:[Number(integrationRaw)],
-          billing_data:billing, special_reference:paymentId,
-          extras:{kenza_order_id:orderId, kenza_payment_id:paymentId},
-          notification_url:`${url}/functions/v1/paymob-webhook`,
-          redirection_url:"https://kenza.app/payment-result"
-        }),
-        signal:AbortSignal.timeout(20000)
-      });
-    } catch (_) {
-      await admin.from("payments").update({creation_state:"unknown",last_error:"Paymob intention request outcome unknown"}).eq("id",paymentId);
-      return json({error_code:"paymob_creation_unknown",payment_id:paymentId},502);
+    let response: Response | null = null;
+    let result: any = {};
+    let usedIntegration: string | number = integrationCandidates[0];
+    for (const candidate of integrationCandidates) {
+      usedIntegration = candidate;
+      try {
+        response = await fetch("https://accept.paymob.com/v1/intention/", {
+          method:"POST",
+          headers:{"Authorization":`Token ${secret}`,"Content-Type":"application/json"},
+          body:JSON.stringify({
+            amount:total, currency:"EGP", payment_methods:[candidate],
+            billing_data:billing, special_reference:paymentId,
+            extras:{kenza_order_id:orderId, kenza_payment_id:paymentId},
+            notification_url:`${url}/functions/v1/paymob-webhook`,
+            redirection_url:"https://kenza.app/payment-result"
+          }),
+          signal:AbortSignal.timeout(20000)
+        });
+      } catch (_) {
+        await admin.from("payments").update({creation_state:"unknown",last_error:"Paymob intention request outcome unknown"}).eq("id",paymentId);
+        return json({error_code:"paymob_creation_unknown",payment_id:paymentId},502);
+      }
+      result = await response.json().catch(()=>({}));
+      if (response.ok && result?.client_secret) break;
+      // Only an unknown-integration 404 is worth trying the next candidate.
+      if (response.status !== 404) break;
+      console.warn("Paymob integration candidate rejected, trying next", {candidate});
     }
-    const result = await response.json().catch(()=>({}));
+    if (!response) return json({error_code:"paymob_creation_unknown",payment_id:paymentId},502);
     if (!response.ok || !result?.client_secret || !result?.id || !result?.intention_order_id) {
       const providerMessage = String(result?.detail ?? result?.message ?? "").slice(0,300);
       await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Paymob HTTP ${response.status}${providerMessage ? ": " + providerMessage : ""}`}).eq("id",paymentId);
@@ -109,10 +125,10 @@ Deno.serve(async (req: Request) => {
     }
     const {error:updateError} = await admin.from("payments").update({
       creation_state:"confirmed", paymob_intention_id:String(result.id),
-      paymob_order_id:Number(result.intention_order_id), integration_id:Number(integrationRaw),
+      paymob_order_id:Number(result.intention_order_id), integration_id:typeof usedIntegration === "number" ? usedIntegration : 0,
       provider_order_id:String(result.intention_order_id),
       provider_payment_intent_id:String(result.id),
-      provider_integration_id:integrationRaw
+      provider_integration_id:String(usedIntegration)
     }).eq("id",paymentId);
     if (updateError) {
       await admin.from("payments").update({creation_state:"unknown",last_error:"Intention created; database confirmation failed"}).eq("id",paymentId);
