@@ -25,7 +25,9 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.review-product-images]
-verify_jwt = true
+# Auth is enforced inside the function: seller JWT for normal calls, and a
+# single-use claim token for the pg_cron automatic retry (which has no JWT).
+verify_jwt = false
 
 [functions.send-push-notification]
 # Called by a database webhook with its own credential, not a user JWT.
