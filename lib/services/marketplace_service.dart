@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -54,15 +55,51 @@ class SellerStatsSummary {
   final int pendingOffers;
 }
 
-class _ProductImageReviewException implements Exception {
-  const _ProductImageReviewException(this.message, {required this.retryable});
+/// Per-photo upload state reported to the publish form so each thumbnail
+/// can show its own spinner/check instead of one opaque blocking spinner.
+enum ImageUploadState { uploading, done, failed }
+
+/// [imageIndex] is the index inside the list of newly picked photos
+/// (0-based); the form offsets it past any already-saved photos when
+/// editing. [totalImages] is how many new photos are being uploaded.
+typedef ImageUploadProgressCallback = void Function(
+  int imageIndex,
+  int totalImages,
+  ImageUploadState state,
+);
+
+/// A photo could not be uploaded even after retries. [message] is already
+/// localized and names the photo by its 1-based position, so the form can
+/// show it verbatim instead of a generic network error.
+class ProductImageUploadException implements Exception {
+  const ProductImageUploadException(this.message, {required this.imageIndex});
 
   final String message;
-  final bool retryable;
+  final int imageIndex;
 
   @override
   String toString() => message;
 }
+
+/// Result of saving a listing. When [reviewPending] is true the listing is
+/// saved as a draft and image review is running in the background: the
+/// seller is told it is under review and can leave immediately instead of
+/// waiting on the review service. [reviewCompletion] resolves to true only
+/// when the review approved and published the listing (used to chain
+/// auction creation, which needs a published product); it never throws.
+class ProductSaveResult {
+  const ProductSaveResult({
+    required this.productId,
+    required this.reviewPending,
+    this.reviewCompletion,
+  });
+
+  final String productId;
+  final bool reviewPending;
+  final Future<bool>? reviewCompletion;
+}
+
+enum _ReviewOutcome { approved, rejected, pending }
 
 class _CachedSignedImageUrl {
   const _CachedSignedImageUrl(this.url, this.expiresAt);
@@ -1061,23 +1098,157 @@ class MarketplaceService {
   static String thumbnailPathFor(String path) =>
       path.endsWith('.jpg') ? '${path.substring(0, path.length - 4)}_thumb.jpg' : path;
 
+  /// Photos uploaded at the same time. Three keeps a weak connection busy
+  /// without starving each upload (and three background isolates doing
+  /// the compression) on low-end phones.
+  static const int _imageUploadConcurrency = 3;
+
+  /// Attempts per photo (first try + retries) before giving up and
+  /// naming the photo that failed.
+  static const int _imageUploadAttempts = 3;
+
+  bool _isRetryableUploadError(Object error) {
+    if (error is TimeoutException || error is SocketException) return true;
+    if (error is StorageException) {
+      final status = int.tryParse(error.statusCode ?? '');
+      // No status = the request never got an answer (network); 408/429
+      // and 5xx are transient. Other 4xx (auth, RLS, bad path) would fail
+      // identically on every retry, so fail fast with the real error.
+      return status == null || status == 408 || status == 429 || status >= 500;
+    }
+    final raw = error.toString().toLowerCase();
+    return raw.contains('socket') ||
+        raw.contains('connection') ||
+        raw.contains('network') ||
+        raw.contains('timed out') ||
+        raw.contains('failed host lookup');
+  }
+
+  /// Uploads one object, retrying transient network failures with
+  /// backoff. `upsert: true` makes a retry safe when the previous attempt
+  /// actually landed but its response was lost; paths are unique per
+  /// product/photo, so upsert can never overwrite someone else's photo.
+  Future<void> _uploadBinaryWithRetry(
+    String path,
+    Uint8List bytes, {
+    int attempts = _imageUploadAttempts,
+  }) async {
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        await _client.storage
+            .from(bucket)
+            .uploadBinary(
+              path,
+              bytes,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
+                upsert: true,
+              ),
+            )
+            .timeout(const Duration(seconds: 60));
+        return;
+      } catch (error) {
+        if (attempt >= attempts || !_isRetryableUploadError(error)) rethrow;
+        await Future<void>.delayed(
+          Duration(milliseconds: attempt == 1 ? 600 : 1800),
+        );
+      }
+    }
+  }
+
+  Future<void> _uploadThumbnailBytes(String path, Uint8List? thumb) async {
+    if (thumb == null) return;
+    try {
+      await _uploadBinaryWithRetry(thumbnailPathFor(path), thumb, attempts: 2);
+    } catch (_) {
+      // Thumbnail is an optimization; the original still works and lists
+      // fall back to it.
+    }
+  }
+
   Future<void> _uploadThumbnail(String path, List<int> bytes) async {
     try {
       final thumb = await _imageProcessing.thumbnailBytes(
         Uint8List.fromList(bytes),
       );
-      if (thumb == null) return;
-      await _client.storage.from(bucket).uploadBinary(
-            thumbnailPathFor(path),
-            thumb,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: true,
-            ),
-          );
+      await _uploadThumbnailBytes(path, thumb);
     } catch (_) {
       // Thumbnail is an optimization; the original still works.
     }
+  }
+
+  /// Compresses and uploads [images] for [productId], at most
+  /// [_imageUploadConcurrency] at a time, reporting per-photo progress.
+  /// Returns the storage paths in the same order as [images]. Every
+  /// uploaded path is also added to [uploadedPaths] as soon as it lands,
+  /// so the caller can clean up after a partial failure. On final failure
+  /// of a photo (after retries) no new photos are started and a
+  /// [ProductImageUploadException] naming that photo is thrown.
+  Future<List<String>> _uploadProductImages({
+    required String userId,
+    required String productId,
+    required List<File> images,
+    required AppStrings strings,
+    required List<String> uploadedPaths,
+    ImageUploadProgressCallback? onProgress,
+  }) async {
+    final paths = List<String?>.filled(images.length, null);
+    var nextIndex = 0;
+    Object? firstFailure;
+
+    Future<void> uploadOne(int index) async {
+      onProgress?.call(index, images.length, ImageUploadState.uploading);
+      try {
+        // EXIF stripped, capped at 1600px, watermarked, plus the 540px
+        // thumbnail — one decode in a background isolate.
+        final processed =
+            await _imageProcessing.processProductImage(images[index]);
+        final bytes = processed.mainBytes;
+        if (bytes.isEmpty || bytes.length > maxImageBytes) {
+          throw ProductImageUploadException(
+            strings.imageTooLarge,
+            imageIndex: index,
+          );
+        }
+        final path =
+            '$userId/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.jpg';
+        await _uploadBinaryWithRetry(path, bytes);
+        uploadedPaths.add(path);
+        await _uploadThumbnailBytes(path, processed.thumbnailBytes);
+        paths[index] = path;
+        onProgress?.call(index, images.length, ImageUploadState.done);
+      } catch (error) {
+        onProgress?.call(index, images.length, ImageUploadState.failed);
+        if (error is ProductImageUploadException) rethrow;
+        // Name the exact photo (1-based, as the seller sees them) instead
+        // of a generic failure after minutes of uploading.
+        throw ProductImageUploadException(
+          strings.imageUploadFailedAt(index + 1),
+          imageIndex: index,
+        );
+      }
+    }
+
+    Future<void> worker() async {
+      while (firstFailure == null) {
+        final index = nextIndex++;
+        if (index >= images.length) return;
+        try {
+          await uploadOne(index);
+        } catch (error) {
+          firstFailure ??= error;
+          return;
+        }
+      }
+    }
+
+    final workers = images.length < _imageUploadConcurrency
+        ? images.length
+        : _imageUploadConcurrency;
+    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+    final failure = firstFailure;
+    if (failure != null) throw failure;
+    return paths.cast<String>();
   }
 
   Future<List<Product>> _mapProducts(
@@ -1146,7 +1317,13 @@ class MarketplaceService {
     return file;
   }
 
-  Future<String> publishProduct({
+  /// Saves the listing as a draft, uploads its photos (bounded-parallel,
+  /// with retries and per-photo progress), then starts image review in
+  /// the background and returns immediately with
+  /// [ProductSaveResult.reviewPending] — the seller never waits on the
+  /// review service. Approval publishes server-side; rejection keeps the
+  /// draft with its reason for the owner to fix and resubmit.
+  Future<ProductSaveResult> publishProduct({
     required String categoryId,
     required String title,
     required String description,
@@ -1165,6 +1342,7 @@ class MarketplaceService {
     int primaryImageIndex = 0,
     bool hasVariants = false,
     List<ProductVariant> variants = const [],
+    ImageUploadProgressCallback? onImageUploadProgress,
   }) async {
     final strings = await _localizedStrings();
     final user = _client.auth.currentUser;
@@ -1210,41 +1388,26 @@ class MarketplaceService {
 
     final productId = created['id'] as String;
     final uploadedPaths = <String>[];
-    var preserveDraft = false;
 
     try {
       if (hasVariants) await _syncProductVariants(productId, variants);
-      final imageRows = <Map<String, dynamic>>[];
 
-      for (var index = 0; index < images.length; index++) {
-        // EXIF stripped, capped at 1600px, watermarked on every photo.
-        // Sanitizing always outputs JPEG, whatever the picked format was.
-        final sanitized = await _imageProcessing.sanitizeProductImage(images[index]);
-        final bytes = await sanitized.readAsBytes();
-        if (bytes.isEmpty || bytes.length > maxImageBytes) {
-          throw Exception(strings.imageTooLarge);
-        }
-
-        final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$index.jpg';
-
-        await _client.storage.from(bucket).uploadBinary(
-              path,
-              bytes,
-              fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
-                upsert: false,
-              ),
-            );
-        uploadedPaths.add(path);
-        await _uploadThumbnail(path, bytes);
-
-        imageRows.add({
-          'product_id': productId,
-          'storage_path': path,
-          'sort_order': index,
-        });
-      }
+      final paths = await _uploadProductImages(
+        userId: user.id,
+        productId: productId,
+        images: images,
+        strings: strings,
+        uploadedPaths: uploadedPaths,
+        onProgress: onImageUploadProgress,
+      );
+      final imageRows = <Map<String, dynamic>>[
+        for (var index = 0; index < paths.length; index++)
+          {
+            'product_id': productId,
+            'storage_path': paths[index],
+            'sort_order': index,
+          },
+      ];
 
       final safePrimaryIndex = primaryImageIndex.clamp(0, imageRows.length - 1).toInt();
       final primaryImageRow = imageRows.removeAt(safePrimaryIndex);
@@ -1253,71 +1416,121 @@ class MarketplaceService {
         imageRows[index]['sort_order'] = index;
       }
       await _client.from('product_images').insert(imageRows);
-
-      try {
-        await _reviewProductImages(productId);
-      } on _ProductImageReviewException {
-        // Keep rejected and review-required products, including their uploaded images,
-        // so the owner can edit the listing and submit it for review again.
-        preserveDraft = true;
-        rethrow;
-      }
-
-      return productId;
     } catch (_) {
-      if (!preserveDraft && uploadedPaths.isNotEmpty) {
+      // The draft never reached review, so remove it and its photos; the
+      // seller fixes the named problem and publishes again from the form.
+      if (uploadedPaths.isNotEmpty) {
         try {
-          await _client.storage.from(bucket).remove(uploadedPaths);
+          await _client.storage.from(bucket).remove([
+            ...uploadedPaths,
+            ...uploadedPaths.map(thumbnailPathFor),
+          ]);
         } catch (_) {
           // Keep the original publishing error; orphan cleanup can be retried.
         }
       }
-      if (!preserveDraft) {
-        try {
-          await _client.from('products').delete().eq('id', productId);
-        } catch (_) {
-          // Keep the original publishing error.
-        }
+      try {
+        await _client.from('products').delete().eq('id', productId);
+      } catch (_) {
+        // Keep the original publishing error.
       }
       rethrow;
     }
+
+    // Draft + photos are saved. Review runs in the background from here:
+    // approved publishes server-side, rejected/review-required keeps the
+    // draft (with its reason) for the owner to edit and resubmit. The
+    // seller is told the product is under review and leaves now.
+    final reviewCompletion = _triggerReviewInBackground(productId);
+    return ProductSaveResult(
+      productId: productId,
+      reviewPending: true,
+      reviewCompletion: reviewCompletion,
+    );
   }
 
-  Future<void> _reviewProductImages(String productId) async {
-    final strings = await _localizedStrings();
+  /// Starts image review without blocking the seller. Returns a future
+  /// resolving to true only when the review approved and published the
+  /// listing; it never throws, so it is safe to leave unawaited.
+  ///
+  /// If the request itself never reaches the server (network drop right
+  /// after uploading), it is retried a few times over the next couple of
+  /// minutes while the app stays alive. A recorded server outcome
+  /// (approved / rejected / review_required / quota) is final for this
+  /// trigger — the draft keeps the reason and the owner can resubmit by
+  /// editing. If the app is killed before any attempt lands, the draft
+  /// simply stays unpublished until the owner resubmits; a server-side
+  /// sweep for stale drafts would close that last gap.
+  Future<bool> _triggerReviewInBackground(String productId) async {
+    const retryDelays = [
+      Duration(seconds: 10),
+      Duration(seconds: 30),
+      Duration(seconds: 60),
+    ];
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+      final outcome = await _reviewProductImages(productId);
+      if (outcome != null) return outcome == _ReviewOutcome.approved;
+      if (attempt < retryDelays.length) {
+        await Future<void>.delayed(retryDelays[attempt]);
+      }
+    }
+    return false;
+  }
+
+  /// One review request. Returns the recorded outcome, or `null` when the
+  /// request did not reach a recorded outcome (network failure / timeout)
+  /// and may be retried. Server contract: JSON with `status`
+  /// (approved | rejected | review_required | quota_exceeded) and
+  /// `message_ar`; non-2xx outcomes arrive as [FunctionException] with
+  /// that JSON in `details`. `processing` and any unknown status are
+  /// treated as still pending, never as a rejection.
+  Future<_ReviewOutcome?> _reviewProductImages(String productId) async {
     try {
       final response = await _client.functions.invoke(
         'review-product-images',
         body: {'product_id': productId},
-      ).timeout(const Duration(seconds: 60));
-      final data = response.data;
-      if (data is! Map) {
-        throw _ProductImageReviewException(
-          strings.imageReviewReadError,
-          retryable: true,
-        );
+      ).timeout(const Duration(seconds: 90));
+      return _reviewOutcomeFrom(response.data);
+    } on FunctionException catch (error) {
+      final outcome = _reviewOutcomeFrom(error.details);
+      if (outcome != null) return outcome;
+      // 409 = product no longer a draft (an earlier attempt already
+      // finished server-side, e.g. after a client timeout): report
+      // approved only if it actually published.
+      if (error.status == 409) {
+        try {
+          final row = await _client
+              .from('products')
+              .select('status')
+              .eq('id', productId)
+              .maybeSingle();
+          return row?['status'] == 'published'
+              ? _ReviewOutcome.approved
+              : _ReviewOutcome.pending;
+        } catch (_) {
+          return _ReviewOutcome.pending;
+        }
       }
-
-      if (data['status'] == 'approved') return;
-
-      final message = data['status'] == 'rejected'
-          ? strings.imageReviewRejected
-          : strings.imageReviewUnavailable;
-      throw _ProductImageReviewException(
-        message,
-        retryable: data['status'] != 'rejected',
-      );
-    } on _ProductImageReviewException {
-      rethrow;
+      return null;
     } catch (_) {
-      throw _ProductImageReviewException(
-        strings.imageReviewUnavailable,
-        retryable: true,
-      );
+      return null;
     }
   }
 
-  Future<void> updateProduct({
+  _ReviewOutcome? _reviewOutcomeFrom(Object? data) {
+    if (data is! Map) return null;
+    return switch (data['status']) {
+      'approved' => _ReviewOutcome.approved,
+      'rejected' => _ReviewOutcome.rejected,
+      'review_required' || 'quota_exceeded' || 'processing' =>
+        _ReviewOutcome.pending,
+      _ => null,
+    };
+  }
+
+  /// Like [publishProduct], an edit that needs image review returns as
+  /// soon as the draft is saved, with review running in the background.
+  Future<ProductSaveResult> updateProduct({
     required String productId,
     required String title,
     required String description,
@@ -1338,6 +1551,7 @@ class MarketplaceService {
     int primaryImageIndex = 0,
     bool hasVariants = false,
     List<ProductVariant> variants = const [],
+    ImageUploadProgressCallback? onImageUploadProgress,
   }) async {
     final strings = await _localizedStrings();
     final user = _client.auth.currentUser;
@@ -1409,35 +1623,27 @@ class MarketplaceService {
                   .map((row) => (row['sort_order'] as num).toInt())
                   .reduce((a, b) => a > b ? a : b) +
               1;
-      final imageRows = <Map<String, dynamic>>[];
-
-      for (final file in images) {
-        // Same treatment as on create: EXIF stripped, capped at 1600px,
-        // watermarked on every photo, always stored as JPEG.
-        final sanitized = await _imageProcessing.sanitizeProductImage(file);
-        final bytes = await sanitized.readAsBytes();
-        if (bytes.isEmpty || bytes.length > maxImageBytes) {
-          throw Exception(strings.imageTooLarge);
-        }
-
-        final path =
-            '${user.id}/$productId/${DateTime.now().microsecondsSinceEpoch}_$nextSortOrder.jpg';
-
-        await _client.storage.from(bucket).uploadBinary(
-              path,
-              bytes,
-              fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+      // Same treatment as on create, bounded-parallel with retries and
+      // per-photo progress; paths come back in pick order.
+      final newPaths = images.isEmpty
+          ? const <String>[]
+          : await _uploadProductImages(
+              userId: user.id,
+              productId: productId,
+              images: images,
+              strings: strings,
+              uploadedPaths: uploadedPaths,
+              onProgress: onImageUploadProgress,
             );
-        uploadedPaths.add(path);
-        await _uploadThumbnail(path, bytes);
-        insertedPaths.add(path);
-        imageRows.add({
-          'product_id': productId,
-          'storage_path': path,
-          'sort_order': nextSortOrder,
-        });
-        nextSortOrder++;
-      }
+      insertedPaths.addAll(newPaths);
+      final imageRows = <Map<String, dynamic>>[
+        for (final path in newPaths)
+          {
+            'product_id': productId,
+            'storage_path': path,
+            'sort_order': nextSortOrder++,
+          },
+      ];
 
       if (imageRows.isNotEmpty) {
         // Track paths before the request so cleanup also covers an ambiguous
@@ -1579,7 +1785,10 @@ class MarketplaceService {
       }
       if (uploadedPaths.isNotEmpty) {
         try {
-          await _client.storage.from(bucket).remove(uploadedPaths);
+          await _client.storage.from(bucket).remove([
+            ...uploadedPaths,
+            ...uploadedPaths.map(thumbnailPathFor),
+          ]);
         } catch (_) {
           // Preserve the original failure; orphan cleanup can be retried.
         }
@@ -1598,9 +1807,16 @@ class MarketplaceService {
       }
     }
 
-    if (needsImageReview) {
-      await _reviewProductImages(productId);
+    if (!needsImageReview) {
+      return ProductSaveResult(productId: productId, reviewPending: false);
     }
+    // Draft is saved; review continues in the background and the seller
+    // leaves now with the under-review notice.
+    return ProductSaveResult(
+      productId: productId,
+      reviewPending: true,
+      reviewCompletion: _triggerReviewInBackground(productId),
+    );
   }
 
 
@@ -1818,14 +2034,7 @@ class MarketplaceService {
             await _client.storage.from(bucket).download(product.imagePaths[i]);
         final path =
             '${user.id}/$newId/copy_${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
-        await _client.storage.from(bucket).uploadBinary(
-              path,
-              bytes,
-              fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
-                upsert: false,
-              ),
-            );
+        await _uploadBinaryWithRetry(path, bytes);
         uploaded.add(path);
         await _uploadThumbnail(path, bytes);
         imageRows.add({
@@ -1844,7 +2053,10 @@ class MarketplaceService {
       } catch (_) {}
       if (uploaded.isNotEmpty) {
         try {
-          await _client.storage.from(bucket).remove(uploaded);
+          await _client.storage.from(bucket).remove([
+            ...uploaded,
+            ...uploaded.map(thumbnailPathFor),
+          ]);
         } catch (_) {}
       }
       rethrow;

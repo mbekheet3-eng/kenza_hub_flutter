@@ -708,7 +708,7 @@
   "allowedAudience": "الجمهور المسموح له بمشاهدة الإعلان",
   "audienceEveryone": "للجميع",
   "productPhotosLimit": "صور المنتج (حتى 8 صور)",
-  "moderationInProgress": "جاري رفع الصور وفحص جودتها وملاءمتها قبل النشر...",
+  "moderationInProgress": "جاري حفظ الإعلان...",
   "publishProductChanges": "حفظ التعديلات",
   "publishNewProduct": "نشر المنتج",
   "noPublishedProducts": "لا توجد منتجات منشورة حتى الآن",
@@ -779,6 +779,26 @@
   "imageReviewReadError": "تعذر قراءة نتيجة مراجعة الصور. لم يتم نشر المنتج؛ حاول مرة أخرى.",
   "imageReviewRejected": "لم تتم الموافقة على الصور. لم يتم نشر المنتج.",
   "imageReviewUnavailable": "تعذر إكمال مراجعة الصور الآن. لم يتم نشر المنتج؛ حاول مرة أخرى لاحقًا.",
+  "productUnderReviewNotice": "المنتج قيد المراجعة، هنبلغك أول ما يتنشر",
+  "uploadingPhotosProgress": "جاري رفع الصور… {done} من {total}",
+  "imageUploadFailedAt": "الصورة رقم {index} ما اترفعتش. تأكد من الاتصال وحاول تاني.",
+  "@uploadingPhotosProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageUploadFailedAt": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "productNotFoundOrNoEditPermission": "لم يتم العثور على المنتج أو لا تملك صلاحية تعديله",
   "productNotFoundOrNoDeletePermission": "لم يتم العثور على المنتج أو لا تملك صلاحية حذفه",
   "productDeleteFailed": "لم يتم حذف المنتج",
