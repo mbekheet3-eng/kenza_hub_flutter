@@ -221,7 +221,9 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
     }
     if (paths.isEmpty) return;
     try {
-      final urls = await MarketplaceService().signedImageUrls(paths);
+      // 72px rows load the 540px thumbnail, falling back to the
+      // original when no thumbnail exists (older/web uploads).
+      final urls = await MarketplaceService().signedThumbnailUrls(paths);
       for (final entry in pathsByRow.entries) {
         final url = urls[entry.value];
         if (url != null) entry.key['_thumbnail_url'] = url;
@@ -892,6 +894,7 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
           width: 72,
           height: 72,
           fit: BoxFit.cover,
+          cacheWidth: 216,
           errorBuilder: (context, error, stackTrace) => fallback,
         ),
       ),

@@ -156,6 +156,7 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
                           : Image.network(
                               listing.imageUrl!,
                               fit: BoxFit.cover,
+                              cacheWidth: 288,
                               errorBuilder: (_, __, ___) => Container(
                                 color: theme
                                     .colorScheme.surfaceContainerHighest,

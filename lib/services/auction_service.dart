@@ -184,22 +184,18 @@ class AuctionService {
           .map((row) =>
               AuctionListing.fromMap(Map<String, dynamic>.from(row)))
           .toList(growable: false);
-      // Card thumbnails: sign the primary image paths in one batch,
-      // same thumbnail convention as the normal product cards.
-      final thumbPaths = <String>[
-        for (final listing in listings)
-          if (listing.imagePath != null)
-            MarketplaceService.thumbnailPathFor(listing.imagePath!),
-      ];
-      if (thumbPaths.isEmpty) return listings;
+      // Card thumbnails: 540px thumbnail with fallback to the original
+      // (older products may have no thumbnail), same chain as the
+      // normal product cards.
       final urls = await MarketplaceService(client: _client)
-          .signedImageUrls(thumbPaths);
+          .signedThumbnailUrls([
+        for (final listing in listings)
+          if (listing.imagePath != null) listing.imagePath!,
+      ]);
       return [
         for (final listing in listings)
-          listing.withImageUrl(listing.imagePath == null
-              ? null
-              : urls[MarketplaceService.thumbnailPathFor(
-                  listing.imagePath!)]),
+          listing.withImageUrl(
+              listing.imagePath == null ? null : urls[listing.imagePath!]),
       ];
     } catch (error) {
       if (_isMissingBackend(error)) return const [];
@@ -361,20 +357,16 @@ class AuctionService {
   /// convention as the auctions list.
   Future<List<AuctionListing>> _withThumbnails(
       List<AuctionListing> listings) async {
-    final thumbPaths = <String>[
-      for (final listing in listings)
-        if (listing.imagePath != null)
-          MarketplaceService.thumbnailPathFor(listing.imagePath!),
-    ];
-    if (thumbPaths.isEmpty) return listings;
+    // Thumbnail with fallback to the original, keyed by original path.
     final urls =
-        await MarketplaceService(client: _client).signedImageUrls(thumbPaths);
+        await MarketplaceService(client: _client).signedThumbnailUrls([
+      for (final listing in listings)
+        if (listing.imagePath != null) listing.imagePath!,
+    ]);
     return [
       for (final listing in listings)
-        listing.withImageUrl(listing.imagePath == null
-            ? null
-            : urls[
-                MarketplaceService.thumbnailPathFor(listing.imagePath!)]),
+        listing.withImageUrl(
+            listing.imagePath == null ? null : urls[listing.imagePath!]),
     ];
   }
 }
