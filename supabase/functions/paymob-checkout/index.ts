@@ -2,6 +2,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...cors,"Content-Type":"application/json"}});
+// Safe key diagnostics for failure records: standard prefix category and
+// length only — never any other characters of the value. Helps tell a
+// wrong-type paste (public key / HMAC / truncated) from a Paymob-side
+// integration problem without exposing secrets.
+const classifyKey = (value: string): string => {
+  const prefixes = ["egy_pk_test","egy_sk_test","egy_pk_live","egy_sk_live"];
+  const category = prefixes.find((p) => value.startsWith(p)) ?? "other";
+  const whitespace = value !== value.trim() ? ",ws" : "";
+  return `${category}(len=${value.length}${whitespace})`;
+};
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", {headers:cors});
   if (req.method !== "POST") return json({error:"Method not allowed"},405);
@@ -120,7 +130,7 @@ Deno.serve(async (req: Request) => {
     if (!response) return json({error_code:"paymob_creation_unknown",payment_id:paymentId},502);
     if (!response.ok || !result?.client_secret || !result?.id || !result?.intention_order_id) {
       const providerMessage = String(result?.detail ?? result?.message ?? "").slice(0,300);
-      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Paymob HTTP ${response.status}${providerMessage ? ": " + providerMessage : ""}`}).eq("id",paymentId);
+      await admin.from("payments").update({status:"failed",creation_state:"failed",last_error:`Paymob HTTP ${response.status}${providerMessage ? ": " + providerMessage : ""} [keydiag secret=${classifyKey(secret)} public=${classifyKey(publicKey)} env=${environment} tried=${integrationCandidates.join("/")}]`}).eq("id",paymentId);
       return json({error_code:"paymob_intention_failed",provider_status:response.status},502);
     }
     const {error:updateError} = await admin.from("payments").update({
