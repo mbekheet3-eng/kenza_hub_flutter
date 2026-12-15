@@ -531,6 +531,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
               errorText.contains('delivery address') ||
               errorText.contains('delivery coverage'))
           ? errorText
+          : error.toString().contains('online_payment_required_before_delivery')
+          ? (language == 'ar' ? 'المشتري لسه ما دفعش. تأكيد التسليم متاح بعد إتمام الدفع الإلكتروني.' : language == 'fr' ? "L'acheteur n'a pas encore payé. La livraison pourra être confirmée après le paiement en ligne." : 'The buyer has not paid yet. Delivery can be confirmed after online payment.')
+          : error.toString().contains('cash_collection_required_before_completion')
+          ? (language == 'ar' ? 'لسه ما تمش تأكيد تحصيل المبلغ من شركة الشحن. إتمام الطلب متاح بعد تأكيد التحصيل.' : language == 'fr' ? "L'encaissement par le transporteur n'est pas encore confirmé. La commande pourra être terminée après confirmation." : 'Cash collection by the courier is not confirmed yet. The order can be completed after collection is confirmed.')
+          : error.toString().contains('paid_order_cannot_be_cancelled')
+          ? (language == 'ar' ? 'الطلب ده مدفوع، فمش ممكن إلغاؤه من هنا. الاسترداد بيتم بإجراء منفصل.' : language == 'fr' ? 'Cette commande est payée et ne peut pas être annulée ici. Le remboursement suit une procédure séparée.' : 'This order is paid and cannot be cancelled here. Refunds follow a separate process.')
           : error.toString().contains('out_of_stock')
           ? (language == 'ar' ? 'الكمية المطلوبة لم تعد متاحة. حدّث المخزون أو ارفض الطلب.' : language == 'fr' ? 'Stock insuffisant. Actualisez le stock ou refusez la demande.' : 'Requested stock is no longer available. Update stock or reject the request.')
           : AppStrings.of(context)!.statusUpdateFailed;
@@ -1169,10 +1175,12 @@ class _OrdersOffersScreenState extends State<OrdersOffersScreen>
         child: Text(strings.cancelOrderLabel),
       ));
     } else if (isBundle && isSeller && status == 'accepted') {
-      primary.add(FilledButton(
-        onPressed: () => _updateStatus(table: table, id: id, status: 'delivered'),
-        child: Text(strings.markDeliveredLabel),
-      ));
+      if (!_requiresOnlinePayment(row) || row['payment_status'] == 'paid') {
+        primary.add(FilledButton(
+          onPressed: () => _updateStatus(table: table, id: id, status: 'delivered'),
+          child: Text(strings.markDeliveredLabel),
+        ));
+      }
     } else if (isBundle && !isSeller && status == 'delivered') {
       primary.add(FilledButton(
         onPressed: () => _updateStatus(table: table, id: id, status: 'completed'),
