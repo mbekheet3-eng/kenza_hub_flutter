@@ -708,7 +708,7 @@
   "allowedAudience": "Who can view this listing",
   "audienceEveryone": "Everyone",
   "productPhotosLimit": "Product photos (up to 8)",
-  "moderationInProgress": "Uploading and checking photo quality and suitability before publishing...",
+  "moderationInProgress": "Saving your listing...",
   "publishProductChanges": "Save changes",
   "publishNewProduct": "Publish product",
   "noPublishedProducts": "There are no published products yet",
@@ -779,6 +779,26 @@
   "imageReviewReadError": "Could not read the image review result. The product was not published; please try again.",
   "imageReviewRejected": "The images were not approved. The product was not published.",
   "imageReviewUnavailable": "Image review could not be completed. The product was not published; please try again later.",
+  "productUnderReviewNotice": "Your product is under review — we'll notify you as soon as it's published.",
+  "uploadingPhotosProgress": "Uploading photos… {done} of {total}",
+  "imageUploadFailedAt": "Photo {index} could not be uploaded. Check your connection and try again.",
+  "@uploadingPhotosProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageUploadFailedAt": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "productNotFoundOrNoEditPermission": "Product not found or you do not have permission to edit it",
   "productNotFoundOrNoDeletePermission": "Product not found or you do not have permission to delete it",
   "productDeleteFailed": "The product could not be deleted",

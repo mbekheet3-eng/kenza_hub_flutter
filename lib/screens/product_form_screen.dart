@@ -103,6 +103,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final List<_VariantDraft> _variantDrafts = [];
   bool _variantDraftsGrouped = false;
   bool _saving = false;
+  // Per-photo upload progress while saving, keyed by the photo's index in
+  // the whole grid (existing photos first, then newly picked ones).
+  final Map<int, ImageUploadState> _uploadStates = {};
+  int _uploadTotal = 0;
   bool _aiLoading = false;
   Map<String, dynamic>? _aiSuggestion;
   String? _aiError;
@@ -645,10 +649,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final strings = AppStrings.of(context)!;
     final cropped = await ImageCropper().cropImage(
       sourcePath: source.path,
-      maxWidth: 1800,
-      maxHeight: 2200,
+      maxWidth: 1600,
+      maxHeight: 1600,
       compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 90,
+      compressQuality: 85,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: strings.cropImageTitle,
@@ -687,8 +691,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Future<void> _pickGallery() async {
     final picked = await _picker.pickMultiImage(
       imageQuality: 85,
-      maxWidth: 1800,
-      maxHeight: 2200,
+      maxWidth: 1600,
+      maxHeight: 1600,
     );
     if (!mounted || picked.isEmpty) return;
 
@@ -730,8 +734,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final picked = await _picker.pickImage(
       source: ImageSource.camera,
       imageQuality: 85,
-      maxWidth: 1800,
-      maxHeight: 2200,
+      maxWidth: 1600,
+      maxHeight: 1600,
     );
     if (!mounted || picked == null) return;
 
@@ -849,6 +853,24 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     );
   }
 
+  int get _uploadDoneCount => _uploadStates.values
+      .where((state) => state == ImageUploadState.done)
+      .length;
+
+  /// Service reports indexes inside the newly-picked photos; the grid
+  /// shows existing photos first, so offset by their count when editing.
+  void _onImageUploadProgress(
+    int imageIndex,
+    int totalImages,
+    ImageUploadState state,
+  ) {
+    if (!mounted) return;
+    setState(() {
+      _uploadTotal = totalImages;
+      _uploadStates[_existingImagePaths.length + imageIndex] = state;
+    });
+  }
+
   Widget _buildImageEditor() {
     final strings = AppStrings.of(context)!;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
@@ -918,9 +940,42 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   ),
                 ),
                 if (_saving)
-                  const ColoredBox(
-                    color: Color(0x55000000),
-                    child: Center(child: CircularProgressIndicator()),
+                  ColoredBox(
+                    color: const Color(0x55000000),
+                    child: Center(
+                      child: _uploadTotal > 0
+                          ? Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const CircularProgressIndicator(
+                                      color: Colors.white),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    strings.uploadingPhotosProgress(
+                                      _uploadDoneCount,
+                                      _uploadTotal,
+                                    ),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  LinearProgressIndicator(
+                                    value: _uploadTotal == 0
+                                        ? null
+                                        : _uploadDoneCount / _uploadTotal,
+                                    color: Colors.white,
+                                    backgroundColor: Colors.white38,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const CircularProgressIndicator(),
+                    ),
                   ),
               ],
             ),
@@ -953,7 +1008,38 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(7),
-                    child: _buildImageAt(index, width: 72, height: 72),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _buildImageAt(index, width: 72, height: 72),
+                        if (_uploadStates[index] != null)
+                          ColoredBox(
+                            color: const Color(0x66000000),
+                            child: Center(
+                              child: switch (_uploadStates[index]!) {
+                                ImageUploadState.uploading => const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ImageUploadState.done => const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.white,
+                                    size: 26,
+                                  ),
+                                ImageUploadState.failed => const Icon(
+                                    Icons.error,
+                                    color: Colors.white,
+                                    size: 26,
+                                  ),
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -1899,6 +1985,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     setState(() {
       _saving = true;
       _error = null;
+      _uploadStates.clear();
+      _uploadTotal = 0;
     });
     try {
       final price = double.parse(_price.text.trim());
@@ -1939,9 +2027,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final brand = _brand.text.trim();
       final material = _material.text.trim();
       final defects = _defects.text.trim();
-      String productId;
+      final ProductSaveResult saveResult;
       if (_isEditing) {
-        await _service.updateProduct(
+        saveResult = await _service.updateProduct(
           productId: widget.product!.id,
           title: _title.text,
           description: _description.text,
@@ -1962,10 +2050,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           primaryImageIndex: _primaryImageIndex,
           hasVariants: _hasVariants,
           variants: _hasVariants ? variants : const [],
+          onImageUploadProgress: _onImageUploadProgress,
         );
-        productId = widget.product!.id;
       } else {
-        productId = await _service.publishProduct(
+        saveResult = await _service.publishProduct(
           categoryId: categoryId,
           title: _title.text,
           description: _description.text,
@@ -1984,8 +2072,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           primaryImageIndex: _primaryImageIndex,
           hasVariants: _hasVariants,
           variants: _hasVariants ? variants : const [],
+          onImageUploadProgress: _onImageUploadProgress,
         );
       }
+      final productId = saveResult.productId;
       String? pickupPointWarning;
       try {
         if (_pickupLatitude != null && _pickupLongitude != null) {
@@ -2008,32 +2098,62 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         );
       }
       if (_sellByAuction && FeatureFlags.auctionsEnabled && !_isEditing) {
-        try {
-          double? optionalPrice(TextEditingController controller) =>
-              controller.text.trim().isEmpty
-                  ? null
-                  : double.tryParse(controller.text.trim());
-          await AuctionService().createAuction(
-            productId: productId,
-            startingPrice: price,
-            reservePrice: optionalPrice(_auctionReserve),
-            buyNowPrice: optionalPrice(_auctionBuyNow),
-            durationDays: _auctionDurationDays,
-            bidIncrement: optionalPrice(_auctionIncrement),
-          );
-        } catch (error, stackTrace) {
-          debugPrint('Listing saved but auction creation failed: $error');
-          debugPrintStack(stackTrace: stackTrace);
-          if (mounted) {
-            setState(() => _error = _formText(
-                  'الإعلان اتحفظ، لكن المزاد ما بدأش: ${friendlyError(error, 'ar')} تقدر تبدأ المزاد من صفحة المنتج.',
-                  'Your listing was saved, but the auction did not start: ${friendlyError(error, 'en')} You can start it from the product page.',
-                  'Annonce enregistrée, mais l’enchère n’a pas démarré : ${friendlyError(error, 'fr')} Vous pouvez la lancer depuis la page du produit.'));
+        double? optionalPrice(TextEditingController controller) =>
+            controller.text.trim().isEmpty
+                ? null
+                : double.tryParse(controller.text.trim());
+        final reservePrice = optionalPrice(_auctionReserve);
+        final buyNowPrice = optionalPrice(_auctionBuyNow);
+        final bidIncrement = optionalPrice(_auctionIncrement);
+        final durationDays = _auctionDurationDays;
+        // Capture before leaving: the auction can only start once review
+        // has published the listing, which now happens in the background.
+        final messenger = ScaffoldMessenger.of(context);
+        final auctionFailedMessage = _formText(
+          'الإعلان اتنشر، لكن المزاد ما بدأش. تقدر تبدأ المزاد من صفحة المنتج.',
+          'Your listing was published, but the auction did not start. You can start it from the product page.',
+          'Votre annonce est publiée, mais l’enchère n’a pas démarré. Vous pouvez la lancer depuis la page du produit.',
+        );
+        Future<void> startAuctionWhenPublished() async {
+          final approved =
+              await (saveResult.reviewCompletion ?? Future.value(true));
+          if (!approved) return;
+          try {
+            await AuctionService().createAuction(
+              productId: productId,
+              startingPrice: price,
+              reservePrice: reservePrice,
+              buyNowPrice: buyNowPrice,
+              durationDays: durationDays,
+              bidIncrement: bidIncrement,
+            );
+          } catch (error, stackTrace) {
+            debugPrint('Listing published but auction creation failed: $error');
+            debugPrintStack(stackTrace: stackTrace);
+            try {
+              messenger.showSnackBar(
+                SnackBar(content: Text(auctionFailedMessage)),
+              );
+            } catch (_) {
+              // App already gone; the listing page still offers auction start.
+            }
           }
-          return;
         }
+
+        unawaited(startAuctionWhenPublished());
       }
       if (mounted) {
+        if (saveResult.reviewPending) {
+          // The draft is saved and review is running in the background;
+          // tell the seller and let them leave instead of waiting here.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content:
+                  Text(AppStrings.of(context)!.productUnderReviewNotice),
+              duration: const Duration(seconds: 6),
+            ),
+          );
+        }
         if (pickupPointWarning != null) {
           // Keep the form open with a persistent, visible warning and
           // a retry button instead of a transient snackbar.
@@ -2048,7 +2168,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     } catch (error, stackTrace) {
       debugPrint('Product save failed: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (mounted) setState(() => _error = friendlyError(error, Localizations.localeOf(context).languageCode));
+      if (mounted) {
+        setState(() => _error = error is ProductImageUploadException
+            ? error.message
+            : friendlyError(
+                error, Localizations.localeOf(context).languageCode));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -2599,7 +2724,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   if (_saving) ...[
                     const SizedBox(height: 8),
                     Text(
-                      AppStrings.of(context)!.moderationInProgress,
+                      _uploadTotal > 0 &&
+                              _uploadDoneCount < _uploadTotal
+                          ? AppStrings.of(context)!.uploadingPhotosProgress(
+                              _uploadDoneCount,
+                              _uploadTotal,
+                            )
+                          : AppStrings.of(context)!.moderationInProgress,
                       textAlign: TextAlign.center,
                     ),
                   ],

@@ -708,7 +708,7 @@
   "allowedAudience": "Qui peut voir cette annonce",
   "audienceEveryone": "Tout le monde",
   "productPhotosLimit": "Photos du produit (jusqu’à 8)",
-  "moderationInProgress": "Téléversement et vérification de la qualité et de la pertinence des photos avant publication...",
+  "moderationInProgress": "Enregistrement de votre annonce...",
   "publishProductChanges": "Enregistrer les modifications",
   "publishNewProduct": "Publier le produit",
   "noPublishedProducts": "Aucun produit n’est publié pour le moment",
@@ -779,6 +779,26 @@
   "imageReviewReadError": "Impossible de lire le résultat de la vérification des images. Le produit n’a pas été publié ; réessayez.",
   "imageReviewRejected": "Les images n’ont pas été approuvées. Le produit n’a pas été publié.",
   "imageReviewUnavailable": "La vérification des images n’a pas pu être terminée. Le produit n’a pas été publié ; réessayez plus tard.",
+  "productUnderReviewNotice": "Votre produit est en cours de vérification — nous vous préviendrons dès sa publication.",
+  "uploadingPhotosProgress": "Téléversement des photos… {done} sur {total}",
+  "imageUploadFailedAt": "La photo {index} n'a pas pu être téléversée. Vérifiez votre connexion et réessayez.",
+  "@uploadingPhotosProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageUploadFailedAt": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "productNotFoundOrNoEditPermission": "Produit introuvable ou vous n’avez pas l’autorisation de le modifier",
   "productNotFoundOrNoDeletePermission": "Produit introuvable ou vous n’avez pas l’autorisation de le supprimer",
   "productDeleteFailed": "Le produit n’a pas pu être supprimé",

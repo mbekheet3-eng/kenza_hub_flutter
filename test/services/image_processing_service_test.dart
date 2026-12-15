@@ -92,6 +92,34 @@ void main() {
     );
   });
 
+  test('product processing yields 1600px main and 540px thumbnail in one pass', () async {
+    final source = img.Image(width: 3200, height: 1600);
+    img.fill(source, color: img.ColorRgb8(0, 160, 0));
+    source.exif.imageIfd.make = 'TestPhone';
+    final sourceBytes = Uint8List.fromList(img.encodeJpg(source, quality: 95));
+
+    final service = ImageProcessingService(loadWatermarkAsset: () async => _fakeLogoPng());
+    final processed = await service.processProductBytes(sourceBytes);
+
+    expect(processed, isNotNull);
+    final main = img.decodeImage(processed!.mainBytes)!;
+    expect(main.width, 1600);
+    expect(main.height, 800);
+    expect(_containsExif(processed.mainBytes), isFalse);
+    expect(processed.thumbnailBytes, isNotNull);
+    final thumb = img.decodeImage(processed.thumbnailBytes!)!;
+    expect(thumb.width, 540);
+    expect(thumb.height, 270);
+    expect(_containsExif(processed.thumbnailBytes!), isFalse);
+    // Thumbnail is the lighter file the cards and the review download.
+    expect(processed.thumbnailBytes!.length, lessThan(processed.mainBytes.length));
+  });
+
+  test('product processing returns null for undecodable bytes', () async {
+    final service = ImageProcessingService(loadWatermarkAsset: () async => _fakeLogoPng());
+    expect(await service.processProductBytes(Uint8List.fromList([1, 2, 3])), isNull);
+  });
+
   test('a missing logo never blocks sanitizing', () async {
     final sourceBytes = _solidJpeg(width: 800, height: 600);
     final service = ImageProcessingService(loadWatermarkAsset: () async => throw Exception('no logo'));
