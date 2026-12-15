@@ -13,6 +13,7 @@ import '../models/category.dart';
 import '../models/product.dart';
 import '../models/service_area.dart';
 import '../utils/product_condition.dart';
+import '../utils/product_image_paths.dart' as image_paths;
 import 'image_processing_service.dart';
 
 class ImageSearchUnavailableException implements Exception {
@@ -987,6 +988,41 @@ class MarketplaceService {
   Future<Map<String, String>> signedImageUrls(List<String> paths) =>
       _getSignedImageUrls(paths);
 
+  /// Signed display URLs for cards/lists, keyed by the ORIGINAL storage
+  /// path: the 540px thumbnail when it exists, otherwise the original.
+  ///
+  /// Older products and web uploads may have no thumbnail; signing a
+  /// missing thumbnail simply yields no URL for it, and those paths are
+  /// re-signed against the original in one extra batch. This is the
+  /// single fallback chain every card/list surface must use — never
+  /// sign originals directly for a card, and never sign thumbnails
+  /// without this fallback (the image would silently disappear).
+  Future<Map<String, String>> signedThumbnailUrls(
+    List<String> originalPaths,
+  ) async {
+    final uniqueOriginals = originalPaths.toSet().toList();
+    if (uniqueOriginals.isEmpty) return {};
+    final thumbByOriginal = {
+      for (final path in uniqueOriginals) path: thumbnailPathFor(path),
+    };
+    final thumbUrls =
+        await _getSignedImageUrls(thumbByOriginal.values.toList());
+    final urls = <String, String>{};
+    final missingOriginals = <String>[];
+    for (final path in uniqueOriginals) {
+      final url = thumbUrls[thumbByOriginal[path]];
+      if (url != null) {
+        urls[path] = url;
+      } else {
+        missingOriginals.add(path);
+      }
+    }
+    if (missingOriginals.isNotEmpty) {
+      urls.addAll(await _getSignedImageUrls(missingOriginals));
+    }
+    return urls;
+  }
+
   Future<Map<String, String>> _getSignedImageUrls(List<String> paths) async {
     final uniquePaths = paths.toSet().toList();
     if (uniquePaths.isEmpty) return {};
@@ -1058,8 +1094,10 @@ class MarketplaceService {
     }
   }
 
+  /// Thumbnail path beside an original; extension-agnostic and
+  /// idempotent. See `lib/utils/product_image_paths.dart`.
   static String thumbnailPathFor(String path) =>
-      path.endsWith('.jpg') ? '${path.substring(0, path.length - 4)}_thumb.jpg' : path;
+      image_paths.thumbnailPathFor(path);
 
   Future<void> _uploadThumbnail(String path, List<int> bytes) async {
     try {
@@ -1099,31 +1137,23 @@ class MarketplaceService {
       final visibleImageRows = includeAllImages || imageRows.isEmpty
           ? imageRows
           : imageRows.take(1).toList();
+      // imagePaths always names the ORIGINALS, even on cards: consumers
+      // (editor, copy-as-draft) download from these paths and must never
+      // receive the 540px thumbnail as if it were the original.
       final paths = visibleImageRows
-          .map((image) => includeAllImages
-              ? image['storage_path'] as String
-              : thumbnailPathFor(image['storage_path'] as String))
+          .map((image) => image['storage_path'] as String)
           .toList();
       pathsByProduct.add(paths);
       allPaths.addAll(paths);
     }
 
     // Sign all uncached images in one Storage request for this product batch,
-    // instead of firing one request per product card.
-    final urlsByPath = await _getSignedImageUrls(allPaths);
-    if (!includeAllImages) {
-      final missing = allPaths.where((path) => !urlsByPath.containsKey(path)).toList();
-      if (missing.isNotEmpty) {
-        final originals = missing
-            .map((path) => path.replaceFirst('_thumb.jpg', '.jpg'))
-            .toList();
-        final originalUrls = await _getSignedImageUrls(originals);
-        for (var i = 0; i < missing.length; i++) {
-          final url = originalUrls[originals[i]];
-          if (url != null) urlsByPath[missing[i]] = url;
-        }
-      }
-    }
+    // instead of firing one request per product card. Cards sign the
+    // thumbnail with fallback to the original; the detail gallery signs
+    // the originals themselves.
+    final urlsByPath = includeAllImages
+        ? await _getSignedImageUrls(allPaths)
+        : await signedThumbnailUrls(allPaths);
     return List<Product>.generate(rows.length, (index) {
       final paths = pathsByProduct[index];
       return Product.fromMap(

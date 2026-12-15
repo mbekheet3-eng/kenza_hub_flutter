@@ -416,6 +416,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                           width: 72,
                           height: 72,
                           fit: BoxFit.cover,
+                          cacheWidth: 216,
                           errorBuilder: (_, __, ___) => const SizedBox(
                             width: 72,
                             height: 72,

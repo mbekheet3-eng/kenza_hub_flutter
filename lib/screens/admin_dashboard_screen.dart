@@ -615,6 +615,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           width: 120,
                           height: 120,
                           fit: BoxFit.cover,
+                          cacheWidth: 360,
                           errorBuilder: (_, __, ___) => Container(
                             width: 120,
                             height: 120,

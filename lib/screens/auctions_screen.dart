@@ -368,6 +368,7 @@ class _AuctionCard extends StatelessWidget {
                           : Image.network(
                               listing.imageUrl!,
                               fit: BoxFit.cover,
+                              cacheWidth: 312,
                               errorBuilder: (_, __, ___) => Container(
                                 color:
                                     theme.colorScheme.surfaceContainerHighest,
