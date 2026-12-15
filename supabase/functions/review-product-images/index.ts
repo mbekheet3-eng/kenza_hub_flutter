@@ -149,14 +149,15 @@ async function analyzeImage(
     },
   });
 
-  const models = modelState.primaryUnavailable
-    ? ["gemini-3.5-flash-lite"]
-    : ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+  // The fast lite model is primary: gemini-3.8-flash repeatedly returned
+  // 503/timeouts on 2026-12-15, burning the daily AI quota on retries
+  // before the fallback succeeded.
+  const models = ["gemini-3.5-flash-lite"];
   let lastError = "Gemini review unavailable";
 
   for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
     const model = models[modelIndex];
-    const attempts = modelIndex === 0 ? 2 : 1;
+    const attempts = 3; // Gemini returns intermittent 503s; retry per image
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
@@ -204,7 +205,7 @@ async function analyzeImage(
             throw new Error(`Gemini image review failed with non-retryable HTTP ${response.status}`);
           }
           if (attempt < attempts) {
-            await sleep(400);
+            await sleep(900 * attempt);
             continue;
           }
           break;
@@ -268,7 +269,7 @@ async function analyzeImage(
         }
 
         if (attempt < attempts) {
-          await sleep(400);
+          await sleep(900 * attempt);
           continue;
         }
       }
