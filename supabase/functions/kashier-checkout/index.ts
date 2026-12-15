@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
       .eq("id",orderId).maybeSingle();
     if(orderError){
       ({data:order,error:orderError}=await admin.from("product_orders")
-        .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,shipping_fee_cents,payment_due_at")
+        .select("id,buyer_id,seller_id,agreed_price,status,payment_status,currency,fulfillment_method,checkout_payment_method,buyer_protection_selected,protection_fee_cents,shipping_fee_cents,payment_due_at,source_auction_id")
         .eq("id",orderId).maybeSingle());
     }
     if(orderError||!order)return json({error_code:"order_not_found"},404);
