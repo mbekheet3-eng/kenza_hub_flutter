@@ -1184,5 +1184,8 @@
   "auctionWatchersCount": "{count} watching",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},
   "auctionSellerFollowUpTitle": "Auction follow-up",
-  "auctionBuyNowUnavailable": "Unavailable after the first bid"
+  "auctionBuyNowUnavailable": "Unavailable after the first bid",
+  "captchaVerificationLabel": "Security verification",
+  "captchaPending": "Wait a moment for the security check to finish, then try again.",
+  "captchaLoadFailed": "The security check could not load. You can still continue, or retry."
 }

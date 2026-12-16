@@ -67,6 +67,21 @@ void main() {
       expect(fr, contains('code de confirmation'));
     });
 
+    test('captcha refusal is clear and never raw in ar/en/fr', () {
+      const raw = 'AuthException(message: captcha protection: request '
+          'disallowed (no captcha_token found), statusCode: 400, '
+          'code: captcha_failed)';
+      for (final lang in ['ar', 'en', 'fr']) {
+        final message = friendlyError(Exception(raw), lang);
+        expect(message, isNot(contains('captcha')));
+        expect(message.length, greaterThan(20));
+      }
+      expect(
+        friendlyError(Exception(raw), 'ar'),
+        contains('التحقق الأمني'),
+      );
+    });
+
     test('already-registered is precise in ar/en/fr', () {
       for (final lang in ['ar', 'en', 'fr']) {
         final message = friendlyError(

@@ -33,6 +33,9 @@ dependencies:
   image: ^4.13.1
   url_launcher: ^6.3.2
   google_fonts: ^6.3.0
+  # Official Flutter WebView; hosts the Cloudflare Turnstile challenge
+  # on the auth screens (see lib/widgets/turnstile_challenge.dart).
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:

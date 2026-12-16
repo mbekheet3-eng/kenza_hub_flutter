@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../utils/friendly_error.dart';
+import '../widgets/turnstile_challenge.dart';
 import 'email_otp_screen.dart';
 import 'privacy_policy_screen.dart';
 
@@ -33,7 +34,7 @@ class SignupScreen extends StatefulWidget {
   State<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
+class _SignupScreenState extends State<SignupScreen> with TurnstileGate {
   final _auth = AuthService();
   final _email = TextEditingController();
   bool _busy = false;
@@ -52,9 +53,11 @@ class _SignupScreenState extends State<SignupScreen> {
       );
       return;
     }
+    if (!ensureCaptchaReady()) return;
     setState(() => _busy = true);
     try {
-      await _auth.sendEmailOtp(email);
+      await _auth.sendEmailOtp(email, captchaToken: captchaToken);
+      await resetCaptcha();
       if (mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -63,6 +66,7 @@ class _SignupScreenState extends State<SignupScreen> {
         );
       }
     } catch (error) {
+      await resetCaptcha();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -107,7 +111,9 @@ class _SignupScreenState extends State<SignupScreen> {
               ),
               onSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            turnstileChallenge('email_otp'),
+            const SizedBox(height: 8),
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy

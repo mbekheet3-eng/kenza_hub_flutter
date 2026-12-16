@@ -12,6 +12,24 @@ abstract final class AppEnvironment {
     defaultValue: 'com.kenza.hub://login-callback/',
   );
 
+  /// Cloudflare Turnstile *site* key (public identifier, safe to ship in
+  /// the app; the matching secret key lives only in Supabase Auth
+  /// settings and must never enter this repo). Passed at build time:
+  /// --dart-define=TURNSTILE_SITE_KEY=0x...
+  ///
+  /// Empty by default: builds without the define render no challenge and
+  /// send no captcha token, which keeps sign-in working exactly as
+  /// before while CAPTCHA protection is still off in Supabase. Only
+  /// enable CAPTCHA in Supabase after a build carrying the real site
+  /// key is in users' hands — older builds send no token and would be
+  /// refused (see docs/TURNSTILE.md).
+  static const turnstileSiteKey = String.fromEnvironment(
+    'TURNSTILE_SITE_KEY',
+    defaultValue: '',
+  );
+
+  static bool get turnstileEnabled => turnstileSiteKey.trim().isNotEmpty;
+
   static bool isAllowedAuthRedirectUrl(
     String redirectUrl, {
     required String environment,
