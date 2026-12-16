@@ -1178,5 +1178,8 @@
   "auctionWatchersCount": "{count} suivent",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},
   "auctionSellerFollowUpTitle": "Suivi de l’enchère",
-  "auctionBuyNowUnavailable": "Indisponible après la première enchère"
+  "auctionBuyNowUnavailable": "Indisponible après la première enchère",
+  "captchaVerificationLabel": "Vérification de sécurité",
+  "captchaPending": "Attendez un instant que la vérification de sécurité se termine, puis réessayez.",
+  "captchaLoadFailed": "La vérification de sécurité n’a pas pu se charger. Vous pouvez continuer ou réessayer."
 }

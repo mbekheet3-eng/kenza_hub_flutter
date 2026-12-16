@@ -61,6 +61,15 @@ void main() {
       );
     });
 
+    test('Turnstile is off unless a site key is defined at build time',
+        () {
+      // Tests build without --dart-define=TURNSTILE_SITE_KEY, exactly
+      // like a release build that must keep sign-in working while
+      // Supabase CAPTCHA protection is still off.
+      expect(AppEnvironment.turnstileSiteKey, isEmpty);
+      expect(AppEnvironment.turnstileEnabled, isFalse);
+    });
+
     test('rejects unknown environments and non-HTTPS URLs', () {
       expect(
         AppEnvironment.isAllowedSupabaseUrl(

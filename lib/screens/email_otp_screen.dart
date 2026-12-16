@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import '../widgets/turnstile_challenge.dart';
 
 class EmailOtpScreen extends StatefulWidget {
   const EmailOtpScreen({
@@ -29,7 +30,8 @@ class EmailOtpScreen extends StatefulWidget {
   State<EmailOtpScreen> createState() => _EmailOtpScreenState();
 }
 
-class _EmailOtpScreenState extends State<EmailOtpScreen> {
+class _EmailOtpScreenState extends State<EmailOtpScreen>
+    with TurnstileGate {
   late final _auth = AuthService();
   final _code = TextEditingController();
   final _focusNode = FocusNode();
@@ -120,15 +122,25 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
 
   Future<void> _resend() async {
     final strings = AppStrings.of(context)!;
+    // Sending a fresh code is CAPTCHA-gated in Supabase (verifying
+    // the code is not), so the resend carries the Turnstile token.
+    if (!ensureCaptchaReady()) return;
     setState(() => _busy = true);
     try {
       if (widget.isEmailLogin) {
-        await _auth.sendEmailOtp(widget.email);
+        await _auth.sendEmailOtp(widget.email, captchaToken: captchaToken);
       } else if (widget.isPasswordRecovery) {
-        await _auth.resendPasswordRecoveryEmailOtp(widget.email);
+        await _auth.resendPasswordRecoveryEmailOtp(
+          widget.email,
+          captchaToken: captchaToken,
+        );
       } else {
-        await _auth.resendSignupEmailOtp(widget.email);
+        await _auth.resendSignupEmailOtp(
+          widget.email,
+          captchaToken: captchaToken,
+        );
       }
+      await resetCaptcha();
       _code.clear();
       if (mounted) _startResendCooldown();
       if (mounted) {
@@ -138,6 +150,7 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
         );
       }
     } catch (error) {
+      await resetCaptcha();
       // Only a rate-limit refusal restarts the full countdown. A network
       // failure sent nothing, so resend must stay available immediately.
       if (mounted && isRateLimitError(error)) _startResendCooldown();
@@ -310,6 +323,12 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
+            ),
+            const SizedBox(height: 12),
+            turnstileChallenge(
+              widget.isPasswordRecovery
+                  ? 'password_recovery'
+                  : 'email_otp_resend',
             ),
             TextButton(
               onPressed: _busy || _resendIn > 0 ? null : _resend,

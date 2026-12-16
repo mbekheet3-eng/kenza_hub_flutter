@@ -1178,5 +1178,8 @@
   "auctionWatchersCount": "{count} بيتابعوا",
   "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},
   "auctionSellerFollowUpTitle": "متابعة المزاد",
-  "auctionBuyNowUnavailable": "غير متاح بعد أول مزايدة"
+  "auctionBuyNowUnavailable": "غير متاح بعد أول مزايدة",
+  "captchaVerificationLabel": "التحقق الأمني",
+  "captchaPending": "استنى لحظة لحد ما التحقق الأمني يخلص، وبعدين حاول مرة أخرى.",
+  "captchaLoadFailed": "التحقق الأمني ما اتحمّلش. تقدر تكمل عادي، أو تعيد المحاولة."
 }

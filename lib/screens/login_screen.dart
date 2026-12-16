@@ -5,6 +5,7 @@ import '../config/feature_flags.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../utils/friendly_error.dart';
+import '../widgets/turnstile_challenge.dart';
 import 'email_otp_screen.dart';
 import 'signup_screen.dart';
 
@@ -15,7 +16,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with TurnstileGate {
   final _auth = AuthService();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -50,12 +51,21 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (!ensureCaptchaReady()) return;
     final email = _email.text.trim();
     setState(() => _busy = true);
     try {
-      await _auth.signIn(email: email, password: _password.text);
+      await _auth.signIn(
+        email: email,
+        password: _password.text,
+        captchaToken: captchaToken,
+      );
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
+      // Supabase redeems the token before checking the password, so
+      // it is spent even on failure. Reset now, before the
+      // unconfirmed-email dialog below can resend a code with it.
+      await resetCaptcha();
       if (!mounted) return;
       if (isEmailNotConfirmedError(error) && email.isNotEmpty) {
         setState(() => _busy = false);
@@ -112,10 +122,23 @@ class _LoginScreenState extends State<LoginScreen> {
     // Resend a fresh signup code, then open the code screen either way:
     // on rate-limit the earlier code is still usable (countdown on), and
     // on network failure resend stays available inside the screen.
+    if (!ensureCaptchaReady()) {
+      // Challenge still solving: open the code screen anyway so the
+      // earlier code can be entered, and resend there once it solves.
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EmailOtpScreen(
+            email: email,
+            startWithResendCooldown: false,
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _busy = true);
     var cooldown = true;
     try {
-      await _auth.resendSignupEmailOtp(email);
+      await _auth.resendSignupEmailOtp(email, captchaToken: captchaToken);
     } catch (error) {
       cooldown = isRateLimitError(error);
       if (mounted) {
@@ -124,6 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } finally {
+      await resetCaptcha();
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
@@ -164,10 +188,12 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (_emailError != null) setState(() => _emailError = null);
+    if (!ensureCaptchaReady()) return;
 
     setState(() => _busy = true);
     try {
-      await _auth.resetPassword(email);
+      await _auth.resetPassword(email, captchaToken: captchaToken);
+      await resetCaptcha();
       if (mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -179,6 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } catch (error) {
+      await resetCaptcha();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.resetLinkFailedPrefix))),
@@ -240,6 +267,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text(strings.forgotPassword),
               ),
             ),
+            turnstileChallenge('password_login'),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: _busy ? null : _login,

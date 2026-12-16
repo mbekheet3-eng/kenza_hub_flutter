@@ -85,6 +85,7 @@ class AuthService {
     required bool marketingConsent,
     required String appVersion,
     required String privacyPolicyVersion,
+    String? captchaToken,
   }) async {
     if (!PasswordStrength.isStrong(password)) {
       final strings = await AppStrings.delegate.load(AppLocale.notifier.value);
@@ -97,6 +98,7 @@ class AuthService {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      captchaToken: captchaToken,
       data: {
         'display_name': displayName.trim(),
         'gender': gender,
@@ -131,6 +133,10 @@ class AuthService {
     }
   }
 
+  // verifyOTP needs no captcha token: Supabase wraps /signup, /otp,
+  // /recover, /resend and password /token in its CAPTCHA check, but
+  // not the OTP verification endpoint itself. The token is spent when
+  // the code is *sent*, which is where the screens pass it.
   Future<void> verifySignupEmailOtp({
     required String email,
     required String token,
@@ -145,19 +151,27 @@ class AuthService {
     }
   }
 
-  Future<void> resendSignupEmailOtp(String email) async {
+  Future<void> resendSignupEmailOtp(
+    String email, {
+    String? captchaToken,
+  }) async {
     await _client.auth.resend(
       type: OtpType.signup,
       email: email.trim(),
+      captchaToken: captchaToken,
     );
   }
 
   /// Simplified entry: email + one-time code only. Creates the account on
   /// first use; profile/verification data is deferred until first buy/sell.
-  Future<void> sendEmailOtp(String email) async {
+  Future<void> sendEmailOtp(
+    String email, {
+    String? captchaToken,
+  }) async {
     await _client.auth.signInWithOtp(
       email: email.trim(),
       shouldCreateUser: true,
+      captchaToken: captchaToken,
     );
   }
 
@@ -178,10 +192,12 @@ class AuthService {
   Future<void> signIn({
     required String email,
     required String password,
+    String? captchaToken,
   }) async {
     await _client.auth.signInWithPassword(
       email: email.trim(),
       password: password,
+      captchaToken: captchaToken,
     );
   }
 
@@ -219,6 +235,10 @@ class AuthService {
     // creates the session from the token alone (email/profile are in its
     // claims), so a second consent prompt would be unnecessary — and
     // cancelling it used to fail an otherwise valid sign-in.
+    // No captcha token here, deliberately: Supabase exempts the
+    // id_token grant from its CAPTCHA check (only password /token is
+    // wrapped), so native Google sign-in keeps working unchanged even
+    // after CAPTCHA protection is enabled.
     final response = await _client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: idToken,
@@ -238,8 +258,14 @@ class AuthService {
 
   /// Sends the recovery email. The Supabase Reset Password template must use
   /// {{ .Token }} so the email contains a six-digit code instead of a link.
-  Future<void> resetPassword(String email) async {
-    await _client.auth.resetPasswordForEmail(email.trim());
+  Future<void> resetPassword(
+    String email, {
+    String? captchaToken,
+  }) async {
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      captchaToken: captchaToken,
+    );
   }
 
   Future<void> verifyPasswordRecoveryEmailOtp({
@@ -260,8 +286,14 @@ class AuthService {
   }
 
   /// Requests a fresh recovery code using the same recovery email endpoint.
-  Future<void> resendPasswordRecoveryEmailOtp(String email) async {
-    await _client.auth.resetPasswordForEmail(email.trim());
+  Future<void> resendPasswordRecoveryEmailOtp(
+    String email, {
+    String? captchaToken,
+  }) async {
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      captchaToken: captchaToken,
+    );
   }
 
   Future<void> dismissEmailConfirmationNotice() async {

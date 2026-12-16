@@ -31,6 +31,16 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
   String t(String ar, String en, String fr) =>
       languageCode == 'ar' ? ar : languageCode == 'fr' ? fr : en;
 
+  if (raw.contains('captcha_failed') ||
+      raw.contains('captcha protection') ||
+      raw.contains('captcha_token')) {
+    // Supabase refused because the Turnstile token was missing, spent
+    // or expired. The screens reset the challenge after every attempt,
+    // so a fresh token is already being solved when this is shown.
+    return t('التحقق الأمني ما كملش. استنى لحظة لحد ما علامة التحقق تظهر وحاول مرة أخرى.',
+        'The security check did not complete. Wait a moment for the verification to finish, then try again.',
+        'La vérification de sécurité n’a pas abouti. Attendez un instant qu’elle se termine, puis réessayez.');
+  }
   if (raw.contains('invalid login credentials') ||
       raw.contains('invalid_credentials') ||
       raw.contains('invalid email or password')) {
