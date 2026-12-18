@@ -32,6 +32,64 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   final _instagram = TextEditingController();
   final _slug = TextEditingController();
   final _activityArea = TextEditingController();
+  String? _activityAreaChoice;
+  static const _cairoAreas = [
+    "السلام أول",
+    "السلام ثان",
+    "المطرية",
+    "المرج",
+    "النزهة",
+    "عين شمس",
+    "شرق مدينة نصر",
+    "غرب مدينة نصر",
+    "مصر الجديدة",
+    "الأزبكية",
+    "الموسكي",
+    "الوايلي",
+    "باب الشعرية",
+    "بولاق أبو العلا",
+    "عابدين",
+    "منشأة ناصر",
+    "غرب القاهرة (قصر النيل/الزمالك)",
+    "وسط القاهرة",
+    "الأميرية",
+    "الزاوية الحمراء",
+    "الزيتون",
+    "الساحل",
+    "الشرابية",
+    "حدائق القبة",
+    "روض الفرج",
+    "شبرا",
+    "١٥ مايو",
+    "البساتين",
+    "التبين",
+    "الخليفة",
+    "السيدة زينب",
+    "المعادي",
+    "المعصرة",
+    "المقطم",
+    "حلوان",
+    "طرة",
+    "دار السلام",
+    "مصر القديمة",
+    "التجمع الأول",
+    "التجمع الثالث",
+    "التجمع الخامس",
+    "الرحاب",
+    "مدينتي",
+    "الشروق",
+    "بدر",
+    "العاصمة الإدارية",
+    "القطامية",
+    "زهراء المعادي",
+    "حدائق المعادي",
+    "شيراتون",
+    "جسر السويس",
+    "العباسية",
+    "المنيل",
+    "وسط البلد",
+    "الزمالك",
+  ];
   Map<String, dynamic>? _store;
   List<Product> _products = [];
   bool _loading = true;
@@ -79,7 +137,21 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         _facebook.text = store['facebook_url'] as String? ?? '';
         _instagram.text = store['instagram_url'] as String? ?? '';
         _slug.text = store['slug'] as String? ?? '';
-        _activityArea.text = store['activity_area'] as String? ?? '';
+        final savedArea = (store['activity_area'] as String? ?? '').trim();
+        const cairoSuffix = '، القاهرة';
+        final areaBase = savedArea.endsWith(cairoSuffix)
+            ? savedArea.substring(0, savedArea.length - cairoSuffix.length)
+            : '';
+        if (_cairoAreas.contains(areaBase)) {
+          _activityAreaChoice = areaBase;
+          _activityArea.text = '';
+        } else if (savedArea.isNotEmpty) {
+          _activityAreaChoice = '__other';
+          _activityArea.text = savedArea;
+        } else {
+          _activityAreaChoice = null;
+          _activityArea.text = '';
+        }
         _products = products;
       });
     } catch (error) {
@@ -213,14 +285,16 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     final store = _store;
     final user = _client.auth.currentUser;
     if (store == null || user == null || _saving) return;
-    final area = _activityArea.text.trim();
+    final area = _activityAreaChoice == '__other'
+        ? _activityArea.text.trim()
+        : (_activityAreaChoice == null ? '' : '$_activityAreaChoice، القاهرة');
     void say(String message) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
     }
-    if (area.isNotEmpty && (area.length < 2 || area.length > 80)) {
+    if (_activityAreaChoice == '__other' && area.isNotEmpty && (area.length < 2 || area.length > 80)) {
       say(_t('منطقة النشاط لازم تكون من حرفين لـ٨٠ حرف، أو سيبها فاضية',
           'Activity area must be 2-80 characters, or leave it empty',
           'La zone d’activité doit faire 2 à 80 caractères, ou laissez-la vide'));
@@ -440,15 +514,38 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                     TextField(controller: _description, maxLength: 1000, maxLines: 4,
                       decoration: InputDecoration(labelText: _t('وصف المتجر', 'Store description', 'Description de la boutique'))),
                     const SizedBox(height: 8),
-                    TextField(controller: _activityArea, maxLength: 80,
+                    DropdownButtonFormField<String?>(
+                      initialValue: _activityAreaChoice,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: _t('منطقة النشاط (اختياري)', 'Activity area (optional)', 'Zone d’activité (facultatif)'),
-                        hintText: _t('مثال: المعادي، القاهرة', 'e.g. Maadi, Cairo', 'ex. Maadi, Le Caire'),
-                        helperText: _t('بتظهر في صفحة متجرك. سيبها فاضية لو مش عايز تظهرها.',
-                            'Shown on your store page. Leave empty to hide it.',
-                            'Affichée sur votre boutique. Laissez vide pour la masquer.'),
-                        helperMaxLines: 2,
-                      )),
+                        helperText: _t('اختار منطقتك في القاهرة، أو «منطقة تانية» لو بره القاهرة. بتظهر في صفحة متجرك.',
+                            'Pick your Cairo area, or “Another area” outside Cairo. Shown on your store page.',
+                            'Choisissez votre zone au Caire, ou « Autre zone » hors du Caire. Affichée sur votre boutique.'),
+                        helperMaxLines: 3,
+                      ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(_t('مش محددة', 'Not specified', 'Non précisée')),
+                        ),
+                        for (final area in _cairoAreas)
+                          DropdownMenuItem<String?>(value: area, child: Text(area)),
+                        DropdownMenuItem<String?>(
+                          value: '__other',
+                          child: Text(_t('منطقة تانية', 'Another area', 'Autre zone')),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() => _activityAreaChoice = value),
+                    ),
+                    if (_activityAreaChoice == '__other') ...[
+                      const SizedBox(height: 8),
+                      TextField(controller: _activityArea, maxLength: 80,
+                        decoration: InputDecoration(
+                          labelText: _t('اكتب منطقتك', 'Write your area', 'Écrivez votre zone'),
+                          hintText: _t('مثال: الجيزة', 'e.g. Giza', 'ex. Gizeh'),
+                        )),
+                    ],
                     Align(alignment: AlignmentDirectional.centerEnd,
                       child: OutlinedButton.icon(
                         onPressed: _saving ? null : _saveActivityArea,
