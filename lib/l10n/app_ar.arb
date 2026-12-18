@@ -812,6 +812,17 @@
   "removeImage": "حذف الصورة",
   "zoomImageLabel": "تكبير الصورة",
   "shareProduct": "مشاركة المنتج",
+  "shareStore": "مشاركة المتجر",
+  "storeLinkTitle": "رابط متجري",
+  "storeLinkHint": "شارك رابط متجرك على فيسبوك وإنستجرام وواتساب، واللي يدوس عليه يوصل لمنتجاتك على كنزا على طول.",
+  "storeSlugLabel": "اسم رابط المتجر",
+  "storeSlugHint": "حروف إنجليزية صغيرة وأرقام وشرطة، من ٣ لـ٣٠ حرف. لو غيّرته الرابط القديم هيوقف.",
+  "storeSlugInvalid": "رابط المتجر لازم يكون من ٣ لـ٣٠ حرف: حروف إنجليزية صغيرة وأرقام وشرطة بس، ويبدأ وينتهي بحرف أو رقم.",
+  "storeSlugReserved": "الاسم ده محجوز لكنزا ومش متاح. اختار اسم تاني لمتجرك.",
+  "storeSlugTaken": "الاسم ده مأخوذ لمتجر تاني. اختار اسم مختلف.",
+  "storeSlugSaved": "اتحفظ اسم رابط متجرك",
+  "storeSlugSaveFailed": "ما قدرناش نحفظ اسم الرابط. جرّب تاني، ولو اتكررت كلمنا على info@kenzahub.com.",
+  "saveStoreSlug": "حفظ اسم الرابط",
   "sellerLocationTitle": "موقع البائع",
   "sellerLocationNotShared": "لم يحدد البائع منطقة عامة",
   "sellerLocationEdit": "تعديل المنطقة الظاهرة",
@@ -1126,11 +1137,29 @@
   "auctionBadge": "مزاد",
   "auctionLiveBadge": "مزاد مباشر",
   "auctionEndsIn": "ينتهي خلال {time}",
-  "@auctionEndsIn": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionEndsIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionTimeLeftValue": "باقي {time}",
-  "@auctionTimeLeftValue": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionTimeLeftValue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionLastBid": "آخر مزايدة: {name}",
-  "@auctionLastBid": {"placeholders": {"name": {"type": "String"}}},
+  "@auctionLastBid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "auctionYourBidLabel": "مزايدتك بالجنيه",
   "auctionBidNowAction": "زايد الآن",
   "auctionAutoBidMaxLabel": "أقصى سعر للمزايدة التلقائية - اختياري",
@@ -1141,9 +1170,21 @@
   "auctionsEmpty": "مفيش مزادات شغالة دلوقتي. مزادات على منتجات ومقتنيات تستحق الاقتناء، وبتظهر بعد موافقة الإدارة.",
   "auctionsLoadError": "ما قدرناش نحمّل المزادات. جرّب تاني.",
   "auctionCurrentPriceValue": "السعر الحالي {amount}",
-  "@auctionCurrentPriceValue": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionCurrentPriceValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionStartingPriceValue": "سعر البداية {amount}",
-  "@auctionStartingPriceValue": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionStartingPriceValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionNextMinBidLabel": "أقل مزايدة جاية",
   "auctionBuyNowLabel": "الشراء الفوري",
   "auctionReserveLabel": "الحد الأدنى السري",
@@ -1153,7 +1194,13 @@
   "auctionPendingReviewBody": "مزادات على منتجات ومقتنيات تستحق الاقتناء، والإدارة هي اللي تقرر قبول المزاد. هيظهر للمشترين بعد الموافقة، والمنتج مقفول للتعديل والبيع العادي لحد ما المراجعة تخلص أو تسحب المزاد.",
   "auctionRejectedTitle": "لم تتم الموافقة على المزاد",
   "auctionRejectionReason": "سبب الرفض: {reason}",
-  "@auctionRejectionReason": {"placeholders": {"reason": {"type": "String"}}},
+  "@auctionRejectionReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "auctionRejectionReasonInNotifications": "راجع إشعاراتك لمعرفة سبب الرفض.",
   "auctionWithdrawReview": "سحب المزاد من المراجعة",
   "myAuctionsTitle": "مزاداتي",
@@ -1174,10 +1221,22 @@
   "auctionStatusRejected": "مرفوض من الإدارة",
   "auctionYouWon": "إنت كسبت المزاد",
   "auctionPaymentDueAt": "ادفع خلال {time} قبل ما مهلة الدفع تخلص",
-  "@auctionPaymentDueAt": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionPaymentDueAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionOutbidLabel": "اتزايد عليك",
   "auctionWatchersCount": "{count} بيتابعوا",
-  "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},
+  "@auctionWatchersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "auctionSellerFollowUpTitle": "متابعة المزاد",
   "auctionBuyNowUnavailable": "غير متاح بعد أول مزايدة"
 }

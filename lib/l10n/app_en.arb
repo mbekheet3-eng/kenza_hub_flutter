@@ -812,6 +812,17 @@
   "removeImage": "Remove image",
   "zoomImageLabel": "Zoom image",
   "shareProduct": "Share product",
+  "shareStore": "Share store",
+  "storeLinkTitle": "My store link",
+  "storeLinkHint": "Share your store link on Facebook, Instagram and WhatsApp; anyone who taps it lands on your Kenza products.",
+  "storeSlugLabel": "Store link name",
+  "storeSlugHint": "Lowercase English letters, numbers and dashes, 3 to 30 characters. Changing it stops the old link.",
+  "storeSlugInvalid": "The store link must be 3 to 30 characters: lowercase English letters, numbers and dashes only, starting and ending with a letter or number.",
+  "storeSlugReserved": "That name is reserved for Kenza. Choose another name for your store.",
+  "storeSlugTaken": "That name is taken by another store. Choose a different name.",
+  "storeSlugSaved": "Your store link name was saved",
+  "storeSlugSaveFailed": "We could not save the link name. Try again, and contact info@kenzahub.com if it repeats.",
+  "saveStoreSlug": "Save link name",
   "sellerLocationTitle": "Seller location",
   "sellerLocationNotShared": "The seller has not shared a public area",
   "sellerLocationEdit": "Edit public area",
@@ -1075,7 +1086,13 @@
   "auctionBuyNowHint": "Available only until the first bid, then it disappears.",
   "auctionDuration": "Auction duration",
   "auctionDurationDays": "{count} days",
-  "@auctionDurationDays": {"placeholders": {"count": {"type": "int"}}},
+  "@auctionDurationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "auctionDurationOneDay": "1 day",
   "auctionIncrement": "Bid increment (optional)",
   "auctionIncrementHint": "Leave empty and Kanza calculates it by price, like global auctions.",
@@ -1085,23 +1102,47 @@
   "auctionCurrentBid": "Current bid",
   "auctionNoBidsYet": "No bids yet. Be the first to bid.",
   "auctionBidCount": "{count} bids",
-  "@auctionBidCount": {"placeholders": {"count": {"type": "int"}}},
+  "@auctionBidCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "auctionTimeLeft": "Time left",
   "auctionEndedLabel": "Auction ended",
   "auctionReserveNotMet": "Secret reserve not reached yet",
   "auctionReserveMet": "Secret reserve reached",
   "auctionMaxBidLabel": "Your maximum bid",
   "auctionMinNextBid": "Minimum next bid: {amount}",
-  "@auctionMinNextBid": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionMinNextBid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionPlaceBid": "Place bid",
   "auctionProxyExplain": "Kanza bids for you with the minimum needed to stay ahead, and never above your maximum. Your maximum stays secret.",
   "auctionYouAreLeader": "You are the highest bidder",
   "auctionYourMaxBid": "Your maximum: {amount}",
-  "@auctionYourMaxBid": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionYourMaxBid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionBidPlaced": "Your bid was placed.",
   "auctionOutbidNow": "An automatic bid is above yours. Raise your maximum to win.",
   "auctionBuyNowAction": "Buy now for {amount}",
-  "@auctionBuyNowAction": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionBuyNowAction": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionWatch": "Watch auction",
   "auctionWatching": "Watching",
   "auctionBidHistory": "Bid history",
@@ -1109,7 +1150,13 @@
   "auctionAutoBid": "Automatic bid",
   "auctionYou": "You",
   "auctionWinnerPrice": "Sold for {amount}",
-  "@auctionWinnerPrice": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionWinnerPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionEndedNoSale": "Auction ended without a sale",
   "auctionCancelledLabel": "The seller cancelled this auction",
   "auctionCancel": "Cancel auction",
@@ -1132,11 +1179,29 @@
   "auctionBadge": "Auction",
   "auctionLiveBadge": "Live auction",
   "auctionEndsIn": "Ends in {time}",
-  "@auctionEndsIn": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionEndsIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionTimeLeftValue": "{time} left",
-  "@auctionTimeLeftValue": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionTimeLeftValue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionLastBid": "Last bid: {name}",
-  "@auctionLastBid": {"placeholders": {"name": {"type": "String"}}},
+  "@auctionLastBid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "auctionYourBidLabel": "Your bid in EGP",
   "auctionBidNowAction": "Bid now",
   "auctionAutoBidMaxLabel": "Auto-bid maximum - optional",
@@ -1147,9 +1212,21 @@
   "auctionsEmpty": "No live auctions right now. Auctions for products and collectibles worth owning appear after admin approval.",
   "auctionsLoadError": "We could not load the auctions. Try again.",
   "auctionCurrentPriceValue": "Current price {amount}",
-  "@auctionCurrentPriceValue": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionCurrentPriceValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionStartingPriceValue": "Starting price {amount}",
-  "@auctionStartingPriceValue": {"placeholders": {"amount": {"type": "String"}}},
+  "@auctionStartingPriceValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "auctionNextMinBidLabel": "Minimum next bid",
   "auctionBuyNowLabel": "Buy now",
   "auctionReserveLabel": "Secret reserve",
@@ -1159,7 +1236,13 @@
   "auctionPendingReviewBody": "Auctions for products and collectibles worth owning; Kanza admin decides whether an auction is accepted. It will appear to buyers after approval, and the listing is locked for editing and normal sale until review ends or you withdraw it.",
   "auctionRejectedTitle": "Auction not approved",
   "auctionRejectionReason": "Rejection reason: {reason}",
-  "@auctionRejectionReason": {"placeholders": {"reason": {"type": "String"}}},
+  "@auctionRejectionReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "auctionRejectionReasonInNotifications": "Check your notifications for the rejection reason.",
   "auctionWithdrawReview": "Withdraw from review",
   "myAuctionsTitle": "My auctions",
@@ -1180,10 +1263,22 @@
   "auctionStatusRejected": "Rejected by admin",
   "auctionYouWon": "You won this auction",
   "auctionPaymentDueAt": "Pay within {time} before the payment deadline",
-  "@auctionPaymentDueAt": {"placeholders": {"time": {"type": "String"}}},
+  "@auctionPaymentDueAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "auctionOutbidLabel": "Outbid",
   "auctionWatchersCount": "{count} watching",
-  "@auctionWatchersCount": {"placeholders": {"count": {"type": "int"}}},
+  "@auctionWatchersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "auctionSellerFollowUpTitle": "Auction follow-up",
   "auctionBuyNowUnavailable": "Unavailable after the first bid"
 }

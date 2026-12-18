@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/egypt_locations.dart';
 import '../l10n/app_strings.dart';
@@ -11,8 +13,8 @@ import '../utils/relative_time.dart';
 import '../widgets/egypt_location_selector.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/product_card.dart';
+import '../services/deep_link_service.dart';
 import 'product_detail_screen.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class SellerProfileScreen extends StatefulWidget {
   const SellerProfileScreen({super.key, required this.sellerId});
@@ -51,6 +53,18 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
       _following = results[0] as bool;
       _followerCount = results[1] as int?;
     });
+  }
+
+  Future<void> _shareStore() async {
+    final slug = _store?['slug'] as String?;
+    if (slug == null || slug.isEmpty) return;
+    final name = (_store?['store_name'] as String?)?.trim();
+    final displayName = name != null && name.isNotEmpty
+        ? name
+        : AppStrings.of(context)!.sellerOnKenza;
+    final text = '$displayName\nاشترى وبيع.. فلوسك محمية\n'
+        '${DeepLinkService.storeLink(slug)}';
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   Future<void> _toggleFollow() async {
@@ -279,6 +293,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                 : '${strings.sellerLastActiveLabel} ${formatRelativeTime(lastActive, strings)}'),
           ]),
         ],
+        if ((_store?['slug'] as String?)?.isNotEmpty == true) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: _shareStore, icon: const Icon(Icons.share_outlined), label: Text(strings.shareStore)),
+        ],
         if ((_store?['facebook_url'] as String?)?.isNotEmpty == true) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(_store!['facebook_url'] as String), mode: LaunchMode.externalApplication), icon: const Icon(Icons.facebook), label: const Text('Facebook')),
@@ -350,7 +368,17 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     final strings = AppStrings.of(context)!;
     final sellerName = (_profile?['first_name'] as String?)?.trim();
     return Scaffold(
-      appBar: AppBar(title: Text(strings.sellerOnKenza)),
+      appBar: AppBar(
+        title: Text(strings.sellerOnKenza),
+        actions: [
+          if ((_store?['slug'] as String?)?.isNotEmpty == true)
+            IconButton(
+              tooltip: strings.shareStore,
+              onPressed: _shareStore,
+              icon: const Icon(Icons.share_outlined),
+            ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

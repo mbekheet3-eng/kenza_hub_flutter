@@ -1,13 +1,15 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_strings.dart';
 import '../utils/friendly_error.dart';
 import '../models/product.dart';
+import '../services/deep_link_service.dart';
 import '../services/image_processing_service.dart';
 import '../services/marketplace_service.dart';
 import 'product_detail_screen.dart';
@@ -28,6 +30,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   final _description = TextEditingController();
   final _facebook = TextEditingController();
   final _instagram = TextEditingController();
+  final _slug = TextEditingController();
   Map<String, dynamic>? _store;
   List<Product> _products = [];
   bool _loading = true;
@@ -50,6 +53,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     _description.dispose();
     _facebook.dispose();
     _instagram.dispose();
+    _slug.dispose();
     super.dispose();
   }
 
@@ -72,6 +76,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         _description.text = store['description'] as String? ?? '';
         _facebook.text = store['facebook_url'] as String? ?? '';
         _instagram.text = store['instagram_url'] as String? ?? '';
+        _slug.text = store['slug'] as String? ?? '';
         _products = products;
       });
     } catch (error) {
@@ -120,6 +125,82 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       ));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _shareStore() async {
+    final slug = _store?['slug'] as String?;
+    if (slug == null || slug.isEmpty) return;
+    final name = _name.text.trim().isEmpty
+        ? (_store?['store_name'] as String? ?? '')
+        : _name.text.trim();
+    final text = '$name\nاشترى وبيع.. فلوسك محمية\n'
+        '${DeepLinkService.storeLink(slug)}';
+    await SharePlus.instance.share(ShareParams(text: text));
+  }
+
+  Future<void> _saveSlug() async {
+    final store = _store;
+    final user = _client.auth.currentUser;
+    if (store == null || user == null || _saving) return;
+    final strings = AppStrings.of(context)!;
+    void say(String message) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+    final slug = _slug.text.trim().toLowerCase();
+    _slug.text = slug;
+    if (!DeepLinkService.isValidSlugFormat(slug)) {
+      say(strings.storeSlugInvalid);
+      return;
+    }
+    if (DeepLinkService.isReservedSlug(slug)) {
+      say(strings.storeSlugReserved);
+      return;
+    }
+    if (slug == store['slug']) {
+      say(strings.storeSlugSaved);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final taken = await _client
+          .from('stores')
+          .select('id')
+          .eq('slug', slug)
+          .maybeSingle();
+      if (taken != null && taken['id'] != store['id']) {
+        say(strings.storeSlugTaken);
+        return;
+      }
+      final rows = await _client
+          .from('stores')
+          .update({'slug': slug})
+          .eq('id', store['id'])
+          .eq('owner_id', user.id)
+          .select('id, slug');
+      if (rows.isEmpty) {
+        say(strings.storeSlugSaveFailed);
+        return;
+      }
+      await _load();
+      say('${strings.storeSlugSaved}: kenzahub.com/s/$slug');
+    } catch (error) {
+      final text = error.toString();
+      if (text.contains('stores_slug_key') ||
+          text.contains('duplicate key') ||
+          text.contains('23505')) {
+        say(strings.storeSlugTaken);
+      } else if (text.contains('stores_slug_format') ||
+          text.contains('23514')) {
+        say(strings.storeSlugReserved);
+      } else {
+        say(strings.storeSlugSaveFailed);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -322,6 +403,39 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                         onPressed: _saving ? null : _saveDetails,
                         icon: const Icon(Icons.save_outlined),
                         label: Text(_saving ? _t('جارٍ الحفظ…', 'Saving…', 'Enregistrement…') : _t('حفظ التعديلات', 'Save changes', 'Enregistrer')),
+                      )),
+                    const SizedBox(height: 16),
+                    Text(strings.storeLinkTitle,
+                      style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    Text(strings.storeLinkHint),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      'kenzahub.com/s/${_store?['slug'] ?? ''}',
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _saving ? null : _shareStore,
+                      icon: const Icon(Icons.share_outlined),
+                      label: Text(strings.shareStore),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(controller: _slug, maxLength: 30,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: strings.storeSlugLabel,
+                        hintText: 'my-store',
+                        prefixText: 'kenzahub.com/s/',
+                        helperText: strings.storeSlugHint,
+                        helperMaxLines: 3,
+                      )),
+                    Align(alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _saveSlug,
+                        icon: const Icon(Icons.link_outlined),
+                        label: Text(strings.saveStoreSlug),
                       )),
                     const SizedBox(height: 16),
                     Text(_t('صور المتجر', 'Store images', 'Images de la boutique'),
