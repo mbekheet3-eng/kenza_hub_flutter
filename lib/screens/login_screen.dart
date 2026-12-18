@@ -156,6 +156,25 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _runFacebook() async {
+    setState(() => _busy = true);
+    try {
+      final signedIn = await _auth.signInWithFacebook();
+      // Cancelling Facebook login keeps the user on this screen with
+      // no error message, like Google.
+      if (signedIn && mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) {
+        final strings = AppStrings.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(error, Localizations.localeOf(context).languageCode, fallback: strings.loginFailedPrefix))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _forgotPassword() async {
     final strings = AppStrings.of(context)!;
     final email = _email.text.trim();
@@ -279,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _busy ? null : () => _run(_auth.signInWithFacebook),
+              onPressed: _busy ? null : _runFacebook,
               icon: const FaIcon(
                 FontAwesomeIcons.facebook,
                 size: 18,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -229,16 +230,48 @@ class AuthService {
     return true;
   }
 
-  /// Facebook sign-in through Facebook's own page in the system browser
-  /// (owner decision 2026-12-18, over the native SDK): no extra library,
-  /// client token, or Android key hashes. Supabase redirects back to the
-  /// app deep link, which the manifest already handles; the session then
-  /// arrives through onAuthStateChange like Apple sign-in.
-  Future<void> signInWithFacebook() async {
-    await _client.auth.signInWithOAuth(
-      OAuthProvider.facebook,
-      redirectTo: _authRedirectUrl,
+  /// Native in-app Facebook sign-in, like Google: the Facebook SDK runs
+  /// inside the app and returns an OIDC ID token that Supabase exchanges
+  /// for a session (owner decision 2026-12-19, replacing the browser OAuth
+  /// page). Android needs LoginBehavior.webOnly plus the openid permission
+  /// to receive the ID token in ClassicToken.authenticationToken; iOS
+  /// Limited Login returns it as LimitedToken.tokenString.
+  /// Returns false when the user cancels, silently like Google.
+  Future<bool> signInWithFacebook() async {
+    final result = await FacebookAuth.instance.login(
+      permissions: const ['public_profile', 'email', 'openid'],
+      loginBehavior: LoginBehavior.webOnly,
     );
+    if (result.status == LoginStatus.cancelled) return false;
+    if (result.status != LoginStatus.success) {
+      throw const AuthException(
+        'Facebook login failed',
+        code: 'facebook_login_failed',
+      );
+    }
+    final accessToken = result.accessToken;
+    final String? idToken = switch (accessToken) {
+      LimitedToken(:final tokenString) => tokenString,
+      ClassicToken(:final authenticationToken) => authenticationToken,
+      _ => null,
+    };
+    if (idToken == null || idToken.isEmpty) {
+      throw const AuthException(
+        'Facebook returned no ID token',
+        code: 'facebook_no_id_token',
+      );
+    }
+    final response = await _client.auth.signInWithIdToken(
+      provider: OAuthProvider.facebook,
+      idToken: idToken,
+    );
+    if (response.session == null) {
+      throw const AuthException(
+        'Facebook sign-in did not create a session',
+        code: 'facebook_no_session',
+      );
+    }
+    return true;
   }
 
   Future<void> signInWithApple() async {
@@ -304,6 +337,11 @@ class AuthService {
     } catch (_) {
       // Google may not be initialized in this session; Supabase sign-out
       // below is the one that must succeed.
+    }
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {
+      // Same as Google above: never block the Supabase sign-out.
     }
     await _client.auth.signOut();
     await clearPasswordRecovery();
