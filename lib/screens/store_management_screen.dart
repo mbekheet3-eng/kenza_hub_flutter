@@ -31,6 +31,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   final _facebook = TextEditingController();
   final _instagram = TextEditingController();
   final _slug = TextEditingController();
+  final _activityArea = TextEditingController();
   Map<String, dynamic>? _store;
   List<Product> _products = [];
   bool _loading = true;
@@ -54,6 +55,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     _facebook.dispose();
     _instagram.dispose();
     _slug.dispose();
+    _activityArea.dispose();
     super.dispose();
   }
 
@@ -77,6 +79,7 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
         _facebook.text = store['facebook_url'] as String? ?? '';
         _instagram.text = store['instagram_url'] as String? ?? '';
         _slug.text = store['slug'] as String? ?? '';
+        _activityArea.text = store['activity_area'] as String? ?? '';
         _products = products;
       });
     } catch (error) {
@@ -201,6 +204,50 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
       } else {
         say(strings.storeSlugSaveFailed);
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveActivityArea() async {
+    final store = _store;
+    final user = _client.auth.currentUser;
+    if (store == null || user == null || _saving) return;
+    final area = _activityArea.text.trim();
+    void say(String message) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+    if (area.isNotEmpty && (area.length < 2 || area.length > 80)) {
+      say(_t('منطقة النشاط لازم تكون من حرفين لـ٨٠ حرف، أو سيبها فاضية',
+          'Activity area must be 2-80 characters, or leave it empty',
+          'La zone d’activité doit faire 2 à 80 caractères, ou laissez-la vide'));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final rows = await _client
+          .from('stores')
+          .update({'activity_area': area.isEmpty ? null : area})
+          .eq('id', store['id'])
+          .eq('owner_id', user.id)
+          .select('id, activity_area');
+      if (rows.isEmpty) {
+        say(_t('ما قدرناش نحفظ منطقة النشاط. سجّل دخولك تاني وجرّب',
+            'Could not save the activity area. Sign in again and retry',
+            'Impossible d’enregistrer la zone. Reconnectez-vous et réessayez'));
+        return;
+      }
+      await _load();
+      say(area.isEmpty
+          ? _t('اتشالت منطقة النشاط من صفحة متجرك', 'Activity area removed from your store page', 'Zone d’activité retirée de votre boutique')
+          : _t('اتحفظت منطقة النشاط وبتظهر في صفحة متجرك', 'Activity area saved and shown on your store page', 'Zone d’activité enregistrée et affichée sur votre boutique'));
+    } catch (_) {
+      say(_t('ما قدرناش نحفظ منطقة النشاط. جرّب تاني',
+          'Could not save the activity area. Please retry',
+          'Impossible d’enregistrer la zone. Réessayez'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -392,6 +439,22 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: _description, maxLength: 1000, maxLines: 4,
                       decoration: InputDecoration(labelText: _t('وصف المتجر', 'Store description', 'Description de la boutique'))),
+                    const SizedBox(height: 8),
+                    TextField(controller: _activityArea, maxLength: 80,
+                      decoration: InputDecoration(
+                        labelText: _t('منطقة النشاط (اختياري)', 'Activity area (optional)', 'Zone d’activité (facultatif)'),
+                        hintText: _t('مثال: المعادي، القاهرة', 'e.g. Maadi, Cairo', 'ex. Maadi, Le Caire'),
+                        helperText: _t('بتظهر في صفحة متجرك. سيبها فاضية لو مش عايز تظهرها.',
+                            'Shown on your store page. Leave empty to hide it.',
+                            'Affichée sur votre boutique. Laissez vide pour la masquer.'),
+                        helperMaxLines: 2,
+                      )),
+                    Align(alignment: AlignmentDirectional.centerEnd,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : _saveActivityArea,
+                        icon: const Icon(Icons.place_outlined),
+                        label: Text(_t('حفظ منطقة النشاط', 'Save activity area', 'Enregistrer la zone')),
+                      )),
                     const SizedBox(height: 8),
                     TextField(controller: _facebook, keyboardType: TextInputType.url, textDirection: TextDirection.ltr,
                       decoration: InputDecoration(labelText: _t('رابط صفحة فيسبوك (اختياري)', 'Facebook page link (optional)', 'Lien Facebook (facultatif)'), hintText: 'facebook.com/yourpage')),

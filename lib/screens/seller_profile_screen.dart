@@ -223,6 +223,91 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     return Chip(avatar: const Icon(Icons.verified, size: 18, color: Colors.green), label: Text(label), visualDensity: VisualDensity.compact);
   }
 
+  String _storeTypeLabel(String? type, String lang) {
+    const labels = {
+      'wekala_corner': ['سوق الوكالة', 'Wekala Market', 'Marché Wekala'],
+      'wekala_markets': ['سوق الوكالة', 'Wekala Market', 'Marché Wekala'],
+      'online_store': ['متجر أونلاين', 'Online store', 'Boutique en ligne'],
+      'social_stores': ['متجر أونلاين', 'Online store', 'Boutique en ligne'],
+      'physical_shop': ['متجر محلي', 'Local shop', 'Boutique locale'],
+      'local_brands': ['متاجر استوك', 'Stock stores', 'Boutiques de stock'],
+      'kenza_stock': ['متاجر استوك', 'Stock stores', 'Boutiques de stock'],
+      'individual_seller': ['متاجر استوك', 'Stock stores', 'Boutiques de stock'],
+    };
+    final v = labels[type];
+    if (v == null) return '';
+    return lang == 'ar' ? v[0] : lang == 'fr' ? v[2] : v[1];
+  }
+
+  String _storeSinceLabel(String? iso, String lang) {
+    final d = DateTime.tryParse(iso ?? '')?.toLocal();
+    if (d == null) return '';
+    const months = {
+      'ar': ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+      'en': ['January','February','March','April','May','June','July','August','September','October','November','December'],
+      'fr': ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],
+    };
+    final month = (months[lang] ?? months['en']!)[d.month - 1];
+    return lang == 'ar'
+        ? 'على كنزا من $month ${d.year}'
+        : lang == 'fr'
+            ? 'Sur Kenza depuis $month ${d.year}'
+            : 'On Kenza since $month ${d.year}';
+  }
+
+  Widget _storeHeader(AppStrings strings) {
+    final store = _store;
+    if (store == null) return const SizedBox.shrink();
+    final lang = Localizations.localeOf(context).languageCode;
+    final name = (store['store_name'] as String?)?.trim() ?? '';
+    final logo = (store['logo_url'] as String?)?.trim() ?? '';
+    final description = (store['description'] as String?)?.trim() ?? '';
+    final area = (store['activity_area'] as String?)?.trim() ?? '';
+    final type = _storeTypeLabel(store['store_type'] as String?, lang);
+    final since = _storeSinceLabel(store['created_at']?.toString(), lang);
+    final meta = <String>[
+      if (type.isNotEmpty) type,
+      if (area.isNotEmpty) '📍 $area',
+      '$_productCount ${strings.productsCount}',
+      if (since.isNotEmpty) since,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(
+                radius: 32,
+                backgroundImage: logo.isNotEmpty ? NetworkImage(logo) : null,
+                child: logo.isEmpty
+                    ? Text(name.isNotEmpty ? name.substring(0, 1) : 'ك',
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800))
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name.isNotEmpty ? name : strings.sellerOnKenza,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final m in meta)
+                    Chip(label: Text(m), visualDensity: VisualDensity.compact),
+                ]),
+              ])),
+            ]),
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(description),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _aboutSection(AppStrings strings) {
     final location = _details?['location'] as Map<String, dynamic>?;
     final summary = _details?['summary'] as Map<String, dynamic>?;
@@ -442,6 +527,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                           ])),
                         ]),
                       ),
+                      _storeHeader(strings),
                       TabBar(
                         tabs: [
                           Tab(text: strings.sellerProductsTab),
