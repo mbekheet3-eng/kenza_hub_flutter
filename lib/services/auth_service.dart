@@ -229,6 +229,18 @@ class AuthService {
     return true;
   }
 
+  /// Facebook sign-in through Facebook's own page in the system browser
+  /// (owner decision 2026-12-18, over the native SDK): no extra library,
+  /// client token, or Android key hashes. Supabase redirects back to the
+  /// app deep link, which the manifest already handles; the session then
+  /// arrives through onAuthStateChange like Apple sign-in.
+  Future<void> signInWithFacebook() async {
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.facebook,
+      redirectTo: _authRedirectUrl,
+    );
+  }
+
   Future<void> signInWithApple() async {
     await _client.auth.signInWithOAuth(
       OAuthProvider.apple,

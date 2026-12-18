@@ -277,6 +277,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _run(_auth.signInWithFacebook),
+              icon: const FaIcon(
+                FontAwesomeIcons.facebook,
+                size: 18,
+                color: Color(0xFF1877F2),
+              ),
+              label: Text(strings.continueWithFacebook),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                foregroundColor: const Color(0xFF0F172A),
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
             // Hidden until Apple sign-in is configured (Developer
             // account + Supabase provider); see FeatureFlags.
             if (FeatureFlags.appleSignInEnabled) ...[

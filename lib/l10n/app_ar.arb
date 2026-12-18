@@ -421,6 +421,7 @@
   "confirmPasswordRequired": "يرجى تأكيد كلمة المرور",
   "or": "أو",
   "continueWithGoogle": "المتابعة باستخدام Google",
+  "continueWithFacebook": "المتابعة باستخدام Facebook",
   "continueWithApple": "المتابعة باستخدام Apple",
   "passwordUpdated": "تم تحديث كلمة المرور بنجاح",
   "newPasswordTitle": "تعيين كلمة مرور جديدة",

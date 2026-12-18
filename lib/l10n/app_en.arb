@@ -421,6 +421,7 @@
   "confirmPasswordRequired": "Please confirm your password",
   "or": "OR",
   "continueWithGoogle": "Continue with Google",
+  "continueWithFacebook": "Continue with Facebook",
   "continueWithApple": "Continue with Apple",
   "passwordUpdated": "Password updated successfully",
   "newPasswordTitle": "Set a new password",
