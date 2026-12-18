@@ -76,6 +76,17 @@ String friendlyError(Object error, String languageCode, {String? fallback}) {
         'This code does not work: it is either wrong, expired (15 minutes), or a newer code was sent after it. Use the newest code you received, or request a new one.',
         'Ce code ne fonctionne pas : il est faux, expiré (15 minutes), ou un code plus récent a été envoyé après. Utilisez le plus récent ou demandez-en un nouveau.');
   }
+  if (raw.contains('facebook_login_failed') || raw.contains('facebook_no_id_token') ||
+      raw.contains('facebook_no_session')) {
+    return t('ما قدرناش نكمل تسجيل الدخول بفيسبوك. تأكد إن حساب فيسبوك شغال وحاول مرة تانية، أو سجل بالبريد الإلكتروني.',
+        'Facebook sign-in could not be completed. Check your Facebook account and try again, or sign in with email.',
+        'La connexion Facebook n’a pas pu aboutir. Vérifiez votre compte Facebook et réessayez, ou connectez-vous par e-mail.');
+  }
+  if (raw.contains('provider is not enabled') || raw.contains('unsupported provider')) {
+    return t('طريقة تسجيل الدخول دي مش مفعّلة حاليًا. سجل بالبريد الإلكتروني أو جوجل.',
+        'This sign-in method is not enabled right now. Sign in with email or Google.',
+        'Cette méthode de connexion n’est pas activée pour le moment. Connectez-vous par e-mail ou Google.');
+  }
   if (raw.contains('rate limit') || raw.contains('too many') || raw.contains('429')) {
     return t('حاولت مرات كثيرة في وقت قصير. انتظر قليلًا ثم حاول مرة أخرى.',
         'Too many attempts in a short time. Wait a little, then try again.',

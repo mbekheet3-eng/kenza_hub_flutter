@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Facebook Login (Meta app Kenza). The client token is embedded in
+         the app by design; it is NOT the App Secret, which stays only in
+         Supabase Auth provider settings. -->
+    <string name="facebook_app_id">1779494236452039</string>
+    <string name="facebook_client_token">f71ace455610635712c61cc929ba4723</string>
+    <string name="fb_login_protocol_scheme">fb1779494236452039</string>
+</resources>
