@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -236,11 +240,28 @@ class AuthService {
   /// page). Android needs LoginBehavior.webOnly plus the openid permission
   /// to receive the ID token in ClassicToken.authenticationToken; iOS
   /// Limited Login returns it as LimitedToken.tokenString.
+  ///
+  /// A nonce is mandatory: without it the Facebook SDK performs a plain
+  /// login and authenticationToken comes back null (confirmed on device
+  /// 2026-12-19, repeat login on an existing grant). The hashed nonce goes
+  /// to Facebook, the raw nonce to Supabase, which hashes it again and
+  /// compares it with the nonce claim inside the ID token.
+  ///
+  /// If Facebook still returns no ID token (it only issues one on the
+  /// first authorization in some flows), fall back to the browser OAuth
+  /// flow that worked before; the session then arrives via deep link, so
+  /// this returns false and the login screen stays put.
   /// Returns false when the user cancels, silently like Google.
   Future<bool> signInWithFacebook() async {
+    final rawNonce = _client.auth.generateRawNonce();
+    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
     final result = await FacebookAuth.instance.login(
       permissions: const ['public_profile', 'email', 'openid'],
       loginBehavior: LoginBehavior.webOnly,
+      nonce: hashedNonce,
+    );
+    debugPrint(
+      'Facebook login status: ${result.status}, message: ${result.message}',
     );
     if (result.status == LoginStatus.cancelled) return false;
     if (result.status != LoginStatus.success) {
@@ -256,19 +277,39 @@ class AuthService {
       _ => null,
     };
     if (idToken == null || idToken.isEmpty) {
+      debugPrint('Facebook returned no ID token; using OAuth fallback.');
+      try {
+        await _client.auth.signInWithOAuth(
+          OAuthProvider.facebook,
+          redirectTo: _authRedirectUrl,
+        );
+      } catch (_) {
+        throw const AuthException(
+          'Facebook returned no ID token and OAuth fallback failed',
+          code: 'facebook_no_id_token_fallback_failed',
+        );
+      }
+      return false;
+    }
+    final AuthResponse response;
+    try {
+      response = await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.facebook,
+        idToken: idToken,
+        accessToken:
+            accessToken is ClassicToken ? accessToken.tokenString : null,
+        nonce: rawNonce,
+      );
+    } on AuthException {
       throw const AuthException(
-        'Facebook returned no ID token',
-        code: 'facebook_no_id_token',
+        'Supabase rejected the Facebook ID token',
+        code: 'facebook_supabase_rejected',
       );
     }
-    final response = await _client.auth.signInWithIdToken(
-      provider: OAuthProvider.facebook,
-      idToken: idToken,
-    );
     if (response.session == null) {
       throw const AuthException(
         'Facebook sign-in did not create a session',
-        code: 'facebook_no_session',
+        code: 'facebook_supabase_rejected',
       );
     }
     return true;
