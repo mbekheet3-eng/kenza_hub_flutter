@@ -52,6 +52,27 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- App Links: https://kenzahub.com/s/<slug> and
+                 https://kenzahub.com/app/?product=<id> open in the app
+                 when installed; verified via /.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                      android:host="kenzahub.com"
+                      android:pathPrefix="/s/" />
+                <data android:scheme="https"
+                      android:host="www.kenzahub.com"
+                      android:pathPrefix="/s/" />
+                <data android:scheme="https"
+                      android:host="kenzahub.com"
+                      android:pathPrefix="/app/" />
+                <data android:scheme="https"
+                      android:host="www.kenzahub.com"
+                      android:pathPrefix="/app/" />
+            </intent-filter>
+
             <!-- Product deep link: com.kenza.hub://product/<id> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
